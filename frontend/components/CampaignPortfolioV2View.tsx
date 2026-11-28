@@ -859,7 +859,7 @@ export const RETURN_LISTS_COPY = {
 function ReturnLists({ lists }: { readonly lists: CampaignReturnLists | null }) {
   if (lists === null || lists.highest.length === 0) return null;
   const list = (title: string, entries: readonly CampaignReturnEntry[], slot: string) => <section className="card section cp-return-list" aria-labelledby={`${slot}-heading`} data-slot={slot}>
-    <h3 id={`${slot}-heading`}>{title}</h3>
+    <h2 id={`${slot}-heading`}>{title}</h2>
     <p className="footnote">{RETURN_LISTS_COPY.order}</p>
     <ol>{entries.map((entry, index) => <li key={index}>
       <span className="name">{campaignName(entry)}<span className="sub">{entry.signature.channel}</span></span>

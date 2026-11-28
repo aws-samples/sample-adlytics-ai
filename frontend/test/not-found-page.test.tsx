@@ -94,11 +94,13 @@ test('the page: h1, one sentence, "Go to {root tab}" and the customer hubs only'
   assert.ok(screen.getByRole('list', { name: 'Operators' }));
 });
 
-test('signed in: the full shell, the docked assistant with no context line, and Sign out', () => {
+test('signed in: the full shell, the docked assistant with no context line, and Sign out in the Account menu', async () => {
+  const user = userEvent.setup();
   render(<AppShell pathname={PATH} sessionId="conversation-fictional"><NotFoundPage /></AppShell>);
   assert.equal(screen.getByRole('complementary', { name: 'Assistant' }).dataset.pageLabel, 'none');
   assert.ok(screen.getByRole('button', { name: 'Assistant' }));
-  assert.ok(screen.getByRole('button', { name: 'Sign out' }));
+  await user.click(screen.getByRole('button', { name: 'Account' }));
+  assert.ok(screen.getByRole('menuitem', { name: 'Sign out' }));
   assert.ok(screen.getByRole('link', { name: 'Skip to assistant' }));
   assert.equal(screen.queryByRole('button', { name: 'Sign in' }), null);
   assert.deepEqual(
@@ -114,6 +116,7 @@ test('the brief signed-out shell: no assistant, Assistant toggle or Sign out, no
   assert.equal(screen.queryByRole('complementary', { name: 'Assistant' }), null);
   assert.equal(screen.queryByRole('button', { name: 'Assistant' }), null);
   assert.equal(screen.queryByRole('button', { name: 'Sign out' }), null);
+  assert.equal(screen.queryByRole('button', { name: 'Account' }), null);
   assert.equal(screen.queryByRole('link', { name: 'Skip to assistant' }), null);
   assert.ok(screen.getByRole('link', { name: 'Skip to main content' }));
   assert.ok(screen.getByRole('button', { name: 'Theme: System' }));
@@ -169,7 +172,7 @@ test('the application renders the signed-in 404 shell once the session is verifi
   render(<ApplicationController><NotFoundPage /></ApplicationController>);
   await waitFor(() => assert.ok(screen.getByRole('complementary', { name: 'Assistant' })));
   assert.ok(screen.getByRole('heading', { level: 1, name: 'Page not found' }));
-  assert.ok(screen.getByRole('button', { name: 'Sign out' }));
+  assert.ok(screen.getByRole('button', { name: 'Account' }));
   assert.equal(screen.queryByRole('button', { name: 'Sign in' }), null);
 });
 

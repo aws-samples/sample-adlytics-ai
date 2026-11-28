@@ -18,6 +18,8 @@ const PATHS = {
   close: <path d="M6 6l12 12M18 6 6 18" />,
   theme: <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />,
   signout: <path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" />,
+  // The account menu's button (S4).
+  account: <><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4 4.2-6 8-6s7 2 8 6" /></>,
   // Assistant width (WCAG 2.2 SC 2.5.7): outward chevrons widen, inward chevrons narrow.
   wider: <path d="M8 7l-5 5 5 5M16 7l5 5-5 5" />,
   narrower: <path d="M3 7l5 5-5 5M21 7l-5 5 5 5" />,

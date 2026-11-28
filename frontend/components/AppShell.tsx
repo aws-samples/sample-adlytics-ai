@@ -7,6 +7,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -41,6 +42,7 @@ import { VisibleTabsContext } from './NextStepContext';
 const NO_PAGE_CONTEXT: AssistantPage = { kind: 'none' };
 const THEME_KEY = 'adlytics.theme';
 const THEME_MENU_ID = 'theme-preference-menu';
+const ACCOUNT_MENU_ID = 'account-menu';
 const THEME_OPTIONS = ['system', 'light', 'dark'] as const;
 /** The owner's slide-out menu breakpoint (owner UX decision 1): the sheet below 881 px. */
 const NARROW_QUERY = '(max-width: 880px)';
@@ -127,6 +129,8 @@ function HubLink({ hub, location }: { readonly hub: ManifestHub; readonly locati
   // WCAG 1.4.13: the rail tooltip shows on hover and focus, stays while hovered, and Escape
   // dismisses it until the pointer or focus leaves.
   const [tipDismissed, setTipDismissed] = useState(false);
+  // The active hub lists its tabs under it, as the menu sheet does (S3); the 88 px rail hides them.
+  const tabs = location !== null && location.hub.hub_id === hub.hub_id && hub.tabs.length > 1 ? hub.tabs : null;
   return (
     <li>
       <Link
@@ -143,6 +147,13 @@ function HubLink({ hub, location }: { readonly hub: ManifestHub; readonly locati
         <span className="short" aria-hidden="true">{hub.short_label}</span>
         <span className="tip" aria-hidden="true">{hub.label}</span>
       </Link>
+      {tabs === null ? null : (
+        <ul className="hub-tabs">{tabs.map((tab) => (
+          <li key={tab.tab_id}>
+            <Link className="hub-tab" href={tab.route} aria-current={location?.tab.tab_id === tab.tab_id ? 'page' : undefined}>{tab.label}</Link>
+          </li>
+        ))}</ul>
+      )}
     </li>
   );
 }
@@ -218,17 +229,28 @@ function Crumb({ place, entity }: { readonly place: PagePlace; readonly entity: 
 }
 
 /**
- * The hub header (ia §3.5): the eyebrow and tab strip when the hub shows more than one tab,
- * then the h1 (the tab name, or the entity open in place) and the tab's description.
+ * The hub header (ia §3.5, design-system §4.2): the hub eyebrow, the h1 (the tab name, or the
+ * entity open in place) and the tab's question once, then the tab strip when the hub shows more
+ * than one tab. The strip shows labels only; each tab's question is its link's accessible
+ * description. The eyebrow is left out when the tab carries its hub's name (R2-12).
  */
 function HubHeader({ place, entity }: { readonly place: PagePlace; readonly entity: OpenEntity | null }) {
+  const questionId = useId();
   if (place.found === null) return null;
   const { tab } = place.found;
   const hub = place.visible?.hub ?? null;
   const multi = hub !== null && hub.tabs.length > 1;
   return (
     <div className="hubhead">
-      {multi && hub !== null ? <p className="hub-eyebrow">{hub.label}</p> : null}
+      {entity?.backLabel == null || entity.onBack === null ? null : (
+        <p className="hub-back">
+          <button type="button" className="btn link" onClick={entity.onBack}><Icon name="back" small />{entity.backLabel}</button>
+        </p>
+      )}
+      {hub !== null && hub.label !== tab.label ? <p className="hub-eyebrow">{hub.label}</p> : null}
+      <h1 id={PAGE_HEADING_ID} tabIndex={-1}>{entity?.name ?? tab.label}</h1>
+      {/* The tab's question is the page's lead line when it has one; otherwise its description. */}
+      {entity === null ? <p className={tab.question === null ? 'desc' : 'desc lead-q'}>{tab.question ?? tab.description}</p> : null}
       {multi && hub !== null ? (
         <nav className="tabs" aria-label={`Sections of ${hub.label}`}>
           <ul>{hub.tabs.map((candidate) => (
@@ -236,6 +258,7 @@ function HubHeader({ place, entity }: { readonly place: PagePlace; readonly enti
               <Link
                 href={candidate.route}
                 aria-current={candidate.tab_id === tab.tab_id ? 'page' : undefined}
+                aria-describedby={candidate.question === null ? undefined : `${questionId}-${candidate.tab_id}`}
                 {...(candidate.tab_id !== tab.tab_id || entity?.onTab == null ? {} : {
                   onClick: (event: MouseEvent<HTMLAnchorElement>) => {
                     event.preventDefault();
@@ -244,22 +267,12 @@ function HubHeader({ place, entity }: { readonly place: PagePlace; readonly enti
                 })}
               >
                 {candidate.label}
-                {/* UI refresh 3.8: each tab names the question it answers (readout persona framing). */}
-                {/* Hidden from assistive tech so the link's name stays the tab label; the open tab reads it as its lead line. */}
-                {candidate.question === null ? null : <span className="q" aria-hidden="true">{candidate.question}</span>}
               </Link>
+              {candidate.question === null ? null : <span className="sr-only" id={`${questionId}-${candidate.tab_id}`}>{candidate.question}</span>}
             </li>
           ))}</ul>
         </nav>
       ) : null}
-      {entity?.backLabel == null || entity.onBack === null ? null : (
-        <p className="hub-back">
-          <button type="button" className="btn link" onClick={entity.onBack}><Icon name="back" small />{entity.backLabel}</button>
-        </p>
-      )}
-      <h1 id={PAGE_HEADING_ID} tabIndex={-1}>{entity?.name ?? tab.label}</h1>
-      {/* The tab's question is the page's lead line when it has one; otherwise its description. */}
-      {entity === null ? <p className={tab.question === null ? 'desc' : 'desc lead-q'}>{tab.question ?? tab.description}</p> : null}
     </div>
   );
 }
@@ -303,7 +316,7 @@ function ThemeMenu({ theme, onSelect }: { readonly theme: ThemePreference; reado
     <div className="theme-control only-wide">
       <button
         ref={trigger}
-        className="tb-btn"
+        className="tb-btn ghost"
         type="button"
         aria-controls={THEME_MENU_ID}
         aria-expanded={open}
@@ -327,6 +340,68 @@ function ThemeMenu({ theme, onSelect }: { readonly theme: ThemePreference; reado
               {themeLabel(option)}
             </button>
           ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The account menu from 881 px (S4): a person icon named "Account" whose menu holds Sign out.
+ * Same keyboard pattern as the theme menu: focus moves into the menu, Escape closes it and
+ * returns focus to the button; a click outside closes it.
+ */
+function AccountMenu({ onSignOut, signingOut }: { readonly onSignOut: () => void; readonly signingOut: boolean }) {
+  const [open, setOpen] = useState(false);
+  const control = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const item = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    item.current?.focus();
+    const outside = (event: PointerEvent) => {
+      if (!(event.target instanceof Node) || !control.current?.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', outside);
+    return () => document.removeEventListener('pointerdown', outside);
+  }, [open]);
+  const close = () => {
+    setOpen(false);
+    trigger.current?.focus();
+  };
+  return (
+    <div className="menu-control only-wide" ref={control}>
+      <button
+        ref={trigger}
+        className="tb-btn ghost"
+        type="button"
+        aria-label="Account"
+        aria-controls={ACCOUNT_MENU_ID}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        onClick={() => setOpen((value) => !value)}
+      >
+        <Icon name="account" />
+      </button>
+      {open && (
+        <div id={ACCOUNT_MENU_ID} className="theme-menu" role="menu" aria-label="Account">
+          <button
+            ref={item}
+            type="button"
+            role="menuitem"
+            disabled={signingOut}
+            onClick={() => { close(); onSignOut(); }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                close();
+              } else if (event.key === 'Tab') {
+                setOpen(false);
+              }
+            }}
+          >
+            <Icon name="signout" />{signingOut ? 'Signing out' : 'Sign out'}
+          </button>
         </div>
       )}
     </div>
@@ -554,11 +629,7 @@ export function AppShell({
             <button className="tb-btn" type="button" onClick={beginLogin}>Sign in</button>
           )}
           <ThemeMenu theme={theme} onSelect={selectTheme} />
-          {signedIn ? (
-            <button className="tb-btn only-wide" type="button" disabled={signingOut} onClick={() => void endSession()}>
-              <Icon name="signout" /><span className="btn-text">{signingOut ? 'Signing out' : 'Sign out'}</span>
-            </button>
-          ) : null}
+          {signedIn ? <AccountMenu onSignOut={() => void endSession()} signingOut={signingOut} /> : null}
         </header>
         <HubNavigation hubs={hubs} location={location} />
         <main id="main-content" className="main" tabIndex={-1}>

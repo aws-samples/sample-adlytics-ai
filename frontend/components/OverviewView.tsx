@@ -302,11 +302,15 @@ function capitalised(text: string): string {
 }
 
 export function OverviewView({ sources }: { readonly sources: OverviewSources }) {
+  const answerHeadingId = useId();
   const sc = scorecardBody(sources.scorecard);
   const rh = retailBody(sources.retail);
   return <div className="scorecard overview">
     {/* UI refresh 3.8: the tab's question leads the page from navigation, so the band doesn't repeat it. */}
-    <section className="card section">
+    <section className="card section" aria-labelledby={answerHeadingId}>
+      {/* F-21: the band's charts are card titles (h3) under a section title (h2), visually hidden
+          because the tab's question already leads the page. */}
+      <h2 className="sr-only" id={answerHeadingId}>Answer</h2>
       <AnswerSentence answer={overviewAnswer(sc, rh)} />
       {/* Readout A.1 ov-basis: the headline return's served basis, under the answer. */}
       {headlineBasis(sc) === null ? null : <p className="answer-basis" data-slot="ov-basis">{headlineBasis(sc)}</p>}

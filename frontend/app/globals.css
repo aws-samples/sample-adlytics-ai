@@ -155,7 +155,7 @@
 /* ---------- base ---------- */
 * { box-sizing: border-box; }
 html, body { margin: 0; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: var(--topbar-h); }
 body {
   min-height: 100vh;
   background: var(--glow), var(--bg);
@@ -220,7 +220,7 @@ button { font: inherit; }
 
 .hubnav {
   grid-area: nav; position: sticky; top: 0; align-self: start; height: 100vh; min-width: 0;
-  background: var(--bg-raise); border-right: 1px solid var(--line);
+  background: var(--surface-nav); border-right: 1px solid var(--line);
   padding: 16px 12px; display: flex; flex-direction: column; gap: 18px; overflow-y: auto;
 }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--text); text-decoration: none; font-weight: 700; font-size: var(--size-title); padding: 0 6px; }
@@ -232,8 +232,19 @@ button { font: inherit; }
   color: var(--text-dim); text-decoration: none; font-size: var(--size-body);
 }
 .hubnav a.hub:hover { background: var(--card-raise); color: var(--text); }
-.hubnav a.hub[aria-current] { background: var(--accent-soft); color: var(--text); font-weight: 600; }
+.hubnav a.hub[aria-current] { color: var(--text); font-weight: 600; }
+.hubnav a.hub[aria-current="page"] { background: var(--accent-soft); }
 .hubnav a.hub[aria-current] .icon { color: var(--accent); }
+/* The active hub's tabs (S3): an accent bar, the soft fill and 600 weight mark the open tab. */
+.hubnav ul.hub-tabs { margin: 2px 0 6px; padding: 0 0 0 30px; }
+.hubnav a.hub-tab {
+  position: relative; display: flex; align-items: center; min-height: 32px; padding: 6px 10px; border-radius: var(--radius-md);
+  color: var(--text-dim); text-decoration: none; font-size: var(--size-body-sm);
+  transition: background var(--motion-fast) var(--ease-standard);
+}
+.hubnav a.hub-tab:hover { background: var(--card-raise); color: var(--text); }
+.hubnav a.hub-tab[aria-current="page"] { background: var(--accent-soft); color: var(--text); font-weight: 600; }
+.hubnav a.hub-tab[aria-current="page"]::before { content: ""; position: absolute; left: -2px; top: 6px; bottom: 6px; width: 3px; border-radius: var(--radius-sm); background: var(--accent); }
 .hubnav .short, .hubnav .tip { display: none; }
 @media (min-width: 881px) and (max-width: 1419px) {
   .hubnav { padding: 14px 6px; align-items: center; overflow: visible; }
@@ -242,7 +253,8 @@ button { font: inherit; }
   .hubnav ul { width: 100%; }
   .hubnav .grp-label { margin: 10px 0 2px; text-align: center; }
   .hubnav a.hub { flex-direction: column; gap: 4px; padding: 8px 2px; min-height: 56px; justify-content: center; text-align: center; }
-  .hubnav a.hub .lbl { display: none; }
+  .hubnav a.hub .lbl, .hubnav ul.hub-tabs { display: none; }
+  .hubnav a.hub[aria-current] { background: var(--accent-soft); }
   .hubnav a.hub .short { display: block; font-size: var(--size-caption); line-height: 1.2; }
   .hubnav .tip {
     position: absolute; left: calc(100% + 8px); top: 50%; transform: translateY(-50%); white-space: nowrap; z-index: var(--z-menu);
@@ -257,7 +269,7 @@ button { font: inherit; }
 
 .topbar {
   grid-area: top; position: sticky; top: 0; z-index: var(--z-topbar); min-width: 0;
-  display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 6px 24px;
+  display: flex; align-items: center; gap: 8px; min-height: var(--topbar-h); padding: 6px var(--gutter);
   background: color-mix(in srgb, var(--bg-raise) 92%, transparent); border-bottom: 1px solid var(--line);
 }
 .crumb { display: flex; align-items: center; min-width: 0; font-size: var(--size-body-sm); color: var(--text-dim); }
@@ -274,17 +286,23 @@ button { font: inherit; }
 }
 .tb-btn:hover { background: var(--card-raise); }
 .tb-btn[aria-expanded="true"] { background: var(--accent-soft); border-color: var(--accent); }
+/* Theme and Account are ghost buttons, so the Assistant toggle is the one filled control. */
+.tb-btn.ghost { border-color: transparent; background: transparent; }
+.tb-btn.ghost:hover { background: var(--card-raise); }
+.tb-btn.ghost[aria-expanded="true"] { background: var(--card-raise); border-color: var(--stroke-strong); }
 .tb-btn:disabled { opacity: 0.6; cursor: progress; }
 .only-narrow { display: none; }
-.theme-control { position: relative; }
+.theme-control, .menu-control { position: relative; }
 .theme-menu {
   position: absolute; right: 0; top: calc(100% + 6px); min-width: 150px; z-index: var(--z-menu);
   display: flex; flex-direction: column; gap: 2px; padding: 6px;
-  background: var(--bg-raise); border: 1px solid var(--stroke-strong); border-radius: var(--radius-md);
+  background: var(--bg-raise); border: 1px solid var(--stroke-strong); border-radius: var(--radius-lg);
   box-shadow: var(--elev-2);
 }
-.theme-menu button { display: flex; justify-content: space-between; gap: 10px; border: 0; background: none; text-align: left; padding: 7px 10px; border-radius: var(--radius-md); color: var(--text); font: inherit; font-size: var(--size-body-sm); cursor: pointer; }
+.theme-menu button { display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 0; background: none; text-align: left; padding: 7px 10px; border-radius: var(--radius-md); color: var(--text); font: inherit; font-size: var(--size-body-sm); cursor: pointer; }
 .theme-menu button:hover { background: var(--card-raise); }
+.theme-menu button[role="menuitem"] { justify-content: flex-start; white-space: nowrap; }
+.theme-menu button:disabled { color: var(--text-dim); cursor: progress; }
 .theme-menu button[aria-checked="true"] { font-weight: 600; }
 .theme-menu button[aria-checked="true"]::after { content: "✓"; color: var(--accent); }
 @media (max-width: 880px) {
@@ -300,11 +318,11 @@ button { font: inherit; }
 
 .main { grid-area: main; min-width: 0; container-type: inline-size; container-name: main; }
 .main:focus { outline: none; }
-.content { max-width: 832px; margin: 0 auto; padding: 12px 24px 56px; }
+.content { max-width: var(--content-max); margin: 0 auto; padding: 12px var(--gutter) 56px; }
 @container main (max-width: 559px) { .content { padding: 12px 16px 48px; } }
 
 /* hub header (ia §3.5) */
-.hubhead { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.hubhead { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-4); }
 .hubhead .hub-back { margin: 0; }
 /* The h1 takes programmatic focus on a route change so screen readers announce the tab; it isn't
    a control, so it shows no focus ring. */
@@ -315,16 +333,16 @@ button { font: inherit; }
 .nf ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
 /* Signed out the shell has no assistant column. */
 .app[data-assistant="absent"] { --asst-w: 0px; }
-.hub-eyebrow { font-size: var(--size-body-sm); color: var(--text-dim); font-weight: 600; }
-.tabs ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: thin; }
-.tabs a { display: inline-flex; align-items: center; min-height: 40px; padding: 8px 12px; white-space: nowrap; color: var(--text-dim); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; font-weight: 600; }
+.hub-eyebrow { font: var(--type-label); color: var(--text-dim); }
+/* The tab strip sits under the header: labels only, the question is each link's description. */
+.tabs { margin-top: var(--space-3); }
+.tabs ul { list-style: none; margin: 0; padding: 0; display: flex; gap: var(--space-1); border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.tabs a { display: inline-flex; align-items: center; height: 40px; padding: 0 var(--space-3); white-space: nowrap; color: var(--text-dim); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color var(--motion-fast) var(--ease-standard), border-color var(--motion-base) var(--ease-standard); }
 .tabs a:hover { color: var(--text); }
 .tabs a[aria-current="page"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+@container main (max-width: 559px) { .tabs ul { mask-image: linear-gradient(90deg, var(--text) 85%, transparent); } }
 .desc { color: var(--text-dim); max-width: 72ch; }
-/* UI refresh 3.8: a tab names its question under its label, and the page leads with it. */
-.tabs a:has(.q) { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; }
-.tabs a .q { font-size: var(--size-caption); font-weight: 400; color: var(--text-dim); }
-.desc.lead-q { color: var(--text); font-size: var(--size-title); font-weight: 600; }
+.desc.lead-q { font: var(--type-body); color: var(--text-dim); }
 
 /* slide-out menu sheet (below 881 px) */
 .scrim.sheet-scrim { display: block; padding: 0; place-items: unset; }
@@ -1392,7 +1410,7 @@ textarea.prompt-text:focus-visible { outline: 2px solid var(--ai); outline-offse
 
 /* UI refresh 3.2 (readout A.4): highest and lowest return lists, in served order. */
 .cp-return-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 12px 0; }
-.cp-return-list h3 { margin: 0; font-size: var(--size-title); }
+.cp-return-list h2 { margin: 0; font-size: var(--size-title); }
 .cp-return-list ol { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .cp-return-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: baseline; border-top: 1px solid var(--line); padding-top: 6px; font-size: var(--size-body-sm); }
 .cp-return-list .name { display: flex; flex-direction: column; overflow-wrap: anywhere; }
@@ -1432,10 +1450,9 @@ textarea.prompt-text:focus-visible { outline: 2px solid var(--ai); outline-offse
 .legend i.df-likely { border-top-style: dashed; border-top-color: var(--df-likely); }
 .legend i.df-range { height: 10px; border: 1px solid var(--df-range-edge); background: var(--df-range); }
 .legend i.df-zero { width: 10px; height: 10px; border: 2px solid var(--df-zero); border-radius: 50%; }
-/* The page column is up to 1180 px wide on this page (the mockup's width), so the forecast
+/* Every page column is up to --content-max (1180 px) wide, so the forecast
    surface is 1132 px at 1440 px with the assistant closed and 800 px with it open at 360 px.
    Layout follows the forecast container's own width, never the viewport. */
-.content:has(> .demand-forecast) { max-width: 1180px; }
 .demand-forecast { container: demand-forecast / inline-size; }
 /* The list and product views. */
 .demand-forecast .df-line { display: block; }
