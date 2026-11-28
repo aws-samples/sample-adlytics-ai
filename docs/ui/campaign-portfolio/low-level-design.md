@@ -226,13 +226,19 @@ browser never reorders. The campaign row count is bounded by the artifact declar
 > no longer carry `spend_spark`, and the table has no Spend trend column: a 30-day spark on 50 rows
 > put the served body over the cap, and a campaign's daily spend has its home in detail.
 >
-> Render since UI refresh (UX sweep fix 6, 2026-10-22; the served body is unchanged): the two served
-> "Not added across channels" tiles render as one line, "Pick a channel to see its sales and
-> return." (`CAMPAIGNS_PICK_CHANNEL`); "By channel" renders only "Delivery per channel", because the
+> Render since UI refresh (UX sweep fix 6, 2026-10-22; the served body is unchanged): "By channel" renders only "Delivery per channel", because the
 > spend-and-impressions table repeated the Scorecard; the campaign table has no per-row Coverage
 > column, and one line above it reads "Latest data {date}" or each distinct served staleness
 > qualifier once with "See why" opening the coverage sheet; under a one-channel option the table
 > adds "Sort by Attributed ROAS to find campaigns to fix; you make the change in Amazon Ads."
+>
+> Render since the SaaS redesign (2026-11-28, design §6.3; the served body is unchanged): each served
+> `channel_view.not_added` figure is an absent tile in the tile row, its served `value_text` as the
+> value and its served `reason` under it, replacing fix 6's one line. The tiles' basis names the
+> served channel option, and their comparison reads "Prior: {served prior}". Find a campaign sits in
+> the table card's header, and each table figure has its change chip on a second line. The scope bar
+> adds a "Data through {window end}" pill. The detail header row reads "Campaign {n} of {total} in
+> {served option} by {order}" with "Next: {name}", and the tiles come before the readings.
 >
 > UI refresh 3.2 (readout A.4, D10, 2026-10-22): "Highest return" and "Lowest return" list the first
 > five campaigns with a defined Attributed ROAS of the server's own `attributed_roas` orderings,

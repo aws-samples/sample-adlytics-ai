@@ -92,11 +92,7 @@ export function ProductsAndAdsView({ artifact, productAds }: {
     <DataTable
       className="camp-table pa-table"
       title={PRODUCTS_AND_ADS_LINES.tableTitle}
-      note={<>
-        {`${PRODUCTS_AND_ADS_LINES.retailBasis} · ${windowText(artifact.period)} compared with ${windowText(artifact.prior_period)}${adBasis === null ? '' : ` | ${adBasis}`}`}
-        {/* F-04 P1: one pop-up explains the unnamed products' caption. */}
-        {artifact.rows.some((row) => productName(row.title, row.child_asin).unnamed) ? <> · {PRODUCT_NAME_PENDING} <ProductNameTip /></> : null}
-      </>}
+      note={`${PRODUCTS_AND_ADS_LINES.retailBasis} · ${windowText(artifact.period)} compared with ${windowText(artifact.prior_period)}${adBasis === null ? '' : ` | ${adBasis}`}`}
     >
       <DtHead><DtRow>
         <DtColumn>Product</DtColumn>
@@ -124,11 +120,17 @@ export function ProductsAndAdsView({ artifact, productAds }: {
             ? <DtCell className="num pa-absent" label={adHeading}><span className="reason">{PRODUCTS_AND_ADS_COPY.notCreditedLabel}</span>
               <InfoTip title={PRODUCTS_AND_ADS_COPY.notCreditedLabel} label={`Why ${shown.name ?? row.title} is not credited`}>{cell.text}</InfoTip></DtCell>
             : <DtCell className="num" label={adHeading}><span>{adValueText(cell.row.revenue)} <ChangeChip change={cell.row.revenue_change} /></span></DtCell>}
-          <DtCell className={cell.kind === 'absent' ? 'num pa-absent' : 'num'} label="Ad-credited purchases">{cell.kind === 'absent' ? <span className="reason">{PRODUCTS_AND_ADS_COPY.notCreditedLabel}</span> : adValueText(cell.row.purchases)}</DtCell>
+          {cell.kind === 'absent'
+            ? <DtCell className="num pa-absent" label="Ad-credited purchases"><span className="reason">{PRODUCTS_AND_ADS_COPY.notCreditedLabel}</span>
+              <InfoTip title={PRODUCTS_AND_ADS_COPY.notCreditedLabel} label={`Why purchases of ${shown.name ?? row.title} are not credited`}>{cell.text}</InfoTip></DtCell>
+            : <DtCell className="num" label="Ad-credited purchases">{adValueText(cell.row.purchases)}</DtCell>}
           <DtCell className="num" label="First-time purchases"><span className="reason">{PRODUCTS_AND_ADS_COPY.notMeasured}</span></DtCell>
         </DtRow>;
       })}</DtBody>
     </DataTable>
+    {/* F-04 P1: one pop-up explains the unnamed products' caption, outside the table so the
+        table's caption holds text only (WCAG 1.3.1). */}
+    {artifact.rows.some((row) => productName(row.title, row.child_asin).unnamed) ? <p className="footnote name-note" data-slot="pa-name-note">{PRODUCT_NAME_PENDING} <ProductNameTip /></p> : null}
     <RowPager label={PRODUCTS_AND_ADS_LINES.tableTitle} pager={pager} />
     {shared === null ? null : <p className="footnote" data-slot="pa-shared-reason">{PRODUCTS_AND_ADS_COPY.notCreditedLabel}: {shared}</p>}
     <p className="footnote" data-slot="pa-no-roas">{PRODUCTS_AND_ADS_LINES.noProductReturn}</p>

@@ -18,6 +18,8 @@ import { StatTile } from './StatTile';
 import { DataTable, DtBody, DtCell, DtColumn, DtHead, DtRow, DtRowHeader } from './DataTable';
 import { InsightFocusDialog, type InsightDialogSlot, type InsightFocusSurface } from './InsightFocusDialog';
 import { InsightNextStepControl, ReadMoreButton } from './InsightCard';
+import { Icon } from './Icon';
+import { InfoTip } from './InfoTip';
 import { useVisibleTabs } from './NextStepContext';
 import { SCORECARD_CHANNEL_SECTION } from '@/lib/insight-next-step';
 import { formatCurrency, formatRatePercent, formatRatio, headlineMoney, headlineMoneyExact } from '@/lib/exact-format';
@@ -74,7 +76,7 @@ export function ScorecardTile({ figure, notAvailable, slot, market = null, child
     basis={figure.basis}
     // The chip, or nothing while coverage withholds it: TileAbsence then says why, once.
     change={figure.change === null ? null : <TileChange change={figure.change} slot={slot} />}
-    comparison={prior === null || figure.prior_label === null ? null : <>{figure.prior_label}: {prior}</>}
+    comparison={prior === null || figure.prior_label === null ? null : <>{SCORECARD_CARD_COPY.prior} {prior}</>}
     exact={money ? headlineMoneyExact(figure.metric, figure.value!, figure.currency_code!, figure.display_value) : null}
     label={label}
     market={market}
@@ -108,10 +110,16 @@ function NetworkCardSection({ artifact, card, highlight, notAvailable, several }
   const [model, setModel] = useState(card.headline.default_model);
   const selected = card.headline.models.find((item) => item.model === model) ?? card.headline.models[0];
   if (selected === undefined) return null;
+  // One card: the served cross-network absence leaves the tile row for a pill in the card header,
+  // its served reason in the pill's pop-up (design §6.2). Two cards keep their own section.
+  const absentNetworks = several ? [] : artifact.cross_network_spend.filter((row) => row.figure === null);
+  const networksText = card.networks_text ?? absentNetworks[0]?.text ?? null;
   return <section className="card section scorecard-card" aria-labelledby={headingId}>
     <div className="section-head">
       <h2 id={headingId}>{card.title}</h2>
-      {card.networks_text === null ? null : <span className="note">{card.networks_text}</span>}
+      {networksText === null ? null : <span className="pill sc-networks" data-slot="sc-networks">{networksText}
+        {absentNetworks.map((row) => <InfoTip key={row.row_id} title={row.label}>{row.reason}</InfoTip>)}
+      </span>}
     </div>
     {card.dsp_absence_text === null ? null : <p className="small dim">{card.dsp_absence_text}</p>}
     <AnswerSentence answer={scorecardAnswer(artifact, card, selected.model)} />
@@ -137,15 +145,19 @@ function NetworkCardSection({ artifact, card, highlight, notAvailable, several }
       </EvenGrid>
       <RankingDisclosure card={card} highlight={highlight} notAvailable={notAvailable} several={several} headingId={headingId} />
     </> : <div data-slot="sc-tiles"><EvenGrid kind="tiles">
-      {/* UI refresh 3.1 (readout A.2): the answer states the return, so the tiles are spend, its
-          share of retail sales and the networks loaded, each from its served row. */}
+      {/* Design §6.2: spend, the once-counted return the selected model serves, then its share of
+          retail sales, each from its served row. */}
       <ScorecardTile figure={card.spend} notAvailable={notAvailable} slot={`spend:${card.card_id}`} />
-      <RetailTiles artifact={artifact} notAvailable={notAvailable} />
+      <ScorecardTile figure={selected.figure} notAvailable={notAvailable} slot={`headline:${card.card_id}`} />
+      <RetailTiles artifact={artifact} networks={false} notAvailable={notAvailable} />
     </EvenGrid></div>}
   </section>;
 }
 
-/** The ranking in a closed disclosure under its served heading (UX sweep fix 3, readout A.2). */
+/**
+ * The ranking under its served heading: a closed disclosure inside each of two cards, an open card
+ * of its own on a one-card page (design §6.2).
+ */
 function RankingDisclosure({ card, headingId, highlight, notAvailable, several }: {
   readonly card: ScorecardCard;
   readonly headingId?: string;
@@ -154,8 +166,26 @@ function RankingDisclosure({ card, headingId, highlight, notAvailable, several }
   readonly several: boolean;
 }) {
   const ranking = card.ranking;
+  const ownHeading = useId();
+  const body = <RankingBody card={card} headingId={headingId} highlight={highlight} notAvailable={notAvailable} several={several} />;
+  if (!several) return <section className="card section rank-block" aria-labelledby={ownHeading} data-slot="sc-ranking">
+    <h2 id={ownHeading}>{ranking.heading}</h2>
+    {body}
+  </section>;
   return <details className="about rank-block">
-      <summary>{ranking.heading}</summary>
+    <summary>{ranking.heading}</summary>
+    {body}
+  </details>;
+}
+function RankingBody({ card, headingId, highlight, notAvailable, several }: {
+  readonly card: ScorecardCard;
+  readonly headingId?: string | undefined;
+  readonly highlight: string | null;
+  readonly notAvailable: string;
+  readonly several: boolean;
+}) {
+  const ranking = card.ranking;
+  return <>
       <p className="rank-outcome">{ranking.outcome_text}</p>
       {ranking.outcome === 'insufficient' ? null : <DataTable title={ranking.caption} note={ranking.caption_detail} nameLeadId={several ? headingId : undefined}>
         <DtHead>
@@ -175,7 +205,7 @@ function RankingDisclosure({ card, headingId, highlight, notAvailable, several }
         </DtBody>
       </DataTable>}
       <p className="dt-foot">{ranking.foot}</p>
-    </details>;
+  </>;
 }
 
 /** One channel's served New customers row, or the served reason the band shows none (plan 2.3). */
@@ -189,10 +219,11 @@ export const SCORECARD_CARD_COPY = {
   heading: 'What each channel does for you',
   modelSummary: 'How credit is shared:',
   newCustomers: 'New customers ›',
+  /** A tile's comparison line: "Prior: {served prior}" (design §5.3). */
+  prior: 'Prior:',
   ntbBasis: 'First-time-buyer share:',
   ntbCost: 'Ad cost per first-time-buyer purchase',
   ntbShare: 'Share of sales from first-time buyers',
-  paysBack: 'Pays back',
   returnBasis: 'Return:',
   table: 'Show the channel table',
   whatChanged: 'What changed',
@@ -251,29 +282,36 @@ function ChannelCards({ artifact, card, highlight, newCustomers, notAvailable, p
   const newCustomersTab = tabs.find((tab) => tab.tab_id === 'new-customers');
   return <>
     <EvenGrid kind="cards" className="ch-cards">
-      {table.rows.map((row) => {
+      {table.rows.map((row, index) => {
         const [spend, , roas, halo] = row.figures;
         const share = shareCard(row.channel);
         const ntb = newCustomers.kind === 'rows' ? newCustomers.rows.get(row.channel) ?? null : null;
         const highlighted = row.channel === highlight;
+        const roasLabel = metricLabel(roas.metric, roas.label);
         return <article key={row.channel} className={highlighted ? 'ch-card highlight-card' : 'ch-card'} data-channel={row.channel} data-slot={`ch-${row.channel}`}>
-          <h3>{row.channel_label}</h3>
+          {/* Design §6.2: a channel colour dot from the data palette, decoration beside the name. */}
+          <h3><span className={`ch-dot d${(index % 5) + 1}`} aria-hidden="true" />{row.channel_label}</h3>
           {highlighted ? <span className="ch-tag">{table.highlight_tag}</span> : null}
-          <p className="ch-spend">
-            <span className="v num" data-slot={`ch-${row.channel}-spend`}>{figureText(spend) ?? notAvailable}</span>
-            {spend.change === null ? null : <FigureChange change={spend.change} slot={`channels:${card.card_id}`} figure={`${row.channel_label} ${metricLabel(spend.metric, spend.label)}`} />}
-          </p>
+          <div className="ch-stats">
+            <div className="ch-stat">
+              <span className="ch-stat-l">{metricLabel(spend.metric, spend.label)}</span>
+              {/* S5: the channel's spend total in whole units, as on the tiles. */}
+              <span className="v num" data-slot={`ch-${row.channel}-spend`}>{tileFigureText(spend) ?? notAvailable}</span>
+              {spend.change === null ? null : <FigureChange change={spend.change} slot={`channels:${card.card_id}`} figure={`${row.channel_label} ${metricLabel(spend.metric, spend.label)}`} />}
+            </div>
+            <div className="ch-stat" data-slot={`ch-${row.channel}-roas`}>
+              <span className="ch-stat-l">{roasLabel}
+                {/* The return with brand halo and the served basis sit in the return's pop-up. */}
+                <InfoTip title={roasLabel} label={`About ${roasLabel}, ${row.channel_label}`}>
+                  {roas.basis === null ? null : <span className="line">{roas.basis}</span>}
+                  {halo === undefined ? null : <span className="line" data-slot={`ch-${row.channel}-roas-halo`}>{metricLabel(halo.metric, halo.label)}: {figureText(halo) ?? halo.absence_text ?? notAvailable}</span>}
+                </InfoTip>
+              </span>
+              <span className="v num">{figureText(roas) ?? <span className="cell-na">{notAvailable}<span className="reason">{roas.absence_text}</span></span>}</span>
+              {roas.change === null ? null : <FigureChange change={roas.change} slot={`channels:${card.card_id}`} figure={`${row.channel_label} ${roasLabel}`} />}
+            </div>
+          </div>
           {share === undefined ? null : <p className="small" data-slot={`ch-${row.channel}-share`}>{share.headline}. {share.body}</p>}
-          <h4>{SCORECARD_CARD_COPY.paysBack}</h4>
-          <dl className="ch-figures">
-            {[roas, halo].map((figure) => <div key={figure.metric} data-slot={`ch-${row.channel}-${figure.metric === 'roas_attributed_14d' ? 'roas' : 'roas-halo'}`}>
-              <dt>{metricLabel(figure.metric, figure.label)}</dt>
-              <dd>
-                {figureText(figure) ?? <span className="cell-na">{notAvailable}<span className="reason">{figure.absence_text}</span></span>}
-                {figure.change === null ? null : <FigureChange change={figure.change} slot={`channels:${card.card_id}`} figure={`${row.channel_label} ${metricLabel(figure.metric, figure.label)}`} />}
-              </dd>
-            </div>)}
-          </dl>
           <h4>{SCORECARD_CARD_COPY.winsNew}</h4>
           {ntb === null
             ? <p className="small dim" data-slot={`ch-${row.channel}-ntb-absent`}>{newCustomers.kind === 'absent' ? newCustomers.text : CHANNEL_NEW_CUSTOMERS_ABSENT}</p>
@@ -362,15 +400,21 @@ function ChannelTable({ card, highlight, notAvailable, several }: {
   </>;
 }
 
+/** The served pointers as link cards (design §6.2): the link text, then the served lead under it. */
 function Pointers({ artifact }: { readonly artifact: NetworkScorecardArtifact }) {
   const tabs = useVisibleTabs();
-  return <>
-    {artifact.pointers.map((pointer) => {
-      // A pointer line renders only when the session's manifest lists its tab (LLD §9).
-      const tab = tabs.find((candidate) => candidate.tab_id === pointer.tab_id);
-      return tab === undefined ? null : <p key={pointer.tab_id} className="pointer">{pointer.lead} <a href={tab.route}>{pointer.link_text}</a>.</p>;
-    })}
-  </>;
+  // A pointer renders only when the session's manifest lists its tab (LLD §9).
+  const shown = artifact.pointers.flatMap((pointer) => {
+    const tab = tabs.find((candidate) => candidate.tab_id === pointer.tab_id);
+    return tab === undefined ? [] : [{ pointer, route: tab.route }];
+  });
+  if (shown.length === 0) return null;
+  return <EvenGrid kind="cards" className="links">
+    {shown.map(({ pointer, route }) => <a className="lcard" href={route} key={pointer.tab_id} data-slot={`sc-pointer-${pointer.tab_id}`}>
+      <span className="lcard-t"><strong>{pointer.link_text}</strong><span className="lcard-s">{pointer.lead}</span></span>
+      <Icon name="open" />
+    </a>)}
+  </EvenGrid>;
 }
 
 function InsightCards({ artifact, cards = artifact.insight_cards, onRead }: {
@@ -402,12 +446,17 @@ function cardKey(card: { readonly card_id: string; readonly channel: string; rea
 }
 
 /** The served TACoS and cross-network spend rows as tiles (one card: in the card's tile row). */
-function RetailTiles({ artifact, notAvailable }: { readonly artifact: NetworkScorecardArtifact; readonly notAvailable: string }) {
+function RetailTiles({ artifact, networks = true, notAvailable }: {
+  readonly artifact: NetworkScorecardArtifact;
+  /** False on one card, whose header pill carries an absent cross-network spend. */
+  readonly networks?: boolean;
+  readonly notAvailable: string;
+}) {
   return <>
       {artifact.tacos.map((row) => <ScorecardTile key={row.coverage_slot} figure={row.figure} notAvailable={notAvailable} slot={row.coverage_slot} market={row.marketplace_text}>
         {row.link === null ? null : <a className="chip-link" href={row.link.href} aria-label={row.link.label}>{row.link.text}</a>}
       </ScorecardTile>)}
-      {artifact.cross_network_spend.map((row) => <StatTile
+      {artifact.cross_network_spend.filter((row) => networks || row.figure !== null).map((row) => <StatTile
         key={row.row_id}
         absent={row.figure === null ? row.reason ?? '' : null}
         absentValue={row.text ?? notAvailable}
@@ -424,7 +473,10 @@ function RetailSales({ artifact, notAvailable }: { readonly artifact: NetworkSco
   if (artifact.tacos.length === 0 && artifact.cross_network_spend.length === 0) return null;
   return <section className="section" aria-labelledby={headingId}>
     <h2 id={headingId}>{artifact.retail_sales_heading}</h2>
-    <EvenGrid kind="tiles"><RetailTiles artifact={artifact} notAvailable={notAvailable} /></EvenGrid>
+    {/* N2: the TACoS tiles and the cross-network tiles are two even groups, so an odd total
+        (two marketplaces' TACoS beside three network rows) never stacks the page in one column. */}
+    {artifact.tacos.length === 0 ? null : <EvenGrid kind="tiles"><RetailTiles artifact={{ ...artifact, cross_network_spend: [] }} notAvailable={notAvailable} /></EvenGrid>}
+    {artifact.cross_network_spend.length === 0 ? null : <EvenGrid kind="tiles"><RetailTiles artifact={{ ...artifact, tacos: [] }} notAvailable={notAvailable} /></EvenGrid>}
   </section>;
 }
 
@@ -456,11 +508,12 @@ function useSectionArrival(ready: boolean) {
 }
 
 /**
- * The scope bar's text: the served scope line of a complete body, read as served and announced
- * when a window change replaces it; any other body shows the window control alone.
+ * The scope bar's parts (R2-3): "Current period" and the text built from the resolved window and
+ * the served prior period; the served scope sentence sits under the bar as its note, announced
+ * when a window change replaces it. Any other body shows the window control alone.
  */
 export function scorecardScope(artifact: NetworkScorecardArtifact | null): ScopeParts {
-  return artifact !== null && artifact.outcome === 'complete' ? { live: true, windowText: artifact.scope_text } : { windowText: null };
+  return artifact !== null && artifact.outcome === 'complete' ? { live: true, note: artifact.scope_text, prior: artifact.prior_period } : { windowText: null };
 }
 export function ScorecardView({ artifact, highlight = null, newCustomers = null, preset = null }: {
   readonly artifact: NetworkScorecardArtifact;
@@ -571,15 +624,16 @@ export function ScorecardView({ artifact, highlight = null, newCustomers = null,
           {several ? null : <ChannelCards artifact={artifact} card={card} highlight={highlightFor(card)} newCustomers={channelNewCustomers(artifact, newCustomers)} notAvailable={notAvailable} preset={preset} />}
           <ChannelTable card={card} highlight={highlightFor(card)} notAvailable={notAvailable} several={several} />
         </Fragment>)}
-        <Pointers artifact={artifact} />
+        {several ? <Pointers artifact={artifact} /> : null}
       </section>
       {several ? <RetailSales artifact={artifact} notAvailable={notAvailable} /> : <>
-        {/* UI refresh 3.1 (readout A.2): what changed after the channel cards, then the ranking. */}
+        {/* Design §6.2: the ranking card after the channel cards, then what changed, then the pointers. */}
+        {artifact.cards.map((card) => <RankingDisclosure key={card.card_id} card={card} highlight={highlightFor(card)} notAvailable={notAvailable} several={false} />)}
         <section className="section" aria-labelledby={insightsHeading} data-slot="sc-changed">
           <h2 id={insightsHeading}>{SCORECARD_CARD_COPY.whatChanged}</h2>
           <InsightCards artifact={artifact} cards={whatChangedCards(artifact.insight_cards)} onRead={openInsight} />
         </section>
-        {artifact.cards.map((card) => <RankingDisclosure key={card.card_id} card={card} highlight={highlightFor(card)} notAvailable={notAvailable} several={false} />)}
+        <Pointers artifact={artifact} />
       </>}
       <details className="about">
         <summary>{artifact.boundary_heading}</summary>

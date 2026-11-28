@@ -10,7 +10,11 @@ const METRIC_LABELS: Readonly<Record<string, string>> = {
   amazon_margin_proxy: "Amazon's margin on your products (not yours)",
   // UX sweep fix 7 (T1L-9): the curve is cumulative, so it reads "by then", unlike the cohort grid.
   cumulative_repeat_rate_account_ids: 'Bought again by then · signed-in shoppers',
+  // Design §6.4 (F-27): one-line share titles; the served qualifiers read in each tile's pop-up.
+  dsp_only_reach_share: 'Share reached by DSP only',
   glance_views: 'Product page views',
+  overlap_share: 'Share that saw both',
+  overlap_share_all_ids: 'Share that saw both, all ID types',
   portfolio_roas_attributed_14d: 'Return on ad spend',
   purchaser_rate_index_vs_sponsored_only: 'Purchase rate compared with sponsored-only shoppers',
   revenue_per_glance_view: 'Revenue per product page view',

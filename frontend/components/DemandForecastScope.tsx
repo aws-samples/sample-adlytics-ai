@@ -52,6 +52,7 @@ export function ScopeCard({ control, filters, freshness, pills, windowText }: {
   return <ScopeBar
     ariaLabel="Forecast scope"
     control={control}
+    controlLabel="Weeks"
     filters={filters}
     freshness={freshness}
     label={windowText === null ? undefined : 'Forecast'}

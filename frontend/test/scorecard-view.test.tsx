@@ -56,20 +56,22 @@ const NEW_CUSTOMERS: ManifestTab = {
   tab_id: 'new-customers',
 };
 
-test('one card: the tiles are spend, its share of retail sales and networks; what changed skips the cards\' share sentences', () => {
+test('one card: the tiles are spend, the once-counted return and its share of retail sales; networks are a header pill', () => {
   const artifact = artifactOf(weekly);
   const view = render(<ScorecardView artifact={artifact} />);
   const tiles = [...view.container.querySelectorAll('[data-slot="sc-tiles"] .tile .k .t-l')].map((node) => node.textContent);
   assert.equal(tiles[0], 'Ad spend');
   assert.ok(tiles.includes('Ad spend as a share of shipped sales'));
-  // The headline figure isn't repeated as a tile: the answer states it.
-  assert.equal(tiles.includes('Return on ad spend, each sale counted once'), false);
+  // Design §6.2: the once-counted return is a tile; the served networks line is a header pill.
+  assert.equal(tiles.includes('Return on ad spend, each sale counted once'), true);
+  assert.equal(tiles.length, 3);
+  assert.ok(view.container.querySelector('[data-slot="sc-networks"]'));
   const expected = whatChangedCards(artifact.insight_cards).map((card) => card.headline);
   const shown = [...view.container.querySelectorAll('[data-slot="sc-changed"] .insight h3')].map((node) => node.textContent);
   assert.deepEqual(shown, expected);
-  // The ranking follows what changed, in its closed disclosure.
+  // Design §6.2: the ranking is an open card before what changed.
   const order = [...view.container.querySelectorAll('[data-slot="sc-changed"], .rank-block')].map((node) => node.className);
-  assert.deepEqual(order, ['section', 'about rank-block']);
+  assert.deepEqual(order, ['card section rank-block', 'section']);
 });
 
 test('what changed keeps served order: other findings first, then the first spend-share sentence, at most three', () => {
@@ -90,11 +92,12 @@ test('the sections render in the tab order with the server scope text and texts'
   assert.deepEqual(headings, [
     'Amazon · US marketplace · USD',
     'What each channel does for you',
-    // UI refresh 3.1 (readout A.2): what changed follows the cards; the retail tiles sit in the card.
+    // Design §6.2: the ranking card follows the channel cards, then what changed.
+    artifact.cards[0]!.ranking.heading,
     'What changed',
   ]);
-  // The served scope line is the scope bar's text, announced when a window change replaces it.
-  assert.deepEqual(scorecardScope(artifact), { live: true, windowText: artifact.scope_text });
+  // R2-3: the bar builds its text from the served windows; the served scope line is its note.
+  assert.deepEqual(scorecardScope(artifact), { live: true, note: artifact.scope_text, prior: artifact.prior_period });
   assert.ok(screen.getByText('Sponsored Products leads under all three models.'));
   // T2L-3: with one card the table's foot no longer repeats the cards' "why" line.
   assert.equal(screen.queryByText(/Attributed sales aren't added across channels/), null);
@@ -148,21 +151,22 @@ test('the highlighted channel row is outlined and tagged; an unknown channel hig
 test('a pointer line renders only when its tab is in the session manifest', () => {
   const artifact = artifactOf(weekly);
   const without = render(<ScorecardView artifact={artifact} />);
-  assert.equal(without.container.querySelector('.pointer'), null);
+  assert.equal(without.container.querySelector('a.lcard'), null);
   without.unmount();
   const withTab = render(<VisibleTabsContext.Provider value={[NEW_CUSTOMERS]}>
     <ScorecardView artifact={artifact} />
   </VisibleTabsContext.Provider>);
-  const link = within(withTab.container.querySelector('.pointer') as HTMLElement).getByRole('link');
+  // Design §6.2: each pointer is a link card, its served link text over its served lead.
+  const link = withTab.container.querySelector('a.lcard') as HTMLElement;
   assert.equal(link.getAttribute('href'), '/new-customers/');
-  assert.equal(link.textContent, 'Customers › New customers');
+  assert.equal(link.querySelector('strong')?.textContent, 'Customers › New customers');
   // The simulator line stays hidden without its tab.
-  assert.equal(withTab.container.querySelectorAll('.pointer').length, 1);
+  assert.equal(withTab.container.querySelectorAll('a.lcard').length, 1);
   withTab.unmount();
   // N30: the committed route manifest now lists New customers, so its line renders from it.
   const committed = visibleHubs({}).flatMap((hub) => hub.tabs);
   const shipped = render(<VisibleTabsContext.Provider value={committed}><ScorecardView artifact={artifact} /></VisibleTabsContext.Provider>);
-  const shippedLinks = [...shipped.container.querySelectorAll('.pointer a')];
+  const shippedLinks = [...shipped.container.querySelectorAll('a.lcard')];
   assert.deepEqual(shippedLinks.map((node) => node.getAttribute('href')), ['/new-customers/']);
 });
 
@@ -190,7 +194,7 @@ test('a calendar month shows no change chips and names its period', () => {
   const artifact = artifactOf(monthly);
   const view = render(<ScorecardView artifact={artifact} />);
   assert.equal(view.container.querySelectorAll('.chg').length, 0);
-  assert.match(scorecardScope(artifact).windowText ?? '', /No comparison for calendar periods/);
+  assert.match(String(scorecardScope(artifact).note ?? ''), /No comparison for calendar periods/);
   // Paired: the 7-day body shows its served change chips.
   view.unmount();
   const rolling = render(<ScorecardView artifact={artifactOf(weekly)} />);
@@ -220,7 +224,7 @@ test('the served empty body shows its server outcome text and no figures', () =>
   view.unmount();
   // Paired: the complete body has its scope text and tables, and no outcome callout.
   const complete = render(<ScorecardView artifact={artifactOf(weekly)} />);
-  assert.equal(scorecardScope(artifactOf(weekly)).windowText, artifactOf(weekly).scope_text);
+  assert.equal(scorecardScope(artifactOf(weekly)).note, artifactOf(weekly).scope_text);
   assert.ok(complete.container.querySelector('table'));
   assert.equal(complete.container.querySelector('.callout'), null);
 });

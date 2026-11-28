@@ -175,7 +175,7 @@ export function RetailTileGroups({ absences, idPrefix, onOpen, returnReasons, sc
     const reasons = group.returnReasons === true ? returnReasons : null;
     if (tiles.length === 0 && absent.length === 0 && reasons === null) return null;
     const headingId = `${idPrefix}-${group.id}`;
-    return <section className="metric-section" aria-labelledby={headingId} key={group.id}>
+    return <section className="metric-section tile-group" aria-labelledby={headingId} key={group.id}>
       <div className="sec-head"><h2 id={headingId}>{group.title}</h2></div>
       <EvenGrid kind="tiles">
         {tiles.map((comparison) => <RetailTile comparison={comparison} key={comparison.metric} onOpen={onOpen} scope={scope} />)}

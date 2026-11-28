@@ -66,9 +66,11 @@ test('the sections render in the LLD order with the server scope text and texts'
   const artifact = artifactOf(rolling);
   const view = render(<NewCustomersView artifact={artifact} />);
   const headings = within(view.container).getAllByRole('heading', { level: 2 }).map((node) => node.textContent);
-  assert.deepEqual(headings, ['New-to-brand purchases', 'Insights', 'New buyers', 'Gateway products']);
+  // Design §6.6: the tiles first, then the new-to-brand and gateway cards, then the insights.
+  assert.deepEqual(headings, ['New buyers', 'New-to-brand purchases', 'Gateway products', 'Insights']);
   // The served scope line is the scope bar's text, announced when a window change replaces it.
-  assert.deepEqual(newCustomersScope(artifact), { live: true, windowText: artifact.scope_text });
+  // R2-3: the bar builds its text from the served windows; the served scope line is its note.
+  assert.deepEqual(newCustomersScope(artifact), { live: true, note: artifact.scope_text, prior: artifact.prior_period });
   // UI refresh 3.5: the one disclosure of the served boundary is "How we count".
   assert.ok(screen.getByText('How we count'));
   // The step-1 table's columns are the served ones, change in share included on a rolling preset.
@@ -107,7 +109,8 @@ test('a calendar preset draws no change column and shows the tiles with their ba
   const tiles = artifact.markets[0]?.new_buyers;
   assert.ok(screen.getByText(formatCount(tiles?.new_buyers?.value ?? '')));
   // F-11: the served operands read in the figures' own format.
-  assert.ok(screen.getByText(formatBasisOperands(tiles?.cost_basis ?? '')));
+  // The basis clamps on the tile and reads in full in the tile's pop-up.
+  assert.equal(screen.getAllByText(formatBasisOperands(tiles?.cost_basis ?? '')).length, 2);
   // Paired control: the rolling preset draws the column.
   const view = render(<NewCustomersView artifact={artifactOf(rolling)} />);
   assert.ok(within(view.container).getAllByRole('columnheader', { name: /Change in share/ }).length > 0);
@@ -234,22 +237,23 @@ test('gateway coverage and no-purchase texts render in place of the list', () =>
 test('a pointer line renders only when its tab is in the session manifest', () => {
   const artifact = artifactOf(rolling);
   const without = render(<NewCustomersView artifact={artifact} />);
-  assert.equal(without.container.querySelector('.pointer'), null);
+  assert.equal(without.container.querySelector('a.lcard'), null);
   without.unmount();
   const withTabs = render(<VisibleTabsContext.Provider value={[AUDIENCES, RETENTION]}><NewCustomersView artifact={artifact} /></VisibleTabsContext.Provider>);
-  const lines = [...withTabs.container.querySelectorAll('.pointer')];
-  assert.deepEqual(lines.map((line) => line.textContent), [
+  const lines = [...withTabs.container.querySelectorAll('a.lcard')];
+  // Design §6.6: each pointer is a link card, its served link text over its served lead.
+  assert.deepEqual(lines.map((line) => `${line.querySelector('.lcard-s')?.textContent} ${line.querySelector('strong')?.textContent}.`), [
     'Which audience segments your buyers belong to is on Reach and audiences › Audiences.',
     'Whether new customers buy again is on Customers › Retention.',
   ]);
-  assert.deepEqual(lines.map((line) => line.querySelector('a')?.getAttribute('href')), ['/audiences/', '/retention/']);
+  assert.deepEqual(lines.map((line) => line.getAttribute('href')), ['/audiences/', '/retention/']);
   withTabs.unmount();
   const one = render(<VisibleTabsContext.Provider value={[RETENTION]}><NewCustomersView artifact={artifact} /></VisibleTabsContext.Provider>);
-  assert.equal(one.container.querySelectorAll('.pointer').length, 1);
+  assert.equal(one.container.querySelectorAll('a.lcard').length, 1);
   one.unmount();
   // NC-GATE-104: the link is the served href, never rewritten from the manifest's route.
   const moved = render(<VisibleTabsContext.Provider value={[tab('retention', 'Retention', '/elsewhere/')]}><NewCustomersView artifact={artifact} /></VisibleTabsContext.Provider>);
-  assert.equal(moved.container.querySelector('.pointer a')?.getAttribute('href'), '/retention/');
+  assert.equal(moved.container.querySelector('a.lcard')?.getAttribute('href'), '/retention/');
   moved.unmount();
   // NC-19: the committed route manifest serves both adjacent customer-question destinations.
   const committed = visibleHubs({}).flatMap((hub) => hub.tabs);
@@ -257,8 +261,8 @@ test('a pointer line renders only when its tab is in the session manifest', () =
   assert.ok(committed.some((candidate) => candidate.tab_id === 'retention'));
   assert.ok(committed.some((candidate) => candidate.tab_id === 'audiences'));
   const shipped = render(<VisibleTabsContext.Provider value={committed}><NewCustomersView artifact={artifact} /></VisibleTabsContext.Provider>);
-  assert.equal(shipped.container.querySelectorAll('.pointer').length, 2);
-  assert.deepEqual([...shipped.container.querySelectorAll('.pointer a')].map((link) => link.getAttribute('href')), ['/audiences/', '/retention/']);
+  assert.equal(shipped.container.querySelectorAll('a.lcard').length, 2);
+  assert.deepEqual([...shipped.container.querySelectorAll('a.lcard')].map((link) => link.getAttribute('href')), ['/audiences/', '/retention/']);
 });
 
 test('the page context is the served envelope\'s on a complete body and absent otherwise (N24)', () => {
@@ -323,7 +327,7 @@ test('the insight card opens its dialog with the served provenance and returns f
   assert.equal(within(quiet.container).queryByRole('button', { name: /^Read more/ }), null);
   // T1L-5: its served reason already reads in the scope line, so no Insights section repeats it.
   assert.equal(within(quiet.container).queryByRole('heading', { name: 'Insights' }), null);
-  assert.equal(newCustomersScope(artifactOf(week)).windowText?.includes(artifactOf(week).insights.absence_reason ?? '-'), true);
+  assert.equal(String(newCustomersScope(artifactOf(week)).note ?? '').includes(artifactOf(week).insights.absence_reason ?? '-'), true);
 });
 
 test('"Show Latest measured week" selects that preset through the date control path', async () => {
@@ -372,7 +376,7 @@ test('a calendar preset\'s quiet insight says nothing was compared; a quiet roll
     // T1L-5: the calendar reason reads once, in the scope bar's served text, not again as a quiet card.
     assert.equal(view.container.querySelector('.insight.quiet') === null, true);
     assert.equal(view.container.textContent?.includes('No comparison for calendar periods.'), false);
-    assert.equal(newCustomersScope(artifactOf(fixture)).windowText?.split('No comparison for calendar periods.').length, 2);
+    assert.equal(String(newCustomersScope(artifactOf(fixture)).note ?? '').split('No comparison for calendar periods.').length, 2);
     assert.equal(view.container.textContent?.includes('equal prior window'), false);
     view.unmount();
   }

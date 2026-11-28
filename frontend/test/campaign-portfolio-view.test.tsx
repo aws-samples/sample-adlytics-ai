@@ -848,8 +848,11 @@ test('The campaign switcher swaps in-segment neighbors without a segment request
     />,
   );
 
-  // The header row's position readout names its ordering (design §6.3).
-  assert.ok(screen.getByText('Campaign 2 of 62 by ad spend'));
+  // The header row's position readout names the served channel option and its ordering (design §6.3).
+  const optionLabel = parent.channel_filter.options.find((option) => option.filter_id === parent.channel_filter.selected)?.label;
+  const readout = document.querySelector('.detail-switch .current')?.textContent ?? '';
+  assert.equal(readout, `Campaign 2 of 62 in ${optionLabel} by ad spend`);
+  assert.equal(document.querySelector('.detail-switch .next-name')?.textContent ?? '', 'Next: Fictional campaign 3');
   assert.equal(screen.queryByText(/Campaign command center/) === null, true);
   await user.click(screen.getByRole('button', { name: 'Next campaign by ad spend: Fictional campaign 3' }));
   await user.click(screen.getByRole('button', { name: 'Previous campaign by ad spend: Fictional campaign 1' }));
@@ -1144,7 +1147,8 @@ test('A missing day withholds the change on the tile and row, names the covered 
   const spendTile = [...view.container.querySelectorAll('.tiles .tile')].find((tile) => tile.querySelector('.k .t-l')?.textContent === 'Ad spend')!;
   // The figure shows over the days that arrived; its change is withheld, never zero or hidden.
   assert.ok(spendTile.textContent?.includes('1 day not yet sent.'));
-  assert.equal(spendTile.querySelector('.basis')?.textContent, '6 of 7 days');
+  // The tile's basis names the served channel option; the covered days follow it.
+  assert.deepEqual([...spendTile.querySelectorAll('.basis')].map((node) => node.textContent), ['Sponsored Products', '6 of 7 days']);
   assert.equal(spendTile.querySelector('.chg'), null);
   // The absence line reads after the basis, outside the chip slot, as the mockup does.
   const absence = spendTile.querySelector('.tile-absence')!;
@@ -1153,7 +1157,8 @@ test('A missing day withholds the change on the tile and row, names the covered 
   assert.equal(spendTile.querySelector('.row .chg-absent'), null);
   const purchasesTile = [...view.container.querySelectorAll('.tiles .tile')].find((tile) => tile.querySelector('.k .t-l')?.textContent === 'Attributed purchases')!;
   assert.ok(purchasesTile.querySelector('.chg'));
-  assert.equal(purchasesTile.querySelector('.basis'), null);
+  // A complete figure has only its channel basis, no covered-days line.
+  assert.deepEqual([...purchasesTile.querySelectorAll('.basis')].map((node) => node.textContent), ['Sponsored Products']);
   // Each "See why" names its figure, unique on the page (M5-12).
   const names = screen.getAllByRole('button', { name: /^See why: / }).map((button) => button.getAttribute('aria-label'));
   assert.deepEqual(names, ['See why: Ad spend', 'See why: Ad spend, Fictional campaign']);

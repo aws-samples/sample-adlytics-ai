@@ -281,11 +281,7 @@ function ProductTable({ artifact, loadingReference, onOpenProduct }: {
     <DataTable
       className="camp-table retail-products"
       title="Shipped revenue per product"
-      note={<>
-        {`Vendor Central · shipped revenue · ${windowText} compared with ${priorText}`}
-        {/* F-04 P1: one pop-up explains the unnamed products' caption. */}
-        {artifact.rows.some((row) => productName(row.title, row.child_asin).unnamed) ? <> · {PRODUCT_NAME_PENDING} <ProductNameTip /></> : null}
-      </>}
+      note={`Vendor Central · shipped revenue · ${windowText} compared with ${priorText}`}
     >
       <DtHead>
         <DtRow>
@@ -324,6 +320,9 @@ function ProductTable({ artifact, loadingReference, onOpenProduct }: {
         })}
       </DtBody>
     </DataTable>
+    {/* F-04 P1: one pop-up explains the unnamed products' caption, outside the table so the
+        table's caption holds text only (WCAG 1.3.1). */}
+    {artifact.rows.some((row) => productName(row.title, row.child_asin).unnamed) ? <p className="footnote name-note" data-slot="rh-name-note">{PRODUCT_NAME_PENDING} <ProductNameTip /></p> : null}
     <RowPager label="Shipped revenue per product" pager={pager} />
     <p className="footnote">
       {artifact.truncation === null ? '' : `Showing the first ${artifact.truncation} of ${artifact.total_count} products, by shipped revenue. `}

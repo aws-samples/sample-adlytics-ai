@@ -2,7 +2,7 @@
 'use client';
 
 import { retentionAnswer } from '@/lib/retention';
-import { metricLabel } from '@/lib/glossary';
+import { INSIGHT_TAG_LABELS, metricLabel } from '@/lib/glossary';
 import { AnswerSentence } from './AnswerSentence';
 import { PAID_FEATURE_NEXT_STEP } from './PageAbsence';
 import { HOW_WE_COUNT } from './NewCustomersView';
@@ -38,6 +38,20 @@ function Triangle({ grid, legend, marketplaceText }: { readonly grid: RetentionG
   </>;
 }
 
+/** The gap, in percent of the plot height, that keeps two end labels from touching (R2-11). */
+const END_LABEL_GAP = 9;
+/** Each line's end label height at its last served rate, pushed apart where two would touch. */
+function endLabelTops(lines: RetentionMarket['curve']['lines'], y: (value: number) => number): readonly { readonly group: RetentionGroup; readonly label: string; readonly top: number }[] {
+  const ends = lines.flatMap((line) => {
+    const last = [...line.points].reverse().find((point) => point.rate !== null);
+    return last?.rate == null ? [] : [{ group: line.group, label: line.label, top: (y(Number(last.rate.value)) / 200) * 100 }];
+  }).sort((left, right) => left.top - right.top);
+  return ends.reduce<{ group: RetentionGroup; label: string; top: number }[]>((placed, end) => {
+    const previous = placed[placed.length - 1];
+    placed.push(previous !== undefined && end.top - previous.top < END_LABEL_GAP ? { ...end, top: previous.top + END_LABEL_GAP } : end);
+    return placed;
+  }, []);
+}
 /** The three lines' dash patterns, so groups differ by shape as well as colour. */
 const LINE_STYLE: Readonly<Record<RetentionGroup, string>> = { dsp_and_sponsored: '2 6', dsp_only: '', sponsored_only: '10 5' };
 
@@ -56,8 +70,11 @@ function CurveChart({ market }: { readonly market: RetentionMarket }) {
   const y = (value: number) => 190 - (value / top) * 180;
   const maxText = lines.flatMap((line) => line.points).find((point) => point.rate !== null && Number(point.rate.value) === top)?.rate?.text ?? '';
   const labels = lines[0]?.points.map((point) => point.label) ?? [];
-  return <figure className="retention-chart">
-    <div className="series-chart">
+  // R2-11: on a card wider than 560 px each line is labelled at its end, off the line, and the
+  // legend hides; narrower, the legend shows (container query on the chart box).
+  const ends = endLabelTops(lines, y);
+  return <figure className="retention-chart chart-box">
+    <div className={ends.length > 1 ? 'series-chart has-end' : 'series-chart'}>
       <div className="y-axis" aria-hidden="true"><span className="axis-label">{maxText}</span><span className="axis-label">0%</span></div>
       <svg className="chart" viewBox="0 0 1000 200" preserveAspectRatio="none" role="img" aria-label={`${metricLabel(market.curve.metric, market.curve.label)}, one line per group`}>
         <line className="grid" x1={20} x2={980} y1={10} y2={10} />
@@ -69,6 +86,12 @@ function CurveChart({ market }: { readonly market: RetentionMarket }) {
           strokeDasharray={LINE_STYLE[line.group] || undefined}
         />)}
       </svg>
+      {ends.length > 1 ? <svg className="end-labels" aria-hidden="true" focusable="false">
+        {ends.map((end) => <g key={end.group}>
+          <line className={`series rt-line ${end.group}`} x1="0" x2="14" y1={`${end.top}%`} y2={`${end.top}%`} strokeDasharray={LINE_STYLE[end.group] || undefined} />
+          <text x="20" y={`${end.top}%`} dominantBaseline="middle">{end.label}</text>
+        </g>)}
+      </svg> : null}
       <div className="x-axis rt-x" aria-hidden="true">{labels.map((label) => <span className="axis-label" key={label}>{label}</span>)}</div>
     </div>
     <figcaption className="legend rt-legend">
@@ -81,7 +104,7 @@ function CurveChart({ market }: { readonly market: RetentionMarket }) {
 }
 
 function Curve({ labelledBy, market }: { readonly labelledBy: string; readonly market: RetentionMarket }) {
-  return <section className="section retention-curve" aria-labelledby={labelledBy}>
+  return <section className="card section retention-curve" aria-labelledby={labelledBy}>
     <h2 id={`curve-${market.marketplace_key}`}>{metricLabel(market.curve.metric, market.curve.label)}</h2>
     <CurveChart market={market} />
     <details className="reach-values">
@@ -129,7 +152,7 @@ function Market({ market }: { readonly market: RetentionMarket }) {
     <p className="market-scope">{market.scope_band}{market.grain_note === null ? null : <> {market.grain_note}</>}</p>
     {/* The cumulative curve leads (readout A.8); the grid below is each period on its own. */}
     <Curve labelledBy={named(`curve-${market.marketplace_key}`)} market={market} />
-    <section className="section" aria-labelledby={named(`triangle-${market.marketplace_key}`)}>
+    <section className="card section" aria-labelledby={named(`triangle-${market.marketplace_key}`)}>
       <h2 id={`triangle-${market.marketplace_key}`}>{RETENTION_GRID_HEADING}</h2>
       <p className="footnote">{shownPath === 'standard' ? RETENTION_GRID_NOTE : RETENTION_PAID_GRID_NOTE}</p>
       {market.path.paid.state === 'observed' ? <fieldset className="datectl retention-path"><legend>Purchase path</legend><div className="seg compact">
@@ -147,7 +170,11 @@ function Market({ market }: { readonly market: RetentionMarket }) {
     </section>
     {market.path.paid.state === 'not_observed' ? <section className="callout paid"><h2>Available with the paid feature</h2><p>{market.path.paid.callout}</p><p className="small">{PAID_FEATURE_NEXT_STEP}</p></section> : null}
     <section className="section retention-insights" aria-labelledby={named(`insights-${market.marketplace_key}`)}><h2 id={`insights-${market.marketplace_key}`}>Insights</h2>
-      {market.insights.map((slot) => <article className="insight" key={slot.id}><span className="kind">Retention shift</span><p>{slot.text ?? slot.absence_reason}</p>{slot.evidence_line === null ? null : <p className="footnote">{slot.evidence_line}</p>}</article>)}
+      {/* Design §5.14: each insight on its card, with its sentence-case badge. */}
+      {market.insights.map((slot) => <article className={slot.text === null ? 'insight narr-card quiet' : 'insight narr-card reading'} key={slot.id}>
+        <div className="purpose"><h3 className="kind">Retention shift</h3><span className={slot.text === null ? 'tag quiet' : `tag ${slot.output_class}`}>{slot.text === null ? 'Nothing noteworthy' : INSIGHT_TAG_LABELS[slot.output_class]}</span></div>
+        <p>{slot.text ?? slot.absence_reason}</p>{slot.evidence_line === null ? null : <p className="footnote">{slot.evidence_line}</p>}
+      </article>)}
     </section>
   </div>;
 }

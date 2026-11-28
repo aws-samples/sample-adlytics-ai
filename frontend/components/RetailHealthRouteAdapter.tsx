@@ -7,7 +7,7 @@ import { useOpenEntity } from './AppShell';
 import { PAGE_HEADING_ID } from './Dialog';
 import { Icon } from './Icon';
 import { RetailHealthSkeleton, RetailHealthView, retailHealthScope, retailHealthScopeLoading } from './RetailHealthView';
-import { RetailProductDetailView, type ProductNeighbours } from './RetailProductDetailView';
+import { ProductScopeLead, RetailProductDetailView, type ProductNeighbours } from './RetailProductDetailView';
 import { PageError } from './StatePanels';
 import { productName } from '@/lib/retail-health-product';
 import { PresentationRequestError, PresentationResponseError } from '@/lib/presentation';
@@ -107,9 +107,8 @@ function useDetailFocus(childAsin: string | null, focusHeading: boolean): void {
 }
 
 /** The open product names the h1, the crumb's last item and the document title (ia §7.3a). */
-function ProductPage({ child, neighbours, onBack, reference, sessionId }: {
+function ProductPage({ child, onBack, reference, sessionId }: {
   readonly child: RetailProductPresentation;
-  readonly neighbours: ProductNeighbours | null;
   readonly onBack: () => void;
   readonly reference: string;
   readonly sessionId: string;
@@ -120,7 +119,6 @@ function ProductPage({ child, neighbours, onBack, reference, sessionId }: {
   useDetailFocus(child.artifact.product.child_asin, true);
   return <RetailProductDetailView
     artifact={child.artifact}
-    neighbours={neighbours}
     onBack={onBack}
     selectionReference={reference}
     sessionId={sessionId}
@@ -178,12 +176,25 @@ export const retailHealthRouteAdapter: V2RouteAdapter<
     message: anyPresetAvailable(parent.temporal) ? RETAIL_HEALTH_ABSENCE_OTHER_PERIODS : RETAIL_HEALTH_ABSENCE_NO_PERIOD,
     title: RETAIL_HEALTH_ABSENCE_TITLE,
   }),
-  scope: (state) => retailHealthScope(
-    'parent' in state && state.parent.kind === 'parent' ? state.parent.artifact : null,
-    state.kind === 'child_ready'
-      ? productName(state.child.artifact.product.title, state.child.artifact.product.child_asin).name ?? state.child.artifact.product.title
-      : null,
-  ),
+  scope: (state, requestChild) => {
+    const parts = retailHealthScope(
+      'parent' in state && state.parent.kind === 'parent' ? state.parent.artifact : null,
+      state.kind === 'child_ready'
+        ? productName(state.child.artifact.product.title, state.child.artifact.product.child_asin).name ?? state.child.artifact.product.title
+        : null,
+    );
+    if (state.kind !== 'child_ready' || state.parent.kind !== 'parent') return parts;
+    // Design §6.8: the open product's caption and previous and next sit in the header row.
+    const product = state.child.artifact.product;
+    return {
+      ...parts,
+      lead: <ProductScopeLead
+        asin={product.child_asin}
+        neighbours={neighboursFor(state.parent, state.command.selection_reference, requestChild)}
+        unnamed={productName(product.title, product.child_asin).unnamed}
+      />,
+    };
+  },
   scopeLoading: retailHealthScopeLoading,
   child: {
     historyMarker: true,
@@ -238,7 +249,6 @@ export const retailHealthRouteAdapter: V2RouteAdapter<
       return <ProductPage
         child={state.child}
         key={state.command.selection_reference}
-        neighbours={neighboursFor(parent, state.command.selection_reference, requestChild)}
         onBack={clearChild}
         reference={state.command.selection_reference}
         sessionId={sessionId}

@@ -8,6 +8,8 @@ import { displayFigure, formatCount } from '@/lib/exact-format';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { AUD_CAMPAIGN_GONE, AUD_PAGE_REVISION_CHANGED, CampaignCombobox, PartFailed, takeAudiencesResume, useIndexShards, usePart } from './AudiencesParts';
 import { EvenGrid } from './EvenGrid';
+import { Icon } from './Icon';
+import { INSIGHT_TAG_LABELS } from '@/lib/glossary';
 import { Pager } from './Pager';
 
 import type { AudienceShare, AudienceCampaignPage, AudienceProfilePage, AudienceRow, AudienceUnavailableRow, CampaignIndexEntry } from '@/lib/audiences';
@@ -29,6 +31,8 @@ function SegmentName({ row }: { readonly row: AudienceSegmentNames }) {
 
 const metricLabels = (buyerMode: 'all' | 'new') => [buyerMode === 'all' ? 'Share of buyers' : 'New-to-brand buyers', 'Share of reached shoppers', 'Index'] as const;
 
+/** An unavailable segment's other cells (design §5.5). */
+export const AUDIENCES_NOT_AVAILABLE = 'Not available';
 /**
  * The one renderer for a segment the server marks not_available, in the roster or as a gap:
  * its reason once, verbatim, in the first metric cell, and in every other metric cell a
@@ -44,7 +48,8 @@ function UnavailableSegmentRow({ buyerMode, reason, row }: {
   return <DtRow className="na-row">
     <DtRowHeader><SegmentName row={row} /></DtRowHeader>
     <DtCell label={first}><span id={reasonId}>{reason}</span></DtCell>
-    {rest.map((label) => <DtCell aria-describedby={reasonId} key={label} label={label}><span aria-hidden="true">—</span></DtCell>)}
+    {/* §5.5: every other cell reads "Not available", never a bare dash, described by the reason. */}
+    {rest.map((label) => <DtCell aria-describedby={reasonId} key={label} label={label}><span className="reason">{AUDIENCES_NOT_AVAILABLE}</span></DtCell>)}
   </DtRow>;
 }
 
@@ -136,7 +141,8 @@ function Insights({ deliveries }: { readonly deliveries: readonly AudienceDelive
     <EvenGrid kind="cards" className="insights">{deliveries.map((delivery) => {
       const slot = delivery.insights[0]!;
       return <article className="insight" key={delivery.profile_path}>
-        <span className="kind">Over-index · {delivery.label}</span>
+        {/* Design §5.14: a sentence-case badge, "Reading" for a written finding. */}
+        <div className="purpose"><span className="kind">Over-index · {delivery.label}</span><span className={slot.state === 'filled' ? `tag ${slot.output_class}` : 'tag quiet'}>{slot.state === 'filled' ? INSIGHT_TAG_LABELS[slot.output_class] : 'Nothing noteworthy'}</span></div>
         <p>{slot.text ?? slot.absence_reason}</p>
         {slot.evidence_line === null ? null : <p className="footnote">{slot.evidence_line}</p>}
       </article>;
@@ -300,7 +306,11 @@ function Outcome({ artifact, parts, resume, carried, announce, onChoose }: {
   }
   return <>
     <AnswerSentence answer={audiencesAnswer(artifact)} />
-    <p className="callout au-activate" data-slot="au-activate">{AUDIENCES_ACTIVATE_LINE}</p>
+    {/* Design §6.5: a neutral info callout, so the line can't be read as a field. */}
+    <div className="callout info au-activate" data-slot="au-activate">
+      <span className="callout-ic sm" aria-hidden="true"><Icon name="info" /></span>
+      <p>{AUDIENCES_ACTIVATE_LINE}</p>
+    </div>
     <ProfileSection announce={announce} market={market} parts={parts} resume={resume} />
     {campaignSection}
   </>;

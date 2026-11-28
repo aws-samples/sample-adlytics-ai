@@ -8,6 +8,8 @@ import { dayCount } from './TemporalControl';
 
 /** The label a page with a window control shows before its window text (R2-3). */
 export const SCOPE_CURRENT_PERIOD = 'Current period';
+/** The window control's visible caption in the scope bar (design §6.3). */
+export const SCOPE_WINDOW_CAPTION = 'Window';
 
 /**
  * The scope bar's window text (R2-3): "{range} · {n} days · compared with {prior}". Every part
@@ -49,6 +51,8 @@ export interface ScopeParts {
   readonly pills?: ReactNode;
   readonly freshness?: ReactNode;
   readonly filters?: ReactNode;
+  /** A served line under the bar: the page's served scope sentence or comparison note. */
+  readonly note?: ReactNode;
   /** Content above the bar that belongs to the page's identity (the campaign switcher). */
   readonly lead?: ReactNode;
 }
@@ -61,6 +65,7 @@ export interface ScopeParts {
 export function ScopeBar({
   ariaLabel = 'Period and scope',
   control,
+  controlLabel,
   filters,
   freshness,
   label,
@@ -71,6 +76,8 @@ export function ScopeBar({
 }: {
   readonly ariaLabel?: string;
   readonly control?: ReactNode;
+  /** The control's visible caption ("Window", "Weeks"); the control keeps its own accessible name. */
+  readonly controlLabel?: string | undefined;
   readonly filters?: ReactNode;
   readonly freshness?: ReactNode;
   readonly label?: string | undefined;
@@ -93,7 +100,13 @@ export function ScopeBar({
         </p>}
       {hasPills ? <div className="scope-pills">{pills}{freshness}</div> : null}
     </div>
-    {hasRight ? <div className="scope-right">{control}{filters}</div> : null}
+    {hasRight ? <div className="scope-right">
+      {control === undefined || control === null || controlLabel === undefined ? control : <div className="scope-field">
+        <span className="scope-field-l" aria-hidden="true">{controlLabel}</span>
+        {control}
+      </div>}
+      {filters}
+    </div> : null}
     {note === undefined || note === null ? null : <p className="scope-note">{note}</p>}
   </section>;
 }

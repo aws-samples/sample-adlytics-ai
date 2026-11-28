@@ -87,8 +87,10 @@ mockups with real data.**
     stand in for this.
     > **Amended 2026-11-28 (R2-10).** 390 px joins the width list. Reflow with no sideways
     > scroll at 390 px, full keyboard reach with visible focus, and WCAG 2.2 AA are mandatory
-    > gates; the local e2e test "redesign shell reflows at 390 px and is axe-clean" checks them
-    > at 1440 and 390 px in both themes ([design system](../ui/design-system.md#8-accessibility-and-the-390-px-gate)).
+    > gates. Two local e2e tests check them: "redesign shell reflows at 390 px and is axe-clean"
+    > (axe and reflow at 1440 and 390 px in both themes) and "redesign keyboard walk reaches the
+    > shell, scope bar, menu, chart and dialog with visible focus" (keyboard reach and focus)
+    > ([design system](../ui/design-system.md#8-accessibility-and-the-390-px-gate)).
 
 ## Consequences
 

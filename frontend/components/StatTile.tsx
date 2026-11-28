@@ -73,7 +73,7 @@ export function StatTile({
   const tip = opener || !hasInfo ? null : <InfoTip title={infoTitle ?? label}>
     {info === null || info === undefined ? null : <span className="line">{info}</span>}
     {exact === null ? null : <span className="line">Exact value: {exact}</span>}
-    {basis === null || basis === undefined ? null : <span className="line">{basis}</span>}
+    {basis === null || basis === undefined || basis === info ? null : <span className="line">{basis}</span>}
   </InfoTip>;
   const classes = ['tile', 'stat-tile', missing ? 'na' : opener ? 'opener' : 'static', className]
     .filter((part) => part !== undefined && part !== '')

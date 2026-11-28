@@ -111,7 +111,11 @@ its own size container. CSS picks the columns from the rendered child count with
 In order; a part a tab doesn't have is skipped, never shown empty.
 
 1. **Header.** Hub eyebrow, h1, then the tab's question once (S2). The eyebrow is omitted when the
-   tab label equals the hub label (R2-12).
+   tab label equals the hub label (R2-12). Page actions sit on the right (`AppShell.tsx` `PageActions`):
+   - **Copy reference** copies the page's address (tab, open item and window query) and confirms
+     with a polite "Reference copied" toast for 4 s.
+   - **Ask about this page** opens the assistant with "Ask about {page}." in its composer; nothing
+     is sent.
 2. **Tab strip.** Labels only, 40 px, accent underline on the open tab, scrolls with an edge fade
    below 560 px. Each tab's question is a visually hidden description its link names with
    `aria-describedby`.
@@ -139,13 +143,22 @@ Headings: one h1; section titles h2; card titles h3.
 under the value, comparison, basis. An opener tile is the whole button, with a chevron on hover and
 focus. An absent tile reads "Not available" with the served reason on `--card-raise`. Money follows §7.
 
+- Value at `--type-figure-lg` (28 px), `--type-figure` below a 560 px container and in Retail
+  health's four figure groups.
+- Comparison reads "Prior: {served prior}". Retail health's tiles name their served prior window
+  instead, as the mockup does.
+- A basis with a pop-up clamps to 2 lines and reads in full in the pop-up.
+
 ### 6.3 Scope bar and controls
 
 - `components/ScopeBar.tsx`, one row on `--card` on every page with a window (R2-3, R2-4). Left: the
   label, then "{range} · {n} days · compared with {prior}" ({n} from `dayCount`), the freshness and
   scope pills. Right: the window control and filters. It wraps below 720 px and stacks below 560 px.
 - Label: "Current period" on date-control pages; Audiences "Latest measured month"; Demand forecast
-  "Forecast". Scorecard and New customers show their served scope text as the window text.
+  "Forecast". Scorecard and New customers build the text from the served period and prior period
+  like every other page; their served scope sentence, which carries a calendar period's "No
+  comparison" note, sits under the bar as its note.
+- A control has a visible caption over it: "Window", "Channel", Demand forecast's "Weeks".
 - **Window control:** one segmented `radiogroup`; option label plus served dates; selected by fill,
   a 2 px accent bottom border and weight; an unavailable option at `--text-dim` with "Not available
   yet", never opacity. A served default checks no option (P1 interim until P2-01).
@@ -169,8 +182,10 @@ focus. An absent tile reads "Not available" with the served reason on `--card-ra
 
 - Axis ticks in compact form ("42K USD", "1.2M USD", "0") through `formatCompactTick`; exact values
   in "Show exact values". Plot 240 px at a 720 px container and up, 180 px below.
-- Series in `--data-*`, prior dashed `--data-prior`. With a prior series and a card wider than
-  560 px the legend hides and end labels sit right of the plot (R2-11).
+- Series in `--data-*`, prior dashed `--data-prior`. With a prior series, or Retention's three
+  lines, and a card wider than 560 px the legend hides and end labels sit right of the plot (R2-11).
+- Reach's overlap bar and group swatches use `--data-1` to `--data-3`, with a texture on the
+  overlap segment; Retention's lines use the same three with a dash each. Neither uses `--ai`.
 - **Read-out:** the plot is one tab stop (`role="group"`, named by the title). Left, Right, Home and
   End move a guide; one polite line per move reads the date and each series' served value or "Not
   available"; Escape hides it.
@@ -182,6 +197,8 @@ focus. An absent tile reads "Not available" with the served reason on `--card-ra
 - A card that opens the insight dialog shows a visible "Read more" button named "Read more about
   {title}" and clamps its text at 5 lines; a card without a dialog shows its full text (R2-1).
 - The served next-step reason renders before its button (R2-14). Card rows use the even grid.
+- Every page's insight cards carry the sentence-case badge ("Fact", "Reading", "Nothing
+  noteworthy").
 
 ### 6.7 Dialogs and assistant
 
@@ -233,8 +250,16 @@ These are mandatory phase 1 gates (R2-10), checked at 1440 and 390 px in both th
   Escape closes menus, pop-ups and dialogs and returns focus.
 - Targets of 24 px at least, 32 px for icon buttons, 44 px below 881 px.
 
-The browser check is the e2e test "redesign shell reflows at 390 px and is axe-clean"
-(`frontend/e2e/static-export.spec.ts`) on Growth check, Campaigns, Retail health and Demand forecast.
+The browser checks are two e2e tests in `frontend/e2e/static-export.spec.ts`:
+
+- "redesign shell reflows at 390 px and is axe-clean": Growth check, Campaigns, Retail health (with
+  one unnamed product) and Demand forecast at 1440 and 390 px in both themes. It runs axe, checks
+  sideways scroll and the scope bar's bounds, and checks that the stacked bar has no blank band.
+- "redesign keyboard walk reaches the shell, scope bar, menu, chart and dialog with visible focus":
+  it Tabs through Growth check and checks a focus indicator at every stop. It also opens and
+  closes the account menu from the keyboard, reads a chart plot with the arrow keys, and opens and
+  closes an insight dialog with focus returned.
+
 Dev conformance at the [ADR-118](../decisions/adr-118-render-every-page-from-one-set-of-shared-patterns-and-extended-tokens.md)
 widths plus 390 px still decides when a page is done.
 

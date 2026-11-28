@@ -35,6 +35,27 @@ export interface ProductNeighbours {
   readonly total: number;
 }
 
+/**
+ * The open product's header row above its scope bar (design §6.8): the unnamed caption with its
+ * pop-up, the product's place in the list and 32 px previous and next buttons. The name is the
+ * shell's h1.
+ */
+export function ProductScopeLead({ asin, neighbours, unnamed }: {
+  readonly asin: string;
+  readonly neighbours: ProductNeighbours | null;
+  readonly unnamed: boolean;
+}) {
+  return <div className="scope-lead">
+    <div className="title-row">
+      {unnamed ? <span className="pill">{PRODUCT_NAME_PENDING} <ProductNameTip /></span> : <span className="pill">{asin}</span>}
+      {neighbours === null ? null : <nav className="metric-switch detail-switch" aria-label="Switch product">
+        <button type="button" disabled={neighbours.previous === null} onClick={() => neighbours.previous?.()} aria-label="Previous product"><Icon name="back" small /></button>
+        <span className="current">{neighbours.index + 1} of {neighbours.total} products</span>
+        <button type="button" disabled={neighbours.next === null} onClick={() => neighbours.next?.()} aria-label="Next product"><Icon name="open" small /></button>
+      </nav>}
+    </div>
+  </div>;
+}
 function adValueText(value: RetailAdValue): string {
   const source = typeof value.value === 'number' ? String(value.value) : value.value;
   if (value.units.kind === 'currency' && value.units.currency_code !== null && value.display_value !== null) {
@@ -88,9 +109,8 @@ function DailyChart({ label, points, priorText, title, windowText }: {
   </div>;
 }
 
-export function RetailProductDetailView({ artifact, neighbours, onBack, selectionReference, sessionId = '', temporalSelection }: {
+export function RetailProductDetailView({ artifact, onBack, selectionReference, sessionId = '', temporalSelection }: {
   readonly artifact: RetailProductDetailArtifact;
-  readonly neighbours: ProductNeighbours | null;
   readonly onBack: () => void;
   readonly selectionReference: string;
   readonly sessionId?: string;
@@ -134,14 +154,6 @@ export function RetailProductDetailView({ artifact, neighbours, onBack, selectio
   return <CoverageProvider status={artifact.evidence_status} subject={title}><div className="retail-product">
     <div className="detail-nav">
       <button type="button" className="btn link" onClick={onBack}><Icon name="back" small />Back to Retail health</button>
-      {shown.unnamed
-        ? <span className="pill">{PRODUCT_NAME_PENDING} <ProductNameTip /></span>
-        : <span className="pill">{artifact.product.child_asin}</span>}
-      {neighbours === null ? null : <>
-        <span className="pill">{neighbours.index + 1} of {neighbours.total} products</span>
-        <button type="button" className="btn" disabled={neighbours.previous === null} onClick={() => neighbours.previous?.()} aria-label="Previous product">‹ Previous</button>
-        <button type="button" className="btn" disabled={neighbours.next === null} onClick={() => neighbours.next?.()} aria-label="Next product">Next ›</button>
-      </>}
     </div>
     <RetailTileGroups
       absences={artifact.absences}

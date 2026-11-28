@@ -24,7 +24,7 @@ import { PresetStepContext, type PresetStep } from './NextStepContext';
 import { PageGenerationContext } from './EvidenceStatusSheet';
 import { PageAbsence } from './PageAbsence';
 import { PageError } from './StatePanels';
-import { controlScope, ScopeBar, type ScopeParts } from './ScopeBar';
+import { controlScope, SCOPE_WINDOW_CAPTION, ScopeBar, type ScopeParts } from './ScopeBar';
 import { TemporalControl } from './TemporalControl';
 
 export interface V2ChildRouteAdapter<Parent, Child, Command> {
@@ -584,10 +584,12 @@ export function PresentationV2RouteController<
   const scopeLabel = scope?.label ?? (scope?.windowText !== undefined ? undefined : fromControl?.label);
   const scopeBar = scope === null && control === null && (windowText === null || windowText === undefined) ? null : <ScopeBar
     control={control}
+    controlLabel={windowControls === null || windowControls === undefined ? undefined : SCOPE_WINDOW_CAPTION}
     filters={scope?.filters}
     freshness={scope?.freshness}
     label={scopeLabel}
     live={scope?.live ?? false}
+    note={scope?.note}
     pills={scope?.pills}
     windowText={windowText}
   />;

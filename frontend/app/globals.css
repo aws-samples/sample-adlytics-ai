@@ -323,6 +323,17 @@ button { font: inherit; }
 /* hub header (ia §3.5) */
 .hubhead { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-4); }
 .hubhead .hub-back { margin: 0; }
+/* The title block and the page actions share a row; the actions wrap under it when narrow. */
+.hub-title { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-4); align-items: flex-end; justify-content: space-between; min-width: 0; }
+.hub-title-text { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; flex: 1 1 320px; }
+.page-acts { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.btn.sm { min-height: 32px; padding: 4px 12px; font-size: var(--size-caption); }
+/* A row of link buttons under a tile grid (R2-6), spaced from the tiles above. */
+.btn-row { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
+/* The Copy reference toast (design §5.9): bottom centre of the main column, one line. */
+.toast-region { position: fixed; bottom: var(--space-6); left: 50%; transform: translateX(-50%); z-index: var(--z-toast); pointer-events: none; }
+.toast { margin: 0; background: var(--card); color: var(--text); border: 1px solid var(--line); box-shadow: var(--elev-2); border-radius: var(--radius-lg); padding: var(--space-2) var(--space-4); font-size: var(--size-body-sm); animation: toast-in var(--motion-base) var(--ease-enter); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 /* The h1 takes programmatic focus on a route change so screen readers announce the tab; it isn't
    a control, so it shows no focus ring. */
 .hubhead h1:focus, .hubhead h1:focus-visible { outline: none; }
@@ -388,7 +399,14 @@ button { font: inherit; }
 @container main (max-width: 719px) { .scope-right { flex-basis: 100%; } }
 @container main (max-width: 559px) {
   .scope-bar { flex-direction: column; align-items: stretch; }
+  /* In the column layout a flex basis is a height: the left part takes its content's height. */
+  .scope-left { flex: 0 0 auto; }
   .scope-right { flex-direction: column; align-items: stretch; }
+  /* The window options share one row at equal widths, so none wraps onto a row of its own. */
+  .scope-right .seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; }
+  .scope-right .seg .seg-opt, .scope-right .win-seg .seg-opt { min-width: 0; padding: 4px 8px; }
+  .scope-right .seg-opt .d { white-space: normal; }
+  .scope-right .win-slider { min-width: 0; width: 100%; }
   .scope-bar .pill { white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
 }
 /* One segmented control (§5.4): a radio group or a pressed-button group. The selected option has
@@ -451,7 +469,8 @@ button { font: inherit; }
 /* So does a card grid. */
 .eg:has(> .eg-grid.cards):not(:first-child) { margin-top: var(--space-3); }
 .tile .k { font-size: var(--size-caption); font-weight: 600; color: var(--text-dim); display: flex; justify-content: space-between; align-items: center; }
-.tile .v { font-size: var(--size-figure); font-weight: 700; font-variant-numeric: tabular-nums; margin: 3px 0 1px; }
+.tile .v { font: var(--type-figure-lg); font-variant-numeric: tabular-nums; margin: 3px 0 1px; }
+@container main (max-width: 559px) { .tile .v { font: var(--type-figure); } }
 .tile .prior { font-size: var(--size-caption); color: var(--text-dim); font-variant-numeric: tabular-nums; }
 .tile .ask { position: absolute; inset: 0; opacity: 0; border: 0; background: none; cursor: pointer; color: transparent; }
 .tile .ask:disabled { cursor: not-allowed; }
@@ -960,7 +979,8 @@ body.modal-open { overflow: hidden; }
 .sec-head .sec-cap { font-size: var(--size-caption); color: var(--text-faint); }
 .metric-section .tile { padding: 9px 12px 8px; }
 .metric-section .tile .k { font-size: var(--size-caption); }
-.metric-section .tile .v { font-size: var(--size-figure); margin: 2px 0 0; }
+/* The four figure groups are compact tiles at the figure size (mockup .tiles.compact). */
+.metric-section.tile-group .tile .v { font-size: var(--size-figure); margin: 2px 0 0; }
 .metric-section .tile .prior { font-size: var(--size-caption); line-height: 1.35; }
 .metric-section .narr-card { padding: 10px 12px; font-size: var(--size-body-sm); }
 .metric-section .narr-card p { margin: 6px 0; }
@@ -1048,6 +1068,9 @@ table.dt .row-pick button:hover { color: var(--accent); }
 .lcard-s { font-size: var(--size-body-sm); color: var(--text-dim); }
 .lcard .icon { color: var(--text-dim); }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 14px 16px; }
+/* Never a card inside a card (design §5.2): a table on a card drops its own frame. */
+.card > .dt-wrap, .card > .section > .dt-wrap { border: 0; border-radius: 0; margin-top: 0; }
+.card > .dt-wrap table.dt caption { padding-inline: 0; }
 .section { display: flex; flex-direction: column; gap: 10px; }
 .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .sec-line { color: var(--text); font-size: var(--size-body-sm); max-width: 72ch; }
@@ -1174,7 +1197,10 @@ textarea.prompt-text:focus-visible { outline: 2px solid var(--ai); outline-offse
 .assistant-markdown__link-host { color: var(--text-dim); font-size: var(--size-caption); overflow-wrap: anywhere; }
 
 /* Campaigns channel filter (ADR-127): the control, multi-channel tiles and tables, Find a campaign. */
-.channel-control { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+.channel-control { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); min-width: 0; max-width: 100%; }
+/* A scope-bar control's visible caption ("Window", "Channel", design §6.3). */
+.scope-field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; max-width: 100%; }
+.scope-field-l { font: var(--type-label); color: var(--text-dim); }
 .channel-select { display: inline-flex; align-items: center; gap: 8px; font-size: var(--size-body-sm); color: var(--text-dim); }
 .channel-select select {
   font: inherit; font-size: var(--size-body-sm); color: var(--text); background: var(--card);
@@ -1197,11 +1223,17 @@ textarea.prompt-text:focus-visible { outline: 2px solid var(--ai); outline-offse
 .dt-legend { display: flex; flex-direction: column; gap: 4px; font-size: var(--size-caption); color: var(--text-dim); margin: 0 4px; }
 .channel-table td, .channel-table th, .channel-table th { white-space: normal; }
 .table-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin: 4px 0 8px; }
-.find-campaign { position: relative; display: grid; gap: 4px; min-width: min(320px, 100%); }
+.find-campaign { position: relative; display: grid; gap: 4px; min-width: min(280px, 100%); }
+/* §5.4: a leading search icon inside the field. */
+.find-campaign .search-ic { position: absolute; left: 10px; top: 9px; color: var(--text-dim); pointer-events: none; }
+.panel-head > .table-toolbar { margin: 0; }
+/* §5.5: a figure on its first line and its change chip on the second. */
+.cell2 { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.detail-switch .next-name { font-size: var(--size-caption); color: var(--text-dim); }
 .find-campaign label { font-size: var(--size-caption); color: var(--text-dim); }
 .find-campaign input {
   font: inherit; font-size: var(--size-body-sm); color: var(--text); background: var(--card);
-  border: 1px solid var(--stroke-strong); border-radius: var(--radius-md); padding: 7px 10px;
+  border: 1px solid var(--stroke-strong); border-radius: var(--radius-md); padding: 7px 10px 7px 32px;
 }
 .find-campaign input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .find-campaign [role="option"] { padding: 8px 10px; cursor: pointer; border-radius: var(--radius-sm); }
@@ -1295,8 +1327,20 @@ textarea.prompt-text:focus-visible { outline: 2px solid var(--ai); outline-offse
 .scorecard .ch-card h3 { font-size: var(--size-title); }
 .scorecard .ch-card h4 { font-size: var(--size-caption); color: var(--text-dim); margin-top: 6px; }
 .scorecard .ch-tag { font-size: var(--size-caption); font-weight: 600; color: var(--accent); }
-.scorecard .ch-spend { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.scorecard .ch-spend .v { font-size: var(--size-figure); font-weight: 700; }
+/* A channel card's two figures side by side, each label over its value and change (design §6.2). */
+.scorecard .ch-card h3 { display: flex; align-items: center; }
+.ch-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; margin-right: var(--space-2); vertical-align: baseline; }
+.ch-dot.d1 { background: var(--data-1); }
+.ch-dot.d2 { background: var(--data-2); }
+.ch-dot.d3 { background: var(--data-3); }
+.ch-dot.d4 { background: var(--data-4); }
+.ch-dot.d5 { background: var(--data-5); }
+.scorecard .ch-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+.scorecard .ch-stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.scorecard .ch-stat-l { display: flex; align-items: center; gap: var(--space-1); font-size: var(--size-caption); font-weight: 600; color: var(--text-dim); }
+.scorecard .ch-stat .v { font: var(--type-figure); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.scorecard .sc-networks { white-space: normal; }
+.scorecard .rank-block.card { margin-top: 0; border-top: 1px solid var(--line); }
 .scorecard .ch-figures { margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: var(--size-body-sm); }
 .scorecard .ch-figures > div { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
 .scorecard .ch-figures dd { margin: 0; font-weight: 600; display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; text-align: right; }
@@ -1311,14 +1355,9 @@ textarea.prompt-text:focus-visible { outline: 2px solid var(--ai); outline-offse
 @container main (max-width: 719px) { .overview .ov-charts { grid-template-columns: 1fr; } }
 .overview .ov-chart { margin-top: 0; }
 .overview .ov-chart h3 { font-size: var(--size-body); }
-.overview .ov-ntb { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.overview .ov-ntb li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); font-size: var(--size-body); }
-.overview .ov-ntb li:first-child { border-top: 0; }
-.overview .ov-ntb-v { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-.overview .ov-ntb-cost { font-size: var(--size-caption); color: var(--text-dim); min-width: 22ch; text-align: right; }
-.overview .ov-links, .overview .ov-pointers { display: flex; flex-wrap: wrap; gap: 10px 18px; }
+.overview .ov-links { display: flex; flex-wrap: wrap; gap: 10px 18px; }
 .overview .ov-link { font-weight: 600; color: var(--accent); }
-.overview .ov-pointers .ov-link { border: 1px solid var(--line); border-radius: var(--radius-md); padding: 8px 12px; background: var(--card); }
+.overview .narr-card .ov-link { margin-top: auto; font-size: var(--size-body-sm); }
 .overview .ov-trust { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: var(--size-body-sm); }
 .overview .ov-trust li { border: 1px solid var(--line); border-radius: var(--radius-md); padding: 6px 10px; }
 .overview .ov-trust li.ok::before { content: "✓"; color: var(--accent); font-weight: 700; margin-right: 8px; }
@@ -1357,16 +1396,22 @@ textarea.prompt-text:focus-visible { outline: 2px solid var(--ai); outline-offse
 .reach-section table.dt thead th, .scorecard table.dt thead th { white-space: normal; }
 .reach-overlap-bar { display: flex; min-height: 28px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--card); }
 .reach-overlap-segment { min-width: 2px; }
-.reach-overlap-segment.dsp_only { background: var(--accent); }
-.reach-overlap-segment.sponsored_only { background: var(--ai); }
-.reach-overlap-segment.dsp_and_sponsored { background: var(--good); }
+.reach-overlap-segment.dsp_only { background: var(--data-2); }
+.reach-overlap-segment.sponsored_only { background: var(--data-3); }
+/* The overlap segment carries a texture, so groups never rely on hue alone (design §6.4). */
+.reach-overlap-segment.dsp_and_sponsored, .reach-overlap-swatch.dsp_and_sponsored { background-color: var(--data-1); background-image: repeating-linear-gradient(45deg, transparent 0 4px, color-mix(in srgb, var(--card) 55%, transparent) 4px 7px); }
 /* UI refresh 3.3: each overlap segment named with its served count (not colour only). */
 .reach-overlap-legend { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: var(--size-body-sm); }
 .reach-overlap-legend li { display: inline-flex; align-items: center; gap: 6px; }
 .reach-overlap-swatch { width: 12px; height: 12px; border-radius: var(--radius-sm); display: inline-block; }
-.reach-overlap-swatch.dsp_only { background: var(--accent); }
-.reach-overlap-swatch.sponsored_only { background: var(--ai); }
-.reach-overlap-swatch.dsp_and_sponsored { background: var(--good); }
+.reach-overlap-swatch.dsp_only { background: var(--data-2); }
+/* A group count tile's swatch beside its served label (design §6.4). */
+.reach-group .t-l::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: var(--space-2); vertical-align: baseline; }
+.reach-group.dsp_only .t-l::before { background: var(--data-2); }
+.reach-group.sponsored_only .t-l::before { background: var(--data-3); }
+.reach-group.dsp_and_sponsored .t-l::before { background-color: var(--data-1); background-image: repeating-linear-gradient(45deg, transparent 0 2px, color-mix(in srgb, var(--card) 55%, transparent) 2px 4px); }
+.reach-insight .purpose { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 8px; }
+.reach-overlap-swatch.sponsored_only { background: var(--data-3); }
 .reach-counts { margin-top: 10px; }
 .reach-lead { font-size: var(--size-title); font-weight: 600; margin: 4px 0 8px; }
 .reach-return-row { display: flex; gap: 8px; padding: 6px 14px 0; font-size: var(--size-body-sm); }
@@ -1480,21 +1525,27 @@ textarea.prompt-text:focus-visible { outline: 2px solid var(--ai); outline-offse
 .answer-sentence.fallback { font-size: var(--size-title); font-weight: 400; }
 
 /* UI refresh 3.4 (readout A.6): paired share bars on Audiences, decorative beside the served text. */
-.au-bars { display: flex; flex-direction: column; gap: 3px; min-width: 120px; }
+.au-bars { display: flex; flex-direction: column; gap: 3px; width: 64px; min-width: 64px; }
 .au-bar { display: inline-block; height: 8px; border-radius: var(--radius-sm); min-width: 2px; }
-.au-bar.buyers { background: var(--accent); }
-.au-bar.reached { background: repeating-linear-gradient(90deg, var(--text-dim) 0 2px, transparent 2px 4px); border: 1px solid var(--text-dim); }
+.au-bar.buyers { background: var(--data-1); }
+.au-bar.reached { background: var(--data-prior); }
 .au-legend { display: flex; align-items: center; gap: 6px; font-size: var(--size-body-sm); color: var(--text-dim); }
 .au-legend .au-bar { width: 18px; }
 .au-legend .au-bar.reached { margin-left: 10px; }
-.au-activate { margin: 8px 0 12px; }
+/* Design §6.5: a neutral info callout, icon beside one line. */
+.au-activate { margin: 8px 0 12px; flex-direction: row; align-items: center; gap: var(--space-3); border-color: var(--line); background: var(--card-raise); }
+.callout-ic.sm { width: 32px; height: 32px; flex: none; }
+.callout-ic.sm .icon { width: 18px; height: 18px; }
+.audience-insights .purpose { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 8px; }
 
 /* UI refresh 3.5 (readout A.8): the Retention repeat curve. */
 .retention-chart { margin: 8px 0; }
 .rt-line { fill: none; stroke-width: 2.5; }
-.rt-line.dsp_only { stroke: var(--accent); }
-.rt-line.sponsored_only { stroke: var(--ai); }
-.rt-line.dsp_and_sponsored { stroke: var(--good); }
+.end-labels .rt-line { stroke-width: 2; }
+.retention-chart .series-chart > .chart { height: 100%; }
+.rt-line.dsp_only { stroke: var(--data-1); }
+.rt-line.sponsored_only { stroke: var(--data-2); }
+.rt-line.dsp_and_sponsored { stroke: var(--data-3); }
 .rt-x { justify-content: space-between; }
 .rt-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: var(--size-body-sm); margin-top: 6px; }
 .rt-legend span { display: inline-flex; align-items: center; gap: 6px; }
@@ -1560,7 +1611,12 @@ textarea.prompt-text:focus-visible { outline: 2px solid var(--ai); outline-offse
 .demand-forecast .df-search { display: flex; flex-direction: column; gap: 4px; }
 .demand-forecast .df-search label { font-size: var(--size-caption); font-weight: 600; color: var(--text-dim); }
 .demand-forecast .df-search-row { display: flex; gap: 8px; }
-.demand-forecast .df-search .text-input { width: 16ch; }
+.demand-forecast .df-search .text-input { width: 16ch; padding-left: 32px; }
+.demand-forecast .df-search-field { position: relative; display: inline-flex; min-width: 0; }
+.demand-forecast .df-search-field .search-ic { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-dim); pointer-events: none; }
+/* Design §6.10: product names in the forecast tables read as accent links. */
+.demand-forecast table.dt .row-pick button { color: var(--accent); font-weight: 600; }
+.demand-forecast table.dt .row-pick button:hover { text-decoration: underline; text-underline-offset: 2px; }
 .demand-forecast .df-hint { font-size: var(--size-caption); color: var(--df-muted); }
 .demand-forecast .df-error { font-size: var(--size-caption); color: var(--bad); }
 .demand-forecast .df-notice { margin-top: 12px; font-size: var(--size-body-sm); color: var(--text); }
@@ -1652,6 +1708,7 @@ textarea.prompt-text:focus-visible { outline: 2px solid var(--ai); outline-offse
   .demand-forecast .df-weeks .seg, .demand-forecast .df-filter { display: flex; width: 100%; }
   .demand-forecast .df-weeks .seg button { flex: 1 1 0; }
   .demand-forecast .df-search .text-input { flex: 1 1 auto; width: auto; min-width: 0; }
+  .demand-forecast .df-search-field { flex: 1 1 auto; }
   .demand-forecast .pill { white-space: normal; }
 }
 .demand-forecast .df-asin { font-size: var(--size-body-sm); color: var(--df-muted); margin: 0 0 10px; }

@@ -16,7 +16,7 @@ import type {
   ReachMarket,
 } from '@/lib/reach';
 import { formatCanonicalDecimal, formatCount } from '@/lib/exact-format';
-import { metricLabel } from '@/lib/glossary';
+import { INSIGHT_TAG_LABELS, metricLabel } from '@/lib/glossary';
 import { EvidenceDisclosure } from './PrecisionPrimitives';
 import { DataTable, DtBody, DtCell, DtColumn, DtHead, DtRow, DtRowHeader } from './DataTable';
 import { ReadMoreButton } from './InsightCard';
@@ -32,7 +32,6 @@ const ALL_IDS_LABEL = 'All shoppers incl. devices';
 const PLATFORM_RETURN_LABEL = 'Return on ad spend, all Amazon ads';
 /** UI refresh 3.3 (readout A.5): the reframed section names and lines, all browser-owned. */
 export const SHOW_COUNTS = 'Show shopper counts';
-const SHOPPERS = 'shoppers';
 export const FUNNEL_HEADING = 'What they did next';
 export const FREQUENCY_HEADING = 'When more ads stop paying';
 const AXIS_NOTE = 'Bars: share who bought. Axis starts at 0%.';
@@ -135,22 +134,6 @@ function OverlapSection({ market, priorLabel }: { readonly market: ReachMarket; 
     <h2>Overlap between DSP and sponsored ads</h2>
     {overlap.state !== 'figures' ? <SectionState text={overlap.text ?? ''} /> : <>
       <p className="reach-section-line">{overlap.subtitle}</p>
-      <EvenGrid kind="tiles">
-        {overlap.tiles.map((tile) => {
-          const prior = tile.prior === null ? null : <PriorFigure figure={tile.prior} label={priorLabel} />;
-          // An absent figure keeps its served prior and change lines after its reason.
-          return <StatTile
-            key={tile.metric}
-            absent={tile.current.absence === null ? null : tile.current.absence.text}
-            change={<ChangeFigure change={tile.change} />}
-            comparison={prior}
-            label={tile.label}
-            value={reachFigureText(tile.current)}
-          >
-            {tile.current.absence === null ? null : <>{prior}<ChangeFigure change={tile.change} /></>}
-          </StatTile>;
-        })}
-      </EvenGrid>
       <div className="reach-overlap-bar" role="img" aria-label="Overlap between DSP and sponsored ads">
         {overlap.groups.map((group) => <span
           aria-hidden="true"
@@ -159,13 +142,43 @@ function OverlapSection({ market, priorLabel }: { readonly market: ReachMarket; 
           style={{ flexGrow: group.account.value === null ? 0 : Number(group.account.value) }}
         />)}
       </div>
-      {/* UX sweep fix 8 (readout A.5 rf-bar-*): each segment is named with its served count, not by colour alone. */}
-      <ul className="reach-overlap-legend" data-slot="rf-bar-legend">
-        {overlap.groups.map((group) => <li key={group.exposure_group}>
-          <span aria-hidden="true" className={`reach-overlap-swatch ${group.exposure_group}`} />
-          {group.label} <strong>{reachFigureText(group.account)}</strong> {SHOPPERS}
-        </li>)}
-      </ul>
+      {/* Design §6.4: one count tile per served group under the bar, its swatch beside the served
+          label, so no segment is named by colour alone. */}
+      <EvenGrid kind="tiles" className="reach-groups">
+        {overlap.groups.map((group) => {
+          const prior = group.prior_account === null ? null : <PriorFigure figure={group.prior_account} label={priorLabel} />;
+          return <StatTile
+            key={group.exposure_group}
+            absent={group.account.absence === null ? null : group.account.absence.text}
+            basis={ACCOUNT_IDS_LABEL}
+            change={<ChangeFigure change={group.change} />}
+            className={`reach-group ${group.exposure_group}`}
+            comparison={prior}
+            label={group.label}
+            slot={`rf-group-${group.exposure_group}`}
+            value={reachFigureText(group.account)}
+          />;
+        })}
+      </EvenGrid>
+      {/* F-27: each share tile's title is its customer label; the served qualifiers sit in its pop-up. */}
+      <EvenGrid kind="tiles">
+        {overlap.tiles.map((tile) => {
+          const prior = tile.prior === null ? null : <PriorFigure figure={tile.prior} label={priorLabel} />;
+          const label = metricLabel(tile.metric, tile.label);
+          // An absent figure keeps its served prior and change lines after its reason.
+          return <StatTile
+            key={tile.metric}
+            absent={tile.current.absence === null ? null : tile.current.absence.text}
+            change={<ChangeFigure change={tile.change} />}
+            comparison={prior}
+            info={label === tile.label ? null : tile.label}
+            label={label}
+            value={reachFigureText(tile.current)}
+          >
+            {tile.current.absence === null ? null : <>{prior}<ChangeFigure change={tile.change} /></>}
+          </StatTile>;
+        })}
+      </EvenGrid>
       <details className="reach-values reach-counts" data-slot="rf-counts">
       <summary>{SHOW_COUNTS}</summary>
       <DataTable title={ACCOUNT_IDS_LABEL}>
@@ -236,7 +249,8 @@ function InsightsSection({ artifact, market }: { readonly artifact: ReachAndFunn
     <h2>Insights</h2>
     <EvenGrid kind="cards" className="reach-insights">
       {market.insights.map((slot) => <article className={slot.state === 'filled' ? 'reach-insight' : 'reach-insight absent'} key={slot.id}>
-        <h3>{INSIGHT_LABELS[slot.id]}</h3>
+        {/* Design §5.14: a sentence-case badge, "Reading" for a written finding. */}
+        <div className="purpose"><h3>{INSIGHT_LABELS[slot.id]}</h3><span className={slot.state === 'filled' ? `tag ${slot.output_class}` : 'tag quiet'}>{slot.state === 'filled' ? INSIGHT_TAG_LABELS[slot.output_class] : 'Nothing noteworthy'}</span></div>
         <p>{slot.text ?? slot.absence_reason}</p>
         <ReadMoreButton lower title={INSIGHT_LABELS[slot.id]} onOpen={(origin) => { opener.current = origin; setOpen(slot.id); }} />
       </article>)}

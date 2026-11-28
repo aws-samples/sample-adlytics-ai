@@ -33,7 +33,7 @@ import {
 import { beginLogin, signOut } from '@/lib/session';
 import { BrandMark } from './BrandMark';
 import { AssistantPagePublisher, type AssistantPage } from './AssistantPageContext';
-import { ChatPanel, toggleAssistant, type AssistantPlacement } from './ChatPanel';
+import { ChatPanel, seedAssistantQuestion, toggleAssistant, type AssistantPlacement } from './ChatPanel';
 import { APP_ROOT_ID, Dialog, PAGE_HEADING_ID } from './Dialog';
 import { Icon } from './Icon';
 import { NARROW_SHELL_QUERY, useMediaQuery } from './useMediaQuery';
@@ -232,6 +232,35 @@ function Crumb({ place, entity }: { readonly place: PagePlace; readonly entity: 
  * than one tab. The strip shows labels only; each tab's question is its link's accessible
  * description. The eyebrow is left out when the tab carries its hub's name (R2-12).
  */
+/** How long the Copy reference toast stays (design §5.9), unless it holds focus. */
+const TOAST_MS = 4000;
+/**
+ * The page header's actions (design §4.2 item 1): Copy reference copies the page's address, which
+ * names the tab, the open item and the window, and confirms with a polite toast; Ask about this
+ * page opens the assistant with a question about the page in its composer, as the page's other
+ * Ask buttons do. Neither sends anything.
+ */
+function PageActions({ subject }: { readonly subject: string }) {
+  const [copied, setCopied] = useState<'copied' | 'failed' | null>(null);
+  useEffect(() => {
+    if (copied === null) return undefined;
+    const timer = window.setTimeout(() => setCopied(null), TOAST_MS);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+  const copy = () => {
+    const done = navigator.clipboard?.writeText(window.location.href);
+    if (done === undefined) { setCopied('failed'); return; }
+    void done.then(() => setCopied('copied'), () => setCopied('failed'));
+  };
+  return <div className="page-acts">
+    <button type="button" className="btn sm" onClick={copy}><Icon name="copy" small />Copy reference</button>
+    <button type="button" className="btn sm" onClick={() => seedAssistantQuestion(`Ask about ${subject}.`)}><Icon name="ask" small />Ask about this page</button>
+    <div className="toast-region" aria-live="polite">
+      {copied === null ? null : <p className="toast">{copied === 'copied' ? 'Reference copied' : "The reference couldn't be copied. Copy the address from your browser."}</p>}
+    </div>
+  </div>;
+}
+
 function HubHeader({ place, entity }: { readonly place: PagePlace; readonly entity: OpenEntity | null }) {
   const questionId = useId();
   if (place.found === null) return null;
@@ -245,10 +274,15 @@ function HubHeader({ place, entity }: { readonly place: PagePlace; readonly enti
           <button type="button" className="btn link" onClick={entity.onBack}><Icon name="back" small />{entity.backLabel}</button>
         </p>
       )}
-      {hub !== null && hub.label !== tab.label ? <p className="hub-eyebrow">{hub.label}</p> : null}
-      <h1 id={PAGE_HEADING_ID} tabIndex={-1}>{entity?.name ?? tab.label}</h1>
-      {/* The tab's question is the page's lead line when it has one; otherwise its description. */}
-      {entity === null ? <p className={tab.question === null ? 'desc' : 'desc lead-q'}>{tab.question ?? tab.description}</p> : null}
+      <div className="hub-title">
+        <div className="hub-title-text">
+          {hub !== null && hub.label !== tab.label ? <p className="hub-eyebrow">{hub.label}</p> : null}
+          <h1 id={PAGE_HEADING_ID} tabIndex={-1}>{entity?.name ?? tab.label}</h1>
+          {/* The tab's question is the page's lead line when it has one; otherwise its description. */}
+          {entity === null ? <p className={tab.question === null ? 'desc' : 'desc lead-q'}>{tab.question ?? tab.description}</p> : null}
+        </div>
+        <PageActions subject={entity?.name ?? tab.label} />
+      </div>
       {multi && hub !== null ? (
         <nav className="tabs" aria-label={`Sections of ${hub.label}`}>
           <ul>{hub.tabs.map((candidate) => (

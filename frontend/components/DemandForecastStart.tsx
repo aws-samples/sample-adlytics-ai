@@ -15,6 +15,7 @@ import {
 } from '@/lib/demand-forecast';
 import { DataTable, DtBody, DtCell, DtColumn, DtHead, DtRow, DtRowHeader } from './DataTable';
 import { InfoTip } from './InfoTip';
+import { Icon } from './Icon';
 import { ScopeBar } from './ScopeBar';
 
 /**
@@ -49,6 +50,9 @@ export function SearchBox({ busy, describedBy, id, input, invalid, onChange, onS
     <form role="search" className="df-search" onSubmit={onSubmit} noValidate aria-busy={busy}>
       <label htmlFor={id}>{startCopy.searchLabel}</label>
       <span className="df-search-row">
+        {/* §5.4: a leading search icon inside the field. */}
+        <span className="df-search-field">
+        <span className="search-ic" aria-hidden="true"><Icon name="search" small /></span>
         <input
           id={id}
           ref={input}
@@ -60,6 +64,7 @@ export function SearchBox({ busy, describedBy, id, input, invalid, onChange, onS
           autoComplete="off"
           spellCheck={false}
         />
+        </span>
         <button type="submit" className="btn" aria-disabled={busy ? 'true' : undefined}>{busy ? startCopy.finding : 'Find'}</button>
       </span>
       <span id={hint} className="df-hint">10 letters or digits</span>

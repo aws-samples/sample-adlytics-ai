@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { test } from 'vitest';
 
-import { CAMPAIGNS_PICK_CHANNEL, CampaignPortfolioV2View, ChannelFilterControl } from '../components/CampaignPortfolioV2View';
+import { CampaignPortfolioV2View, ChannelFilterControl } from '../components/CampaignPortfolioV2View';
 import { campaignUrlState } from '../components/CampaignRouteAdapter';
 import { CampaignAttributionContractError, parseCampaignPortfolioArtifact } from '../lib/campaign-attribution';
 import { PresentationResponseError } from '../lib/presentation';
@@ -50,9 +50,11 @@ test('All channels totals spend and impressions only and shows purchases and ROA
   assert.deepEqual(page.artifact.totals.map((item) => item.metric), ['spend', 'impressions']);
   assert.equal(page.artifact.trend?.spend_only, true);
   view(everything);
-  // UX sweep fix 6: one line replaces the two served "Not added across channels" tiles.
-  assert.equal(screen.queryByText('Not added across channels'), null);
-  assert.equal(screen.getAllByText(CAMPAIGNS_PICK_CHANNEL).length, 1);
+  // Design §6.3: each served "not added" figure is an absent tile with its served words.
+  const notAdded = page.artifact.channel_view?.not_added ?? [];
+  assert.equal(notAdded.length > 0, true);
+  assert.equal(screen.getAllByText('Not added across channels').length, notAdded.length);
+  assert.equal(screen.getAllByText('Choose a channel to see it.').length, notAdded.length);
   assert.ok(screen.getByText('Choose a channel to see purchases and ROAS over time.'));
   // Divergence reads a portfolio ROAS, so it isn't scheduled; the server line says what runs.
   assert.ok(screen.getByText(/Under All channels, insights cover spend and single-campaign changes/));

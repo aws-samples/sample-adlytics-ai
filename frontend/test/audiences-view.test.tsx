@@ -72,8 +72,8 @@ function assertUnavailableRow(row: HTMLElement, reason: string) {
   assert.ok(rest.length > 0);
   for (const cell of rest) {
     assert.equal(cell.getAttribute('aria-describedby'), reasonElement.id);
-    assert.equal(cell.textContent, '—');
-    assert.equal(within(cell).getByText('—').getAttribute('aria-hidden'), 'true');
+    // §5.5: a short label, never a bare dash.
+    assert.equal(cell.textContent, 'Not available');
   }
 }
 

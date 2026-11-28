@@ -71,11 +71,11 @@ test('every band renders its own served source, with the answer from served stri
   assert.ok(container.querySelector('[data-slot="ov-chart-spend"] svg'));
   assert.ok(container.querySelector('[data-slot="ov-chart-retail"] svg'));
   // New customers by channel: each served share, never a total row.
-  const ntb = [...container.querySelectorAll('.ov-ntb li')].map((row) => row.textContent);
+  const ntb = [...container.querySelectorAll('.ov-ntb tbody tr')].map((row) => row.textContent);
   assert.equal(ntb.length, 4);
   assert.ok(ntb[0]?.startsWith('Amazon DSP41.00%'));
   // The served cost per first-time purchase sits beside each share (UX sweep fix 5).
-  assert.ok(ntb[0]?.endsWith('35.08 USD per first-time purchase'));
+  assert.ok(ntb[0]?.endsWith('35.08 USD'));
   assert.ok(ntb.every((row) => !/total/i.test(row ?? '')));
   // What changed: the served Scorecard headlines and the served retail movers text.
   assert.ok(screen.getByText('Sponsored Products ROAS rose 0.50×'));
@@ -101,7 +101,7 @@ test('each band shows its own absence when its source is rejected, and the other
     // Every other band still shows its served figures.
     if (key !== 'scorecard') assert.ok(within(container.querySelector('.ov-tiles') as HTMLElement).getByText('1,000 USD'), key);
     if (key !== 'retail') assert.ok(screen.getByText('Fictional Product FICTA changed by 10.00 USD.'), key);
-    if (key !== 'newCustomers') assert.equal(container.querySelectorAll('.ov-ntb li').length, 4, key);
+    if (key !== 'newCustomers') assert.equal(container.querySelectorAll('.ov-ntb tbody tr').length, 4, key);
     if (key !== 'campaigns') assert.ok(container.querySelector('[data-slot="ov-chart-spend"] svg'), key);
     unmount();
   }
@@ -233,7 +233,7 @@ test('Retail health settling first renders its band while the other three keep t
   await serve(held, 'new-customers');
   await waitFor(() => assert.equal(container.querySelectorAll('[aria-busy="true"]').length, 0));
   assert.ok(within(container.querySelector('.ov-tiles') as HTMLElement).getByText('3.96×'));
-  assert.equal(container.querySelectorAll('.ov-ntb li').length, 4);
+  assert.equal(container.querySelectorAll('.ov-ntb tbody tr').length, 4);
 });
 test('the page error shows only once all four sources are rejected', async () => {
   const held = holdSources();

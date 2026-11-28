@@ -24,6 +24,9 @@ import { retailHeadline, retailHeadlineExact, retailMetricLabel } from './Retail
 import { ScorecardTile } from './ScorecardView';
 import { EvenGrid } from './EvenGrid';
 import { StatTile } from './StatTile';
+import { DataTable, DtBody, DtCell, DtColumn, DtHead, DtRow, DtRowHeader } from './DataTable';
+import { Icon } from './Icon';
+import { INSIGHT_TAG_LABELS } from '@/lib/glossary';
 import { formatCurrency, formatIsoDate } from '@/lib/exact-format';
 import { windowText } from '@/lib/answer';
 import { bandWindowText, overviewAnswer, overviewCard, OVERVIEW_PRESET, sourceIssueText, throughLines, type OverviewSource } from '@/lib/overview';
@@ -120,7 +123,7 @@ function RetailRevenueTile({ artifact, labelled }: { readonly artifact: RetailHe
     change={<TileChange change={revenue.change} slot="retail_revenue_shipped" />}
     comparison={<>
       {own === null ? null : <><span data-slot="ov-tile-retail-window">{own}</span>{' · '}</>}
-      {windowText(artifact.prior_period)}: {retailHeadline('retail_revenue_shipped', revenue.prior)}
+      Prior: {retailHeadline('retail_revenue_shipped', revenue.prior)}
     </>}
     exact={retailHeadlineExact('retail_revenue_shipped', revenue.current)}
     label={label}
@@ -205,11 +208,13 @@ function OwnWindow({ labelled, period, slot }: { readonly labelled: LabelledWind
   return own === null ? null : <p className="footnote" data-slot={slot}>{own}</p>;
 }
 
-/** "16.62 USD per first-time purchase" from the served cost, or its served absence. */
+/** "16.62 USD" from the served cost per first-time purchase, or its served absence. */
 export function costText(cost: NewCustomersFigure, notAvailable: string): string {
-  if (cost.display_value !== null && cost.currency_code !== null) return `${formatCurrency(cost.display_value, cost.currency_code)} per first-time purchase`;
+  if (cost.display_value !== null && cost.currency_code !== null) return formatCurrency(cost.display_value, cost.currency_code);
   return cost.absence?.text ?? notAvailable;
 }
+/** The New customers table's browser-owned column names (design §6.1). */
+export const OVERVIEW_NTB_COLUMNS = { channel: 'Channel', cost: 'Cost per first-time purchase', share: 'First-time buyer share' } as const;
 
 function NewCustomersBand({ labelled, source }: { readonly labelled: LabelledWindow; readonly source: OverviewSources['newCustomers'] }) {
   const headingId = useId();
@@ -220,23 +225,34 @@ function NewCustomersBand({ labelled, source }: { readonly labelled: LabelledWin
   else if (source.kind === 'rejected') absence = sourceIssueText('New customers');
   else if (source.presentation.kind === 'window_unavailable') absence = source.presentation.message;
   else if (market === null) absence = source.presentation.artifact.outcome_text ?? source.presentation.artifact.scope_text;
-  return <section className="card section" aria-labelledby={headingId} aria-busy={source.kind === 'pending' ? true : undefined}>
+  return <section className="card section ov-ntb-card" aria-labelledby={headingId} aria-busy={source.kind === 'pending' ? true : undefined}>
     <h2 id={headingId}>New customers by channel</h2>
     {source.kind === 'pending' ? <PendingLines /> : market === null
       ? <p className="small dim" role="status">{absence}</p>
       : <>
         {served === null ? null : <OwnWindow period={served.period} labelled={labelled} slot="ov-ntb-window" />}
+        <DataTable
+          captionHidden
+          className="ov-ntb"
+          title="First-time buyer share and cost per channel"
+        >
+          <DtHead><DtRow>
+            <DtColumn>{OVERVIEW_NTB_COLUMNS.channel}</DtColumn>
+            <DtColumn className="num">{OVERVIEW_NTB_COLUMNS.share}</DtColumn>
+            <DtColumn className="num">{OVERVIEW_NTB_COLUMNS.cost}</DtColumn>
+          </DtRow></DtHead>
+          <DtBody>{market.new_to_brand.rows.map((row, index) => <DtRow key={row.ad_product_key} data-slot={`ov-ntb-${row.ad_product_key}`}>
+            <DtRowHeader><span className={`ch-dot d${(index % 5) + 1}`} aria-hidden="true" />{row.ad_product_label}</DtRowHeader>
+            <DtCell className="num" label={OVERVIEW_NTB_COLUMNS.share}>
+              <span className="cell2">
+                <strong className="num">{row.ntb_revenue_share.display_text ?? row.ntb_revenue_share.absence?.text ?? served?.page_text.not_available_text}</strong>
+                {row.ntb_revenue_share_change.change === null ? null : <ChangeChip change={row.ntb_revenue_share_change.change} />}
+              </span>
+            </DtCell>
+            <DtCell className="num" label={OVERVIEW_NTB_COLUMNS.cost} data-slot={`ov-ntb-${row.ad_product_key}-cost`}>{costText(row.cost_per_ntb_purchase, served?.page_text.not_available_text ?? '')}</DtCell>
+          </DtRow>)}</DtBody>
+        </DataTable>
         <p className="small dim">Share of ad-credited sales from first-time buyers ({market.new_to_brand.share_basis}). Not added across channels.</p>
-        <ul className="ov-ntb">
-          {market.new_to_brand.rows.map((row) => <li key={row.ad_product_key} data-slot={`ov-ntb-${row.ad_product_key}`}>
-            <span>{row.ad_product_label}</span>
-            <span className="ov-ntb-v">
-              <strong className="num">{row.ntb_revenue_share.display_text ?? row.ntb_revenue_share.absence?.text ?? served?.page_text.not_available_text}</strong>
-              {row.ntb_revenue_share_change.change === null ? null : <ChangeChip change={row.ntb_revenue_share_change.change} />}
-              <span className="ov-ntb-cost" data-slot={`ov-ntb-${row.ad_product_key}-cost`}>{costText(row.cost_per_ntb_purchase, served?.page_text.not_available_text ?? '')}</span>
-            </span>
-          </li>)}
-        </ul>
       </>}
     <p className="ov-links">
       <TabLink tabId="new-customers" query={PRESET_QUERY}>See new customers ›</TabLink>
@@ -255,24 +271,50 @@ function WhatChanged({ retail, scorecard }: { readonly retail: OverviewSources['
   const movers = rh?.insights.find((slot) => slot.id === 'retail-movers' && slot.state === 'filled') ?? null;
   const pending = scorecard.kind === 'pending' || retail.kind === 'pending';
   if (cards.length === 0 && movers === null && !pending) return null;
-  return <section className="card section" aria-labelledby={headingId} aria-busy={pending ? true : undefined}>
+  // F-17: the cards sit on the page grid under an h2, with no card around them; each carries its
+  // sentence-case badge (design §5.14): a Scorecard finding is a ranked fact.
+  return <section className="section" aria-labelledby={headingId} aria-busy={pending ? true : undefined}>
     <h2 id={headingId}>What changed</h2>
     {cards.length === 0 && movers === null ? <PendingLines /> : null}
     <EvenGrid kind="cards" className="insights">
-      {cards.map((card) => <article key={`${card.finding_id}:${card.channel}`} className="insight" data-slot="ov-changed">
-        <span className="kind">{card.kind_label} · Scorecard</span>
-        <h3>{card.headline}</h3>
+      {cards.map((card) => <article key={`${card.finding_id}:${card.channel}`} className="narr-card fact" data-slot="ov-changed">
+        <div className="purpose"><h3>{card.kind_label} · Scorecard</h3><span className="tag observed">{INSIGHT_TAG_LABELS.observed}</span></div>
+        <p>{card.headline}</p>
         <TabLink tabId="scorecard" query={PRESET_QUERY}>Open Scorecard ›</TabLink>
       </article>)}
-      {movers === null ? null : <article className="insight" data-slot="ov-changed">
-        <span className="kind">Observed · Retail health</span>
-        <h3>{movers.text}</h3>
+      {movers === null ? null : <article className={movers.output_class === 'observed' ? 'narr-card fact' : 'narr-card reading'} data-slot="ov-changed">
+        <div className="purpose"><h3>Largest product changes · Retail health</h3><span className={`tag ${movers.output_class}`}>{INSIGHT_TAG_LABELS[movers.output_class]}</span></div>
+        <p>{movers.text}</p>
         <TabLink tabId="retail-health">Open Retail health ›</TabLink>
       </article>}
     </EvenGrid>
   </section>;
 }
 
+/** "Look next" (design §6.1): link cards to the tabs this session lists, each under its question. */
+const LOOK_NEXT: readonly { readonly tabId: string; readonly title: string }[] = [
+  { tabId: 'reach', title: 'Who your ads reached' },
+  { tabId: 'retention', title: 'Do new customers come back?' },
+  { tabId: 'demand-forecast', title: 'What demand to plan for' },
+];
+function LookNext() {
+  const headingId = useId();
+  const tabs = useVisibleTabs();
+  const shown = LOOK_NEXT.flatMap((entry) => {
+    const tab = tabs.find((candidate) => candidate.tab_id === entry.tabId);
+    return tab === undefined ? [] : [{ ...entry, route: tab.route, question: tab.question ?? tab.description }];
+  });
+  if (shown.length === 0) return null;
+  return <nav className="section ov-pointers" aria-labelledby={headingId}>
+    <h2 id={headingId}>Look next</h2>
+    <EvenGrid kind="cards" className="links">
+      {shown.map((entry) => <a className="lcard" href={entry.route} key={entry.tabId}>
+        <span className="lcard-t"><strong>{entry.title}</strong>{entry.question === null ? null : <span className="lcard-s">{entry.question}</span>}</span>
+        <Icon name="open" />
+      </a>)}
+    </EvenGrid>
+  </nav>;
+}
 function Trust({ sources }: { readonly sources: OverviewSources }) {
   const headingId = useId();
   const sc = sources.scorecard.kind === 'served' && sources.scorecard.presentation.kind === 'parent' ? sources.scorecard.presentation : null;
@@ -345,10 +387,7 @@ export function OverviewView({ sources }: { readonly sources: OverviewSources })
     </section>
     <NewCustomersBand labelled={sc?.period ?? null} source={sources.newCustomers} />
     <WhatChanged retail={sources.retail} scorecard={sources.scorecard} />
-    <nav className="ov-pointers" aria-label="Where to look next">
-      <TabLink tabId="reach">Who your ads reached ›</TabLink>
-      <TabLink tabId="retention">Do new customers come back? ›</TabLink>
-    </nav>
+    <LookNext />
     <Trust sources={sources} />
   </div>;
 }

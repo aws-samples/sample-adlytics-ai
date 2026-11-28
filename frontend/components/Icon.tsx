@@ -41,6 +41,10 @@ const PATHS = {
   // The assistant's starter questions and Send (design §5, W10).
   ask: <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" />,
   send: <path d="M4 12 20 4l-6 16-2.5-6.5z" />,
+  // A search field's leading icon (design §5.4).
+  search: <><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></>,
+  // The page header's Copy reference action (design §4.2 item 1).
+  copy: <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" /></>,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;

@@ -1269,15 +1269,24 @@ const REDESIGN_PAGES = [
   { h1: 'Retail health', path: '/retail-health/' },
   { h1: 'Demand forecast', path: '/demand-forecast/' },
 ] as const;
+/**
+ * Retail health with one unnamed product (its served title equals its ASIN, as dev serves it), so
+ * the product table's name pop-up renders and the axe run covers it (B9).
+ */
+function retailHealthWithUnnamedProduct(): Record<string, unknown> {
+  const fixture = structuredClone(retailHealth) as unknown as { page: { artifact: { rows: { child_asin: string; title: string }[] } } };
+  const row = fixture.page.artifact.rows[1]!;
+  row.title = row.child_asin;
+  return fixture as unknown as Record<string, unknown>;
+}
 const REDESIGN_SOURCES: Record<string, Record<string, unknown>> = {
   campaigns: campaignsAll,
   'new-customers': newCustomersRolling,
-  'retail-health': retailHealth,
+  'retail-health': retailHealthWithUnnamedProduct(),
   scorecard: scorecardWeekly,
 };
-
-test('redesign shell reflows at 390 px and is axe-clean', async ({ page }) => {
-  test.setTimeout(120_000);
+/** Route each redesign page's presentation request to its served fixture. */
+async function mockRedesignSources(page: Page): Promise<void> {
   await mockAuthenticatedV2(page);
   // Registered after the catch-all, so Playwright tries it first: each page reads its served fixture.
   await page.route('**/api/presentation/*', (route) => {
@@ -1287,6 +1296,11 @@ test('redesign shell reflows at 390 px and is axe-clean', async ({ page }) => {
     return route.fulfill({ body: JSON.stringify({ ...source, session_id: sessionId }), contentType: 'application/json', status: 200 });
   });
   await mockForecast(page);
+}
+
+test('redesign shell reflows at 390 px and is axe-clean', async ({ page }) => {
+  test.setTimeout(120_000);
+  await mockRedesignSources(page);
   await page.addInitScript(() => { localStorage.setItem('adlytics.chat-open', 'false'); });
   for (const { h1, path } of REDESIGN_PAGES) {
     await page.setViewportSize({ height: 900, width: 1440 });
@@ -1317,13 +1331,92 @@ test('redesign shell reflows at 390 px and is axe-clean', async ({ page }) => {
           if (getComputedStyle(child).position === 'absolute') return false;
           return rect.left < box.left - 0.5 || rect.right > box.right + 0.5;
         }).map((child) => `${child.tagName.toLowerCase()}.${[...child.classList].join('.')}`);
+        // B9: a stacked bar and its left part are no taller than their children, their gaps and
+        // padding, so no flex basis turns into a blank band (the 390 px gap the live proof found).
+        const slack = (element: Element | null): number => {
+          if (element === null) return 0;
+          const style = getComputedStyle(element);
+          if (style.flexDirection !== 'column') return 0;
+          const kids = [...element.children].filter((child) => {
+            const rect = child.getBoundingClientRect();
+            return rect.height > 0 && getComputedStyle(child).position !== 'absolute';
+          });
+          const gap = Number.parseFloat(style.rowGap) || 0;
+          const inner = kids.reduce((sum, child) => sum + child.getBoundingClientRect().height, 0) + gap * Math.max(0, kids.length - 1);
+          const frame = ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'].reduce((sum, key) => sum + (Number.parseFloat(style[key as 'paddingTop']) || 0), 0);
+          return Math.round(element.getBoundingClientRect().height - inner - frame);
+        };
         return {
           content: content === null ? null : content.scrollWidth <= content.clientWidth,
           document: root.scrollWidth <= root.clientWidth,
           outside,
+          slack: Math.max(slack(bar), slack(bar?.querySelector('.scope-left') ?? null)) <= 4,
         };
       });
-      expect(overflow, `${path} ${width} px`).toEqual({ content: true, document: true, outside: [] });
+      expect(overflow, `${path} ${width} px`).toEqual({ content: true, document: true, outside: [], slack: true });
     }
   }
+});
+
+/**
+ * R2-10 keyboard reach (B8): Tab walks the shell, the page actions, the scope bar and a chart plot,
+ * and every stop shows a visible focus indicator; the account menu opens from the keyboard and
+ * Escape returns focus; a chart plot reads its points with the arrow keys; an insight dialog
+ * opens with Enter and Escape returns focus to its opener.
+ */
+test('redesign keyboard walk reaches the shell, scope bar, menu, chart and dialog with visible focus', async ({ page }) => {
+  test.setTimeout(120_000);
+  await mockRedesignSources(page);
+  await page.addInitScript(() => { localStorage.setItem('adlytics.chat-open', 'false'); });
+  await page.setViewportSize({ height: 900, width: 1440 });
+  expect((await page.goto('/'))?.ok()).toBe(true);
+  await expect(page.getByRole('heading', { level: 1, name: 'Growth check' })).toBeVisible();
+  await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
+  const stops: { readonly name: string; readonly visible: boolean }[] = [];
+  for (let index = 0; index < 60; index += 1) {
+    await page.keyboard.press('Tab');
+    const stop = await page.evaluate(() => {
+      const active = document.activeElement as HTMLElement | null;
+      if (active === null || active === document.body) return null;
+      const style = getComputedStyle(active);
+      // The browser's own ring (outline-style auto) or a styled outline or shadow.
+      const ring = style.outlineStyle === 'auto' || (style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) > 0) || style.boxShadow !== 'none';
+      const name = active.getAttribute('aria-label') ?? active.textContent?.trim().slice(0, 40) ?? active.tagName;
+      return { name: `${active.tagName.toLowerCase()}${active.className === '' ? '' : `.${String(active.className).split(' ')[0]}`} ${name}`, visible: ring };
+    });
+    if (stop !== null) stops.push(stop);
+  }
+  const names = stops.map((stop) => stop.name);
+  // The walk reaches the shell, the page actions, the scope bar and a chart plot.
+  for (const reach of [/Skip to main content/, /Account/, /Copy reference/, /Ask about this page/, /^div\.plot /]) {
+    expect(names.some((name) => reach.test(name)), `Tab reaches ${reach}`).toBe(true);
+  }
+  expect(stops.filter((stop) => !stop.visible).map((stop) => stop.name), 'every focus stop shows a focus indicator').toEqual([]);
+  // The account menu: Enter opens it with focus inside, Escape closes it and returns focus.
+  const account = page.getByRole('button', { name: 'Account' });
+  await account.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menu', { name: 'Account' })).toBeVisible();
+  expect(await page.evaluate(() => document.activeElement?.getAttribute('role'))).toBe('menuitem');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu', { name: 'Account' })).toHaveCount(0);
+  await expect(account).toBeFocused();
+  // A chart plot is one tab stop whose arrow keys move a read-out; Escape hides it.
+  const plot = page.locator('.plot[role="group"]').first();
+  await plot.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(plot.locator('.readout')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(plot.locator('.readout')).toHaveCount(0);
+  // An insight dialog opens from the keyboard and returns focus to its opener on Escape.
+  expect((await page.goto('/retail-health/'))?.ok()).toBe(true);
+  await expect(page.getByRole('heading', { level: 1, name: 'Retail health' })).toBeVisible();
+  const opener = page.getByRole('button', { name: /^Read more/ }).first();
+  await opener.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  expect(await page.evaluate(() => document.activeElement?.closest('[role="dialog"]') !== null)).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(opener).toBeFocused();
 });

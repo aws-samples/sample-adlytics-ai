@@ -170,7 +170,9 @@ test('landmarks come in order and the h1 is the tab name, focused on a route cha
   assert.equal(document.querySelector('.hubhead .hub-eyebrow'), null);
   // The strip shows labels only, below the header; each tab's question is its description (S2).
   const strip = screen.getByRole('navigation', { name: 'Sections of Retail health' });
-  assert.equal(strip.previousElementSibling, document.querySelector('.hubhead .desc.lead-q'));
+  // The title block (eyebrow, h1, question) and the page actions share the row above it (design §4.2).
+  assert.equal(strip.previousElementSibling === document.querySelector('.hubhead .hub-title'), true);
+  assert.equal(document.querySelector('.hubhead .hub-title .desc.lead-q') !== null, true);
   const tabs = within(strip).getAllByRole('link');
   assert.deepEqual(tabs.map((link) => link.textContent), ['Retail health', 'Products and ads', 'Demand forecast']);
   const description = (link: HTMLElement) => {
@@ -236,12 +238,15 @@ test('an entity with a Back label draws it above the eyebrow and h1, and it clos
   // First in the hub header, then the hub eyebrow and the entity h1 (design-system §4.2).
   const header = heading.closest('.hubhead');
   assert.equal(back.closest('.hubhead'), header);
-  assert.equal(header?.firstElementChild, back.closest('p'));
-  assert.equal(back.closest('p')?.nextElementSibling?.className, 'hub-eyebrow');
-  assert.equal(back.closest('p')?.nextElementSibling?.nextElementSibling, heading);
-  // An entity shows no question; the tab strip stays below the h1.
-  assert.equal(header?.querySelector('.desc'), null);
-  assert.equal(heading.nextElementSibling, screen.getByRole('navigation', { name: 'Sections of Performance' }));
+  assert.equal(header?.firstElementChild === back.closest('p'), true);
+  // Then the title block: eyebrow and h1, with the page actions beside it (design §4.2).
+  const title = back.closest('p')?.nextElementSibling ?? null;
+  assert.equal(title?.className, 'hub-title');
+  assert.equal(heading.previousElementSibling?.className, 'hub-eyebrow');
+  assert.equal(title?.querySelector('.page-acts') !== null, true);
+  // An entity shows no question; the tab strip stays below the title block.
+  assert.equal(header?.querySelector('.desc') === null, true);
+  assert.equal(title?.nextElementSibling === screen.getByRole('navigation', { name: 'Sections of Performance' }), true);
   fireEvent.click(back);
   assert.ok(screen.getByText('List'));
   assert.equal(screen.queryByRole('button', { name: 'Back to campaigns' }), null);

@@ -21,7 +21,7 @@
         },
         {
           "path": "docs/ui/campaign-portfolio/low-level-design.md",
-          "sha256": "a24204b54c955a5e71505f90a4e7851a05cf9dde2bb36fdd5658c8065d14806b"
+          "sha256": "347689a912b720f54862656ea97215724e881985eb87776d72cfe4e4028c868b"
         },
         {
           "path": "docs/ui/campaign-portfolio/mockup.html",
@@ -138,7 +138,7 @@
         },
         {
           "path": "docs/ui/scorecard/low-level-design.md",
-          "sha256": "3adf2eaffa09dbeafaacd3aa11fc2e65ae73dfe4e55844dd9e42fb0ba4118665"
+          "sha256": "f166a1e905fabc74d541524053fcf4061162097af63d2ec6af2abcee684491be"
         },
         {
           "path": "docs/ui/scorecard/mockup.html",
@@ -577,7 +577,7 @@
       "members": [
         {
           "path": "docs/ui/design-system.md",
-          "sha256": "5972a9609a23865deb223ddacf2367690e62a7c08d50b245b12fc6670e03d6de"
+          "sha256": "07d4bb57a32ea25a56f4c06e8089c7256245c2a3d762e4e0137f77c6d70caabe"
         }
       ],
       "revision": "2026-10-09.2"
