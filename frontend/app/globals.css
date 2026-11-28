@@ -338,6 +338,7 @@ button { font: inherit; }
 /* The tab strip sits under the header: labels only, the question is each link's description. */
 .tabs { margin-top: var(--space-3); }
 .tabs ul { list-style: none; margin: 0; padding: 0; display: flex; gap: var(--space-1); border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.tabs li { position: relative; }
 .tabs a { display: inline-flex; align-items: center; height: 40px; padding: 0 var(--space-3); white-space: nowrap; color: var(--text-dim); text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color var(--motion-fast) var(--ease-standard), border-color var(--motion-base) var(--ease-standard); }
 .tabs a:hover { color: var(--text); }
 .tabs a[aria-current="page"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }

@@ -19,6 +19,8 @@ import {
 import { cloneRetention, retentionFixture, retentionTwoMarketFixture, RETENTION_REVISION } from '../test/fixtures/retention-v1-fixtures';
 import scorecardWeekly from '../test/fixtures/scorecard-7d-v2.json';
 import scorecardPending from '../test/fixtures/scorecard-pending-v2.json';
+import campaignsAll from '../test/fixtures/campaigns-all-v2.json';
+import retailHealth from '../test/fixtures/retail-health-v2.json';
 import forecastList from '../test/fixtures/demand-forecast-list.json';
 import forecastDetail from '../test/fixtures/demand-forecast-detail.json';
 import forecastNotForecast from '../test/fixtures/demand-forecast-detail-not-forecast.json';
@@ -526,7 +528,10 @@ test('/audiences/ renders paid-unavailable, paid, DSP and campaign-reason states
   const response = await page.goto('/audiences/');
   expect(response?.ok()).toBe(true);
   await expect(page.getByRole('heading', { level: 1, name: 'Audiences' })).toBeVisible();
-  await expect(page.getByText('Showing September 2026 (Latest measured month).')).toBeVisible();
+  // The page's one scope bar names the month (R2-3); the view no longer repeats it.
+  const monthScope = page.getByRole('region', { name: 'Period and scope' }).locator('.scope-win');
+  await expect(monthScope.locator('.scope-label')).toHaveText('Latest measured month');
+  await expect(monthScope.locator('.scope-text')).toHaveText('September 2026');
   await expect(page.getByRole('radio', { name: 'DSP-exposed buyers only' })).toBeChecked();
   await expect(page.getByRole('radio', { name: 'New-to-brand buyers' })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Window' })).toHaveCount(0);
@@ -604,7 +609,6 @@ test('/audiences/ renders paid-unavailable, paid, DSP and campaign-reason states
   fixture.starter_questions = [];
   ((fixture.markets as Record<string, unknown>[])[0]!).outcome = 'insufficient';
   await page.reload();
-  const monthScope = page.getByText('Showing September 2026 (Latest measured month).');
   const campaignSection = page.getByRole('heading', { name: 'DSP campaigns by segment' }).locator('..');
   await expect(monthScope).toBeVisible();
   await expect(campaignSection).toBeVisible();
@@ -1069,8 +1073,9 @@ test('/demand-forecast/ a pop-up shifted at a wide width and left open stays ins
   await page.setViewportSize({ height: 900, width: 1440 });
   await page.goto('/demand-forecast/?asin=B0FIXTUR01');
   await expect(page.locator('h1')).toHaveText('Fictional product 1');
-  const panel = page.locator('.tile .k .infotip-panel').first();
-  await page.locator('.tile .k .infotip-btn').first().click();
+  // The last of the four tiles on the even grid: its term sits nearest the column's right edge.
+  const panel = page.locator('.tile .k .infotip-panel').last();
+  await page.locator('.tile .k .infotip-btn').last().click();
   await expect(panel).toBeVisible();
   // The precondition: at this width the panel had to shift to stay inside the column.
   expect(await panel.evaluate((node) => (node as HTMLElement).style.transform)).not.toBe('');
@@ -1124,11 +1129,12 @@ test('/demand-forecast/ an open pop-up is placed again by the next render after 
   await page.setViewportSize({ height: 900, width: 1440 });
   await page.goto('/demand-forecast/?asin=B0FIXTUR01');
   await expect(page.locator('h1')).toHaveText('Fictional product 1');
-  const panel = page.locator('.tile .k .infotip-panel').first();
-  await page.locator('.tile .k .infotip-btn').first().click();
+  // The last of the four tiles on the even grid, whose panel is already shifted against the column's right edge.
+  const panel = page.locator('.tile .k .infotip-panel').last();
+  await page.locator('.tile .k .infotip-btn').last().click();
   await expect(panel).toBeVisible();
   expect(await panelInsideColumn(page, '.tile .k .infotip-panel:not([hidden])')).toBe(true);
-  // A reflow moves the term 150 px left without resizing the column or the panel, which no
+  // A reflow moves the term 150 px right without resizing the column or the panel, which no
   // observer reports (a re-measured table column does this to a header's term). The column's
   // height is held, so the shorter 4-week view below doesn't resize it either.
   await page.evaluate(() => {
@@ -1137,8 +1143,8 @@ test('/demand-forecast/ an open pop-up is placed again by the next render after 
   });
   await page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
   await page.evaluate(() => {
-    const tile = document.querySelector('.tile');
-    if (tile instanceof HTMLElement) { tile.style.position = 'relative'; tile.style.left = '-150px'; }
+    const tile = [...document.querySelectorAll('.tile')].at(-1);
+    if (tile instanceof HTMLElement) { tile.style.position = 'relative'; tile.style.left = '150px'; }
   });
   expect(await panelInsideColumn(page, '.tile .k .infotip-panel:not([hidden])')).toBe(false);
   // The next render, a week view chosen by keyboard so the pop-up stays open, places it again.
@@ -1253,4 +1259,71 @@ test('/demand-forecast/ Back, Forward, a fresh link, a reload and the tab link k
   await page.goto('/demand-forecast/?asin=B0FIXTUR01&view=all');
   await expect(page.getByText("This forecast link isn't valid.")).toBeVisible();
   expect(await search()).toBe('');
+});
+
+/* ---------- Redesign gate (design-system 390 px gate, R2-10) ---------- */
+
+const REDESIGN_PAGES = [
+  { h1: 'Growth check', path: '/' },
+  { h1: 'Campaigns', path: '/campaigns/' },
+  { h1: 'Retail health', path: '/retail-health/' },
+  { h1: 'Demand forecast', path: '/demand-forecast/' },
+] as const;
+const REDESIGN_SOURCES: Record<string, Record<string, unknown>> = {
+  campaigns: campaignsAll,
+  'new-customers': newCustomersRolling,
+  'retail-health': retailHealth,
+  scorecard: scorecardWeekly,
+};
+
+test('redesign shell reflows at 390 px and is axe-clean', async ({ page }) => {
+  test.setTimeout(120_000);
+  await mockAuthenticatedV2(page);
+  // Registered after the catch-all, so Playwright tries it first: each page reads its served fixture.
+  await page.route('**/api/presentation/*', (route) => {
+    const source = REDESIGN_SOURCES[new URL(route.request().url()).pathname.split('/').at(-1) ?? ''];
+    if (source === undefined) return route.fallback();
+    const sessionId = sessionOf(route.request().postDataJSON());
+    return route.fulfill({ body: JSON.stringify({ ...source, session_id: sessionId }), contentType: 'application/json', status: 200 });
+  });
+  await mockForecast(page);
+  await page.addInitScript(() => { localStorage.setItem('adlytics.chat-open', 'false'); });
+  for (const { h1, path } of REDESIGN_PAGES) {
+    await page.setViewportSize({ height: 900, width: 1440 });
+    expect((await page.goto(path))?.ok()).toBe(true);
+    await expect(page.getByRole('heading', { level: 1, name: h1 })).toBeVisible();
+    // Served content, not a loading or error state: no busy region, no skeleton window text, no alert.
+    await expect(page.locator('.scope-bar')).toHaveCount(1);
+    await expect(page.locator('.scope-bar .scope-skel')).toHaveCount(0);
+    await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
+    await expect(page.locator('main [role="alert"]')).toHaveCount(0);
+    for (const width of [1440, 390] as const) {
+      await page.setViewportSize({ height: 900, width });
+      for (const theme of ['light', 'dark'] as const) {
+        await page.locator('html').evaluate((element, next) => { element.dataset.theme = next; }, theme);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        const results = await new AxeBuilder({ page }).options({ rules: { 'color-contrast': { enabled: true } } }).analyze();
+        expect(results.violations, `${path} ${width} px ${theme}`).toEqual([]);
+      }
+      const overflow = await page.evaluate(() => {
+        const root = document.documentElement;
+        const content = document.querySelector('.content');
+        const bar = document.querySelector('.scope-bar');
+        const box = bar?.getBoundingClientRect();
+        // Pop-up panels and visually hidden text are out of flow; every painted in-flow child stays in the bar.
+        const outside = bar === null || box === undefined ? ['no scope bar'] : [...bar.querySelectorAll('*')].filter((child) => {
+          const rect = child.getBoundingClientRect();
+          if (rect.width === 0 && rect.height === 0) return false;
+          if (getComputedStyle(child).position === 'absolute') return false;
+          return rect.left < box.left - 0.5 || rect.right > box.right + 0.5;
+        }).map((child) => `${child.tagName.toLowerCase()}.${[...child.classList].join('.')}`);
+        return {
+          content: content === null ? null : content.scrollWidth <= content.clientWidth,
+          document: root.scrollWidth <= root.clientWidth,
+          outside,
+        };
+      });
+      expect(overflow, `${path} ${width} px`).toEqual({ content: true, document: true, outside: [] });
+    }
+  }
 });
