@@ -147,6 +147,9 @@ test('the switcher hops metrics without closing and Escape closes', async () => 
   );
 
   await screen.findByRole('dialog');
+  // Design §5.8: the context line follows the title; the basis reads in sentence case.
+  assert.equal(document.querySelector('.dialog-head .eyebrow') === null, true);
+  assert.equal(document.querySelector('.dialog-head h2 + .dialog-ctx') !== null, true);
   await user.click(screen.getByRole('button', { name: 'Next metric' }));
   assert.deepEqual(onMetricChange.mock.calls, [['purchases']]);
   assert.equal(onClose.mock.calls.length, 0);

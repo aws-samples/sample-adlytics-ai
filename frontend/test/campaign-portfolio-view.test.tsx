@@ -848,8 +848,9 @@ test('The campaign switcher swaps in-segment neighbors without a segment request
     />,
   );
 
-  // The position readout names its ordering.
-  assert.ok(screen.getByText(/Campaign command center · 2 of 62 by ad spend/));
+  // The header row's position readout names its ordering (design §6.3).
+  assert.ok(screen.getByText('Campaign 2 of 62 by ad spend'));
+  assert.equal(screen.queryByText(/Campaign command center/) === null, true);
   await user.click(screen.getByRole('button', { name: 'Next campaign by ad spend: Fictional campaign 3' }));
   await user.click(screen.getByRole('button', { name: 'Previous campaign by ad spend: Fictional campaign 1' }));
   assert.deepEqual(opened, [

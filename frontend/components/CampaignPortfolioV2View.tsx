@@ -47,6 +47,7 @@ import { ChangeChip, displayValueText, numberText, SeriesChart, type ValueKind }
 import { seedAssistantQuestion } from './ChatPanel';
 import { CoverageBasis, CoverageProvider, FigureChange, SeeWhy, TileAbsence, TileChange, useCoverageText } from './Coverage';
 import { EvenGrid } from './EvenGrid';
+import { Icon } from './Icon';
 import { EvidenceStatusSheet } from './EvidenceStatusSheet';
 import { StatTile } from './StatTile';
 import { InsightCard, InsightNextStepControl } from './InsightCard';
@@ -1371,47 +1372,38 @@ function CampaignSwitcher({ command, onSegment, onSelect, parent, roster }: Camp
     }
     openAcrossSegments(canonical, entry.position);
   };
+  // Design §6.3 (F-19): the header row reads "Campaign {n} of {total} by {order}" between 32 px
+  // previous and next buttons; the neighbours' names stay in the buttons' accessible names, and
+  // the open campaign's name is the page h1, so the row never outgrows a 390 px screen.
   return <>
-    <nav className="metric-switch" aria-label={`Switch campaign within the roster ordered by ${orderWord}`}>
+    <nav className="metric-switch detail-switch" aria-label={`Switch campaign within the roster ordered by ${orderWord}`}>
       <button
         type="button"
         disabled={position === 0}
         aria-label={prevRow === undefined ? `Previous campaign by ${orderWord}` : `Previous campaign by ${orderWord}: ${campaignName(prevRow)}`}
         onClick={() => swap(-1)}
-      ><span aria-hidden="true">‹</span></button>
-      <span>
-        {prevRow === undefined ? null : <>{campaignName(prevRow)} · </>}
-        <span className="current">{detailRowName(parent, index)}</span>
-        {nextRow === undefined ? null : <> · {campaignName(nextRow)}</>}
-      </span>
+      ><Icon name="back" small /></button>
+      <span className="current">Campaign {formatCount(String(position + 1))} of {formatCount(String(total))} by {orderWord}</span>
       <button
         type="button"
         disabled={position + 1 >= total}
         aria-label={nextRow === undefined ? `Next campaign by ${orderWord}` : `Next campaign by ${orderWord}: ${campaignName(nextRow)}`}
         onClick={() => swap(1)}
-      ><span aria-hidden="true">›</span></button>
+      ><Icon name="open" small /></button>
     </nav>
     <FindCampaign artifact={parent} filter={parent.channel_filter} id="campaign-jump" onOpen={jumpTo} roster={roster} />
   </>;
 }
 
-function detailRowName(parent: CampaignPortfolioArtifact, index: number): string {
-  const row = parent.rows[index];
-  return row === undefined ? 'Name unavailable' : campaignName(row);
-}
 
 /**
- * The open campaign's identity above its scope bar: the position readout and the switcher. The
- * campaign name is the shell's h1 (ia §3.5).
+ * The open campaign's header row above its scope bar: its position with previous and next, and
+ * the jump field. The campaign name is the shell's h1 (ia §3.5).
  */
 export function DetailScopeLead({ switcher }: { readonly switcher?: CampaignSwitcherActions | undefined }) {
-  const index = switcher === undefined ? null : rosterIndex(switcher.parent, switcher.command);
-  const readout = switcher === undefined || index === null
-    ? ''
-    : ` · ${(switcher.parent.pagination === null ? 0 : switcher.parent.pagination.segment_index * switcher.parent.pagination.segment_size) + index + 1} of ${formatCount(String(switcher.parent.pagination?.total_count ?? switcher.parent.rows.length))} by ${orderingWord(switcher.parent.sort)}`;
+  if (switcher === undefined || rosterIndex(switcher.parent, switcher.command) === null) return null;
   return <div className="scope-lead">
-    <p className="eyebrow">Campaign command center{readout}</p>
-    {switcher === undefined ? null : <div className="title-row"><CampaignSwitcher {...switcher} /></div>}
+    <div className="title-row"><CampaignSwitcher {...switcher} /></div>
   </div>;
 }
 /** An open campaign's scope bar (R2-3): its served window and prior, and its identity pills. */

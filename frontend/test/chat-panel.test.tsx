@@ -62,7 +62,7 @@ test('appends validated public blocks as they arrive and exposes friendly activi
   const user = userEvent.setup();
   render(<ChatPanel narrow={false} page={NO_PAGE} sessionId="conversation-test" toggleId="assistant-toggle" />);
   await user.type(screen.getByRole('textbox', { name: 'Ask the workspace' }), 'What changed?');
-  await user.click(screen.getByRole('button', { name: 'Submit' }));
+  await user.click(screen.getByRole('button', { name: 'Send' }));
 
   assert.ok(await screen.findByText('I will use governed information.'));
   assert.equal(screen.queryByText('The governed result is available.'), null);
@@ -114,17 +114,17 @@ test('offers the support reference behind Copy reference once a turn ends, never
   render(<ChatPanel narrow={false} page={NO_PAGE} sessionId="conversation-test" toggleId="assistant-toggle" />);
   const box = screen.getByRole('textbox', { name: 'Ask the workspace' });
   await user.type(box, 'What changed?');
-  await user.click(screen.getByRole('button', { name: 'Submit' }));
+  await user.click(screen.getByRole('button', { name: 'Send' }));
   // pragma: allowlist nextline secret (A-ENTROPY-IDENTIFIER-001)
   assert.equal(await copyReference(user), '01JABCDEFGHJKMNPQRSTVWXYZ0');
   assert.equal(screen.queryByText(/01JABCDEFGHJKMNPQRSTVWXYZ0/), null);
   assert.ok(await screen.findByText('The governed result is available.'));
   await user.type(box, 'And the week before?');
-  await user.click(screen.getByRole('button', { name: 'Submit' }));
+  await user.click(screen.getByRole('button', { name: 'Send' }));
   // pragma: allowlist nextline secret (A-ENTROPY-IDENTIFIER-001)
   assert.equal(await copyReference(user), '01JZYXWVTSRQPNMKJHGFEDCBA9');
   await user.type(box, 'And the month?');
-  await user.click(screen.getByRole('button', { name: 'Submit' }));
+  await user.click(screen.getByRole('button', { name: 'Send' }));
   assert.ok(await screen.findByText('The assistant is temporarily unavailable.'));
   assert.equal(screen.getAllByRole('button', { name: 'Copy reference' }).length, 2);
 });
@@ -162,7 +162,7 @@ test('renders a streamed V4 Markdown answer incrementally and safely, then the r
   const user = userEvent.setup();
   const view = render(<ChatPanel narrow={false} page={NO_PAGE} sessionId="conversation-test" toggleId="assistant-toggle" />);
   await user.type(screen.getByRole('textbox', { name: 'Ask the workspace' }), 'What changed?');
-  await user.click(screen.getByRole('button', { name: 'Submit' }));
+  await user.click(screen.getByRole('button', { name: 'Send' }));
 
   gates[0]!.release();
   const answer = await screen.findByRole('article', { name: 'Assistant response' });
@@ -221,7 +221,7 @@ test('renders the final V4 text exactly when the turn ends, even inside one fram
   const user = userEvent.setup();
   render(<ChatPanel narrow={false} page={NO_PAGE} sessionId="conversation-test" toggleId="assistant-toggle" />);
   await user.type(screen.getByRole('textbox', { name: 'Ask the workspace' }), 'What changed?');
-  await user.click(screen.getByRole('button', { name: 'Submit' }));
+  await user.click(screen.getByRole('button', { name: 'Send' }));
   const answer = await screen.findByRole('article', { name: 'Assistant response' });
   assert.equal(answer.textContent, 'Sales rose 12%.');
   assert.equal(answer.querySelector('strong')?.textContent, '12%');
@@ -238,7 +238,7 @@ test('keeps streamed V4 text on screen when the turn is refused after it, with t
   const user = userEvent.setup();
   const view = render(<ChatPanel narrow={false} page={NO_PAGE} sessionId="conversation-test" toggleId="assistant-toggle" />);
   await user.type(screen.getByRole('textbox', { name: 'Ask the workspace' }), 'What changed?');
-  await user.click(screen.getByRole('button', { name: 'Submit' }));
+  await user.click(screen.getByRole('button', { name: 'Send' }));
   const refusal = await screen.findByText('The data service is unavailable.');
   assert.equal(refusal.closest('.msg')?.getAttribute('data-assistant-tone'), 'refusal');
   assert.ok(within(refusal.closest('.msg') as HTMLElement).getByRole('button', { name: 'Copy reference' }));
@@ -257,8 +257,8 @@ test('keeps streamed V4 text on screen when the stream breaks after it (ADR-083)
   const user = userEvent.setup();
   render(<ChatPanel narrow={false} page={NO_PAGE} sessionId="conversation-test" toggleId="assistant-toggle" />);
   await user.type(screen.getByRole('textbox', { name: 'Ask the workspace' }), 'What changed?');
-  await user.click(screen.getByRole('button', { name: 'Submit' }));
-  const failure = await screen.findByText('The assistant could not complete this response. Submit the request again.');
+  await user.click(screen.getByRole('button', { name: 'Send' }));
+  const failure = await screen.findByText('The assistant could not complete this response. Send the request again.');
   assert.equal(failure.closest('.msg')?.getAttribute('data-assistant-tone'), 'failure');
   assert.equal(screen.getByRole('article', { name: 'Assistant response' }).textContent, 'Partial answer before the break.');
 });

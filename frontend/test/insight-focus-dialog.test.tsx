@@ -198,6 +198,9 @@ test('the switcher hops the page roster without closing and Escape closes', asyn
   );
 
   assert.ok(screen.getByText('2 of 5'));
+  // Design §5.8: a sentence-case context line under the title, no eyebrow above it.
+  assert.equal(document.querySelector('.dialog-head .eyebrow') === null, true);
+  assert.equal(document.querySelector('.dialog-head h2 + .dialog-ctx')?.textContent?.startsWith('Insight · '), true);
   await user.click(screen.getByRole('button', { name: 'Next insight' }));
   await user.click(screen.getByRole('button', { name: 'Previous insight' }));
   assert.deepEqual(hops, ['exposure', 'contribution']);

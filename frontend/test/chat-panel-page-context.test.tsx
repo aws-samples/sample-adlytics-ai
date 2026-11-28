@@ -52,7 +52,7 @@ function answered() {
 async function ask(text: string) {
   const user = userEvent.setup();
   await user.type(screen.getByRole('textbox', { name: 'Ask the workspace' }), text);
-  await user.click(screen.getByRole('button', { name: 'Submit' }));
+  await user.click(screen.getByRole('button', { name: 'Send' }));
 }
 
 test('a current page shows the server label and its starter questions (ADR-120)', () => {

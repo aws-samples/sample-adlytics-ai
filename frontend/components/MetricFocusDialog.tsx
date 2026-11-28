@@ -20,6 +20,7 @@ import { provenanceLine } from '@/lib/provenance';
 import { ChangeChip, displayValueText, numberText, SeriesChart, type ValueKind } from './ChartPrimitives';
 import { seedAssistantQuestion } from './ChatPanel';
 import { Dialog } from './Dialog';
+import { Icon } from './Icon';
 import { InsightDeepSection, type InsightDeepSurface } from './InsightDeepSection';
 import { InsightCardBody, InsightNextStepControl, insightTreatment, useRendersNextStep } from './InsightCard';
 
@@ -241,13 +242,14 @@ export function MetricFocusDialog({ metricId, onClose, onMetricChange, opener, s
     opener={opener}
     surface={surfaceKey}
     headerEnd={<nav className="metric-switch" aria-label="Other focusable metrics">
-      <button type="button" onClick={() => hop(-1)} aria-label="Previous metric"><span aria-hidden="true">‹</span></button>
+      <button type="button" onClick={() => hop(-1)} aria-label="Previous metric"><Icon name="back" small /></button>
       <span className="current">{index + 1} of {neighbors.length}</span>
-      <button type="button" onClick={() => hop(1)} aria-label="Next metric"><span aria-hidden="true">›</span></button>
+      <button type="button" onClick={() => hop(1)} aria-label="Next metric"><Icon name="open" small /></button>
     </nav>}
     header={<>
-          <p className="eyebrow">Metric focus · {windowText}{focus === null ? '' : ` · ${basisCopy(focus)}`}</p>
           <h2 id={headingId}>{label}</h2>
+          {/* Design §5.8: a sentence-case context line under the title. */}
+          <p className="dialog-ctx">{windowText}{focus === null ? '' : ` · ${basisCopy(focus).toLowerCase()}`}</p>
           {focus === null ? null : <p className="defline">{focus.metric.definition}</p>}
           {focus === null
             ? loading
