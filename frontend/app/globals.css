@@ -6,157 +6,151 @@
  * restrained glass with opaque fallbacks). Components consume tokens only.
  */
 
-/* ---------- tokens: dark is the base, light overrides, system follows the OS ---------- */
-:root,
-[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #070b13;
-  --bg-raise: #0c1220;
-  --card: #141d30;
-  --card-raise: #1b2740;
-  --line: #1f2c44;
-  --text: #eaf0f9;
-  --text-dim: #a7b0c3;
-  --text-faint: #7c8aa5;
-  --accent: #22d3ee;
-  --accent-soft: rgba(34, 211, 238, 0.12);
-  --accent-glow: rgba(34, 211, 238, 0.22);
-  --ai: #a78bfa;
-  --ai-soft: rgba(167, 139, 250, 0.14);
-  --good: #34d399;
-  --good-soft: rgba(52, 211, 153, 0.13);
-  --good-glow: rgba(52, 211, 153, 0.12);
-  --bad: #fb7185;
-  --bad-soft: rgba(251, 113, 133, 0.13);
-  --bad-glow: rgba(251, 113, 133, 0.12);
-  --warn: #fbbf24;
-  --warn-soft: rgba(251, 191, 36, 0.13);
-  --chart-prior: #3b4a63;
-  --on-accent: #06202a;
-  --on-ai: #070b13; /* ADR-118: dark primary button text, 7.24:1 on --ai (F07) */
-  --scrim: rgba(4, 7, 12, 0.62);
+/* ---------- tokens (design-system tokens; the only place a colour, size, radius, shadow or duration is written) ---------- */
+/* Every colour is written once as light-dark(light, dark). The theme only sets color-scheme, so
+   System follows the OS with no second palette. Browsers without light-dark() (before Chrome and
+   Edge 123, Firefox 120, Safari 17.5) are unsupported: there is no fallback palette. */
+:root {
+  /* colour */
+  --bg: light-dark(#f4f7fb, #070b13);
+  --bg-raise: light-dark(#ffffff, #0c1220);
+  --surface-nav: light-dark(#eef2f7, #0a0f1a);   /* sidebar, a step dimmer than the page */
+  --card: light-dark(#ffffff, #141d30);
+  --card-raise: light-dark(#f7fafd, #1b2740);    /* table header, hover, absent tile */
+  --line: light-dark(#dbe3ef, #1f2c44);          /* hairlines, decorative only */
+  --stroke-strong: light-dark(#7b88a0, #66789a); /* inputs, segmented controls: 3.58:1 and 3.78:1 on --card */
+  --text: light-dark(#101828, #eaf0f9);
+  --text-dim: light-dark(#4a5266, #a7b0c3);
+  --text-faint: light-dark(#5f6b80, #7c8aa5);    /* light 5.01:1 on --bg (F-22) */
+  --accent: light-dark(#0e7490, #22d3ee);        /* the one interactive accent */
+  --accent-hover: light-dark(#0b5f76, #67e8f9);
+  --accent-soft: light-dark(rgba(14, 116, 144, 0.10), rgba(34, 211, 238, 0.12));
+  --on-accent: light-dark(#ffffff, #06202a);
+  --ai: light-dark(#6d28d9, #a78bfa);            /* AI-written content only */
+  --ai-soft: light-dark(rgba(109, 40, 217, 0.10), rgba(167, 139, 250, 0.14));
+  --on-ai: light-dark(#ffffff, #070b13);
+  --good: light-dark(#065f46, #34d399);          /* status only, never a data series */
+  --good-soft: light-dark(rgba(6, 95, 70, 0.10), rgba(52, 211, 153, 0.13));
+  --bad: light-dark(#be123c, #fb7185);
+  --bad-soft: light-dark(rgba(190, 18, 60, 0.10), rgba(251, 113, 133, 0.13));
+  --warn: light-dark(#92400e, #fbbf24);
+  --warn-soft: light-dark(rgba(180, 83, 9, 0.12), rgba(251, 191, 36, 0.13));
+  --pill-soft: light-dark(rgba(74, 82, 102, 0.10), rgba(167, 176, 195, 0.16)); /* neutral pill fill */
+  --chart-prior: light-dark(#b6c2d8, #3b4a63);
+  --chart-prior-strong: light-dark(#66789a, #7a8ba8); /* dashed prior series: 4.45:1 and 4.88:1 on --card */
+  /* data series in a fixed order; each also differs by dash or marker */
+  --data-1: light-dark(#0e7490, #22d3ee);
+  --data-2: light-dark(#b45309, #fbbf24);
+  --data-3: light-dark(#1d4ed8, #60a5fa);
+  --data-4: light-dark(#be185d, #f472b6);
+  --data-5: light-dark(#475569, #94a3b8);
+  --data-prior: var(--chart-prior-strong);
+  --skel: light-dark(#dfe6f0, #24324d);
+  --skel-sheen: light-dark(rgba(16, 24, 40, 0.06), rgba(140, 160, 210, 0.10));
+  --scrim: light-dark(rgba(16, 24, 40, 0.38), rgba(4, 7, 12, 0.62));
+  --shadow-ink: light-dark(#101828, #000000);
   --glow:
-    radial-gradient(900px 520px at 85% -10%, rgba(34, 211, 238, 0.10), transparent 60%),
-    radial-gradient(700px 480px at -10% 30%, rgba(167, 139, 250, 0.09), transparent 55%),
-    radial-gradient(600px 420px at 60% 110%, rgba(52, 211, 153, 0.04), transparent 60%);
-  --glass-chrome: rgba(12, 18, 32, 0.62);
-  --glass-topbar: rgba(12, 18, 32, 0.55);
-  --glass-agent: rgba(12, 18, 32, 0.66);
-  /* Glass surfaces derive from the live card tokens: rgba(27,39,64) = --card-raise
-     #1b2740, rgba(20,29,48) = --card #141d30. Change them together. */
-  --glass-band: linear-gradient(180deg, rgba(27, 39, 64, 0.72), rgba(20, 29, 48, 0.60));
-  --glass-card: rgba(20, 29, 48, 0.62);
-  --glass-dialog: rgba(20, 29, 48, 0.88);
-  --glass-blur: blur(18px) saturate(1.5);
-  --edge-highlight: rgba(255, 255, 255, 0.045);
-  --edge-shadow: 0 1px 2px rgba(0, 0, 0, 0.22), 0 12px 32px rgba(0, 0, 0, 0.18);
-  --dialog-shadow: 0 0 0 1px rgba(34, 211, 238, 0.06), 0 32px 80px rgba(0, 0, 0, 0.45);
-  --assistant-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
-  --skel-sheen: rgba(140, 160, 210, 0.10);
-  /* ADR-118 decision 1 additions, measured in the approved mockups (ia §8.13). */
-  --stroke-strong: #66789a;       /* inputs, segmented controls, table rules: 3.78:1 on --card */
-  --chart-prior-strong: #7a8ba8;  /* dashed prior series: 4.88:1 on --card (F08) */
-  --skel: #24324d;                /* skeleton fill (F21) */
-  --pill-soft: rgba(167, 176, 195, 0.16); /* neutral status pill fill, no stroke */
-}
-
-[data-theme="light"] {
-  color-scheme: light;
-  --bg: #f4f7fb;
-  --bg-raise: #ffffff;
-  --card: #ffffff;
-  --card-raise: #f7fafd;
-  --line: #dbe3ef;
-  --text: #101828;
-  --text-dim: #4a5266;
-  --text-faint: #64748b;
-  --accent: #0e7490; /* palette v2 #0891b2 deepened to meet WCAG AA contrast for small text */
-  --accent-soft: rgba(14, 116, 144, 0.10);
-  --accent-glow: rgba(14, 116, 144, 0.18);
-  --ai: #6d28d9; /* palette v2 #7c3aed deepened to meet WCAG AA contrast on layered soft chips */
-  --ai-soft: rgba(109, 40, 217, 0.10);
-  --good: #065f46; /* palette v2 #059669 deepened to meet WCAG AA contrast on layered soft chips */
-  --good-soft: rgba(6, 95, 70, 0.10);
-  --good-glow: rgba(6, 95, 70, 0.10);
-  --bad: #be123c; /* palette v2 #e11d48 deepened to meet WCAG AA contrast on its soft chip */
-  --bad-soft: rgba(190, 18, 60, 0.10);
-  --bad-glow: rgba(190, 18, 60, 0.10);
-  --warn: #92400e; /* palette v2 #b45309 deepened to meet WCAG AA contrast on its soft chip */
-  --warn-soft: rgba(180, 83, 9, 0.12);
-  --chart-prior: #b6c2d8;
-  --on-accent: #ffffff;
-  --on-ai: #ffffff;
-  --scrim: rgba(16, 24, 40, 0.38);
-  --glow:
-    radial-gradient(900px 520px at 85% -10%, rgba(8, 145, 178, 0.07), transparent 60%),
-    radial-gradient(700px 480px at -10% 30%, rgba(124, 58, 237, 0.05), transparent 55%);
-  --glass-chrome: rgba(255, 255, 255, 0.60);
-  --glass-topbar: rgba(255, 255, 255, 0.55);
-  --glass-agent: rgba(255, 255, 255, 0.66);
-  --glass-band: linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.62));
-  --glass-card: rgba(255, 255, 255, 0.62);
-  --glass-dialog: rgba(255, 255, 255, 0.92);
+    radial-gradient(900px 520px at 85% -10%, light-dark(rgba(8, 145, 178, 0.07), rgba(34, 211, 238, 0.10)), transparent 60%),
+    radial-gradient(700px 480px at -10% 30%, light-dark(rgba(124, 58, 237, 0.05), rgba(167, 139, 250, 0.09)), transparent 55%),
+    radial-gradient(600px 420px at 60% 110%, light-dark(transparent, rgba(52, 211, 153, 0.04)), transparent 60%);
+  /* restrained glass: top bar, menus and assistant only (theme contract §4) */
+  --glass-chrome: light-dark(rgba(255, 255, 255, 0.60), rgba(12, 18, 32, 0.62));
+  --glass-topbar: light-dark(rgba(255, 255, 255, 0.55), rgba(12, 18, 32, 0.55));
+  --glass-agent: light-dark(rgba(255, 255, 255, 0.66), rgba(12, 18, 32, 0.66));
+  --glass-band: linear-gradient(180deg, light-dark(rgba(255, 255, 255, 0.78), rgba(27, 39, 64, 0.72)), light-dark(rgba(255, 255, 255, 0.62), rgba(20, 29, 48, 0.60)));
+  --glass-card: light-dark(rgba(255, 255, 255, 0.62), rgba(20, 29, 48, 0.62));
+  --glass-dialog: light-dark(rgba(255, 255, 255, 0.92), rgba(20, 29, 48, 0.88));
   --glass-blur: blur(18px) saturate(1.4);
-  --edge-highlight: rgba(255, 255, 255, 0.8);
-  --edge-shadow: 0 1px 2px rgba(22, 25, 42, 0.06), 0 12px 32px rgba(22, 25, 42, 0.07);
-  --dialog-shadow: 0 0 0 1px rgba(8, 145, 178, 0.06), 0 32px 80px rgba(16, 24, 40, 0.10);
-  --assistant-shadow: 0 18px 50px rgba(16, 24, 40, 0.16);
-  --skel-sheen: rgba(16, 24, 40, 0.06);
-  --stroke-strong: #7b88a0;       /* 3.58:1 on --card */
-  --chart-prior-strong: #66789a;  /* 4.45:1 on --card */
-  --skel: #dfe6f0;
-  --pill-soft: rgba(74, 82, 102, 0.10);
-}
+  --glass-blur-menu: blur(22px) saturate(1.5);
+  --edge-highlight: light-dark(rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.045));
 
-@media (prefers-color-scheme: light) {
-  [data-theme="system"] {
-    color-scheme: light;
-    --bg: #f4f7fb;
-    --bg-raise: #ffffff;
-    --card: #ffffff;
-    --card-raise: #f7fafd;
-    --line: #dbe3ef;
-    --text: #101828;
-    --text-dim: #4a5266;
-    --text-faint: #64748b;
-    --accent: #0e7490; /* palette v2 #0891b2 deepened to meet WCAG AA contrast for small text */
-    --accent-soft: rgba(14, 116, 144, 0.10);
-    --accent-glow: rgba(14, 116, 144, 0.18);
-    --ai: #6d28d9; /* palette v2 #7c3aed deepened to meet WCAG AA contrast on layered soft chips */
-    --ai-soft: rgba(109, 40, 217, 0.10);
-    --good: #065f46; /* palette v2 #059669 deepened to meet WCAG AA contrast on layered soft chips */
-    --good-soft: rgba(6, 95, 70, 0.10);
-    --good-glow: rgba(6, 95, 70, 0.10);
-    --bad: #be123c; /* palette v2 #e11d48 deepened to meet WCAG AA contrast on its soft chip */
-    --bad-soft: rgba(190, 18, 60, 0.10);
-    --bad-glow: rgba(190, 18, 60, 0.10);
-    --warn: #92400e; /* palette v2 #b45309 deepened to meet WCAG AA contrast on its soft chip */
-    --warn-soft: rgba(180, 83, 9, 0.12);
-    --chart-prior: #b6c2d8;
-    --on-accent: #ffffff;
-    --on-ai: #ffffff;
-    --scrim: rgba(16, 24, 40, 0.38);
-    --glow:
-      radial-gradient(900px 520px at 85% -10%, rgba(8, 145, 178, 0.07), transparent 60%),
-      radial-gradient(700px 480px at -10% 30%, rgba(124, 58, 237, 0.05), transparent 55%);
-    --glass-chrome: rgba(255, 255, 255, 0.60);
-    --glass-topbar: rgba(255, 255, 255, 0.55);
-    --glass-agent: rgba(255, 255, 255, 0.66);
-    --glass-band: linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.62));
-    --glass-card: rgba(255, 255, 255, 0.62);
-    --glass-dialog: rgba(255, 255, 255, 0.92);
-    --glass-blur: blur(18px) saturate(1.4);
-    --edge-highlight: rgba(255, 255, 255, 0.8);
-    --edge-shadow: 0 1px 2px rgba(22, 25, 42, 0.06), 0 12px 32px rgba(22, 25, 42, 0.07);
-    --dialog-shadow: 0 0 0 1px rgba(8, 145, 178, 0.06), 0 32px 80px rgba(16, 24, 40, 0.10);
-    --assistant-shadow: 0 18px 50px rgba(16, 24, 40, 0.16);
-    --skel-sheen: rgba(16, 24, 40, 0.06);
-    --stroke-strong: #7b88a0;
-    --chart-prior-strong: #66789a;
-    --skel: #dfe6f0;
-    --pill-soft: rgba(74, 82, 102, 0.10);
+  /* type: three weights (400, 600, 700); no text under 12 px */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Inter, Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --size-display: 32px;
+  --size-headline: 24px;
+  --size-headline-sm: 20px;
+  --size-title-lg: 22px;
+  --size-title: 16px;
+  --size-title-sm: 14px;
+  --size-figure-lg: 28px;
+  --size-figure: 20px;
+  --size-body: 14px;
+  --size-body-sm: 13px;
+  --size-label: 12px;
+  --size-caption: 12px;
+  --type-display: 700 var(--size-display)/40px var(--font-sans);
+  --type-headline: 600 var(--size-headline)/32px var(--font-sans);
+  --type-title-lg: 600 var(--size-title-lg)/28px var(--font-sans);
+  --type-title: 600 var(--size-title)/24px var(--font-sans);
+  --type-title-sm: 600 var(--size-title-sm)/20px var(--font-sans);
+  --type-figure-lg: 700 var(--size-figure-lg)/34px var(--font-sans);
+  --type-figure: 600 var(--size-figure)/28px var(--font-sans);
+  --type-body: 400 var(--size-body)/20px var(--font-sans);
+  --type-body-sm: 400 var(--size-body-sm)/18px var(--font-sans);
+  --type-label: 600 var(--size-label)/16px var(--font-sans);
+  --type-caption: 400 var(--size-caption)/16px var(--font-sans);
+  --type-code: 400 var(--size-caption)/1.55 var(--font-mono);
+
+  /* space: 8 px base, 4 px half steps */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  /* radius */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 999px;
+
+  /* elevation: cards always pair --elev-1 with a --line border */
+  --elev-0: none;
+  --elev-1: 0 1px 2px light-dark(rgba(16, 24, 40, 0.05), rgba(0, 0, 0, 0.30));
+  --elev-2: 0 8px 24px light-dark(rgba(16, 24, 40, 0.12), rgba(0, 0, 0, 0.45));
+  --elev-3: 0 24px 64px light-dark(rgba(16, 24, 40, 0.18), rgba(0, 0, 0, 0.55));
+  --edge-shadow: var(--elev-2);
+  --assistant-shadow: var(--elev-2);
+  --dialog-shadow: var(--elev-3);
+
+  /* motion: Carbon productive curves; every duration is 0ms under reduced motion (below) */
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --motion-slow: 240ms;
+  --motion-spin: 900ms;
+  --motion-shimmer: 1600ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0.38, 0.9);
+  --ease-enter: cubic-bezier(0, 0, 0.38, 0.9);
+  --ease-exit: cubic-bezier(0.2, 0, 1, 0.9);
+
+  /* layout */
+  --content-max: 1180px;
+  --gutter: 24px;
+  --topbar-h: 56px;
+  --z-topbar: 12;
+  --z-menu: 20;
+  --z-dialog: 40;
+  --z-toast: 50;
+}
+:root,
+[data-theme="dark"] { color-scheme: dark; }
+[data-theme="light"] { color-scheme: light; }
+[data-theme="system"] { color-scheme: light dark; }
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+    --motion-slow: 0ms;
+    --motion-spin: 0ms;
+    --motion-shimmer: 0ms;
   }
 }
+/* ---------- end tokens ---------- */
 
 /* ---------- base ---------- */
 * { box-sizing: border-box; }
@@ -194,7 +188,7 @@ button { font: inherit; }
 
 /* ---------- chips ---------- */
 .delta { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 650; border-radius: 999px; padding: 2px 8px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.delta.down { color: var(--bad); background: var(--bad-soft); box-shadow: 0 0 10px var(--bad-glow); }
+.delta.down { color: var(--bad); background: var(--bad-soft); }
 /* Change chip (ADR-121, ia §8.6): the tone is the server's sentiment, never the sign. */
 .chg { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 650; border-radius: 999px; padding: 2px 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .chg.favourable { color: var(--good); background: var(--good-soft); }
@@ -377,12 +371,12 @@ button { font: inherit; }
 }
 .win-card .w { font-size: 14px; font-weight: 700; display: block; }
 .win-card .s { font-size: 12px; color: var(--text-faint); display: block; white-space: nowrap; }
-.win-card[aria-checked="true"], .win-card[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent) inset, 0 0 18px var(--accent-glow); }
+.win-card[aria-checked="true"], .win-card[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent) inset; }
 .win-card:disabled { opacity: 0.45; cursor: not-allowed; }
 .win-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .win-slider { border: 1px solid var(--line); background: var(--card); border-radius: 12px; padding: 8px 16px 10px; min-width: 240px; color: var(--text); cursor: pointer; font: inherit; text-align: left; display: block; }
 .win-slider[aria-expanded="true"] { border-color: var(--accent); }
-.win-slider[data-selected="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent) inset, 0 0 18px var(--accent-glow); }
+.win-slider[data-selected="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent) inset; }
 .win-slider .s { font-size: 12px; color: var(--text-faint); display: flex; justify-content: space-between; gap: 10px; }
 .win-slider .s .w { color: var(--text); font-weight: 700; font-size: 12px; }
 .rail { display: block; position: relative; height: 4px; background: var(--line); border-radius: 2px; margin: 10px 2px 4px; }
@@ -1049,7 +1043,7 @@ textarea.prompt-text:focus-visible { outline: 2px solid var(--ai); outline-offse
   box-shadow: inset 0 1px 0 var(--edge-highlight), var(--edge-shadow);
 }
 .tile:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
-.win-card[aria-checked="true"], .win-card[aria-pressed="true"] { box-shadow: 0 0 0 1px var(--accent) inset, 0 0 18px var(--accent-glow); }
+.win-card[aria-checked="true"], .win-card[aria-pressed="true"] { box-shadow: 0 0 0 1px var(--accent) inset; }
 .assistant-markdown__link-host { color: var(--text-dim); font-size: 12px; overflow-wrap: anywhere; }
 
 /* Campaigns channel filter (ADR-127): the control, multi-channel tiles and tables, Find a campaign. */
