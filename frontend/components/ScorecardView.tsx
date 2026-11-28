@@ -17,7 +17,7 @@ import { EvenGrid } from './EvenGrid';
 import { StatTile } from './StatTile';
 import { DataTable, DtBody, DtCell, DtColumn, DtHead, DtRow, DtRowHeader } from './DataTable';
 import { InsightFocusDialog, type InsightDialogSlot, type InsightFocusSurface } from './InsightFocusDialog';
-import { InsightNextStepControl } from './InsightCard';
+import { InsightNextStepControl, ReadMoreButton } from './InsightCard';
 import { useVisibleTabs } from './NextStepContext';
 import { SCORECARD_CHANNEL_SECTION } from '@/lib/insight-next-step';
 import { formatCurrency, formatRatePercent, formatRatio, headlineMoney, headlineMoneyExact } from '@/lib/exact-format';
@@ -250,7 +250,7 @@ function ChannelCards({ artifact, card, highlight, newCustomers, notAvailable, p
   const tabs = useVisibleTabs();
   const newCustomersTab = tabs.find((tab) => tab.tab_id === 'new-customers');
   return <>
-    <div className="ch-cards">
+    <EvenGrid kind="cards" className="ch-cards">
       {table.rows.map((row) => {
         const [spend, , roas, halo] = row.figures;
         const share = shareCard(row.channel);
@@ -296,7 +296,7 @@ function ChannelCards({ artifact, card, highlight, newCustomers, notAvailable, p
           </p>
         </article>;
       })}
-    </div>
+    </EvenGrid>
     <p className="small dim" data-slot="ch-why">{SCORECARD_CARD_COPY.why}</p>
     <p className="small dim" data-slot="ch-basis">
       {returnBasis === null ? null : <>{SCORECARD_CARD_COPY.returnBasis} {returnBasis}.</>}
@@ -381,7 +381,7 @@ function InsightCards({ artifact, cards = artifact.insight_cards, onRead }: {
   if (cards.length === 0) {
     return <div className="insight quiet"><p>{artifact.insights.absence_reason ?? artifact.insights.text}</p></div>;
   }
-  return <div className="insights">
+  return <EvenGrid kind="cards" className="insights">
     {cards.map((card) => <article key={cardKey(card)} className="insight">
       {/* With two marketplaces the eyebrow says whose figures the card narrates (SC9A-GATE-001). */}
       <span className="kind">{card.kind_label}{card.marketplace_text === null ? null : <> · <span className="market">{card.marketplace_text}</span></>}</span>
@@ -390,16 +390,11 @@ function InsightCards({ artifact, cards = artifact.insight_cards, onRead }: {
       <div className="acts">
         {card.next_step === null ? null : <span className="next"><InsightNextStepControl step={card.next_step} /></span>}
         <div className="act-row">
-          <button
-            className="view-details"
-            type="button"
-            aria-label={`Read more: ${card.title}`}
-            onClick={(event) => onRead(cardKey(card), event.currentTarget)}
-          >Read more ›</button>
+          <ReadMoreButton className="view-details" title={card.title} onOpen={(origin) => onRead(cardKey(card), origin)} />
         </div>
       </div>
     </article>)}
-  </div>;
+  </EvenGrid>;
 }
 
 function cardKey(card: { readonly card_id: string; readonly channel: string; readonly finding_id: string }): string {
@@ -636,7 +631,7 @@ export function ScorecardSkeleton() {
     </div>
     <div className="section" aria-hidden="true">
       <span className="skel h-label" />
-      <div className="insights">{[0, 1, 2].map((item) => <div className="insight" key={item}><span className="skel h-line" /><span className="skel h-line short" /></div>)}</div>
+      <EvenGrid kind="cards" className="insights">{[0, 1, 2].map((item) => <div className="insight" key={item}><span className="skel h-line" /><span className="skel h-line short" /></div>)}</EvenGrid>
     </div>
     <div className="section" aria-hidden="true"><span className="skel h-label" /><span className="skel h-chart" /></div>
     <p className="loading-note"><span className="spin" aria-hidden="true" />Loading Scorecard…</p>

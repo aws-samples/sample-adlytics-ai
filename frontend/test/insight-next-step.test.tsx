@@ -255,3 +255,31 @@ test('asking from inside a dialog closes it and keeps its opener as the return t
   assert.equal(closeModalForAssistant(), null);
   opener.remove();
 });
+test('a card that opens the insight dialog shows a visible Read more named by the card; one without shows its whole text (R2-1)', async () => {
+  const user = userEvent.setup();
+  const onOpen = vi.fn();
+  const opened = render(<VisibleTabsContext.Provider value={TABS}>
+    <InsightCard nextStepHandlers={{ open_preset: vi.fn() }} onOpen={onOpen} pageId="campaigns" slot={filled(step)} title="Contribution" />
+  </VisibleTabsContext.Provider>);
+  const more = screen.getByRole('button', { name: 'Read more about contribution' });
+  assert.equal(more.getAttribute('aria-haspopup'), 'dialog');
+  assert.match(more.textContent ?? '', /^Read more/);
+  // The served next step's reason stays before its button (R2-14), and both sit before Read more.
+  const reason = screen.getByText(step.reason);
+  const chip = screen.getByRole('button', { name: step.label });
+  assert.equal(Boolean(reason.compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING), true);
+  assert.equal(Boolean(chip.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING), true);
+  assert.equal(screen.queryByRole('button', { name: /show full finding/i }) === null, true);
+  const card = opened.container.querySelector('article') as HTMLElement;
+  // A perspective is AI-written: the violet rule; the clamp only where Read more exists.
+  assert.equal(card.classList.contains('reading') && card.classList.contains('opens'), true);
+  await user.click(more);
+  assert.equal(onOpen.mock.calls[0]?.[0], more);
+  opened.unmount();
+  const plain = render(<InsightCard slot={{ ...filled(null), output_class: 'observed' }} title="Contribution" />);
+  const plainCard = plain.container.querySelector('article') as HTMLElement;
+  assert.equal(screen.queryByRole('button', { name: /read more/i }) === null, true);
+  assert.equal(plainCard.classList.contains('opens'), false);
+  assert.equal(plainCard.classList.contains('fact'), true);
+  plain.unmount();
+});

@@ -16,10 +16,11 @@ import { fetchRetailProductMetricFocus, type TemporalSelectionV1 } from '@/lib/p
 import type { Metric } from '@/lib/retail-health';
 import { PRODUCT_NAME_PENDING, productName, type RetailAdValue, type RetailDailyPoint, type RetailProductDetailArtifact } from '@/lib/retail-health-product';
 import { ProductNameTip } from './ProductNameTip';
-import { ChangeChip, ChartLegend, numberText, SeriesChart } from './ChartPrimitives';
+import { ChangeChip, numberText, SeriesChart } from './ChartPrimitives';
 import { CoverageProvider } from './Coverage';
 import { DataTable, DtBody, DtCell, DtColumn, DtHead, DtRow, DtRowHeader } from './DataTable';
 import { Icon } from './Icon';
+import { EvenGrid } from './EvenGrid';
 import { InsightCard } from './InsightCard';
 import { InsightFocusDialog, type InsightDialogSlot, type InsightFocusSurface } from './InsightFocusDialog';
 import { MetricFocusDialog, type MetricFocusSurface } from './MetricFocusDialog';
@@ -69,7 +70,6 @@ function DailyChart({ label, points, priorText, title, windowText }: {
       prior={points.map((point) => point.prior.value)}
       zeroBased
     />
-    <ChartLegend prior />
     <details className="exact">
       <summary>Show values</summary>
       <div className="scroll" tabIndex={0}>
@@ -157,7 +157,7 @@ export function RetailProductDetailView({ artifact, neighbours, onBack, selectio
         ? <p className="sec-line">{artifact.no_insight_line}</p>
         : <>
           <p className="sec-line">From Retail health&apos;s insights for {windowText}. The dialog shows this product&apos;s own figures.</p>
-          <div className="narr-row">
+          <EvenGrid kind="cards">
             {artifact.insights.map((insight) => <InsightCard
               key={insight.slot.id}
               onOpen={(source) => { insightOrigin.current = source; setFocusInsight(insight.slot.id); }}
@@ -165,7 +165,7 @@ export function RetailProductDetailView({ artifact, neighbours, onBack, selectio
               slot={insight.slot}
               title={insightTitle(insight.slot.id)}
             />)}
-          </div>
+          </EvenGrid>
         </>}
     </section>
     <section className="metric-section" aria-labelledby="product-daily-heading">

@@ -10,7 +10,7 @@ import { useId, type ReactNode } from 'react';
 
 import { SCOPE_CURRENT_PERIOD, scopeWindowText, type ScopeParts } from './ScopeBar';
 import { AnswerSentence } from './AnswerSentence';
-import { ChangeChip, ChartLegend, SeriesChart } from './ChartPrimitives';
+import { ChangeChip, SeriesChart } from './ChartPrimitives';
 import { CoverageProvider, TileAbsence, TileChange } from './Coverage';
 import { useVisibleTabs } from './NextStepContext';
 import { CAMPAIGN_ABSENCE_TITLE } from './CampaignRouteAdapter';
@@ -164,7 +164,6 @@ function SpendChart({ source }: { readonly source: OverviewSources['campaigns'] 
           kind="currency"
           zeroBased
         />
-        <ChartLegend prior={false} />
       </>}
   </section>;
 }
@@ -187,7 +186,6 @@ function RetailChart({ source }: { readonly source: OverviewSources['retail'] })
           prior={trendSeries(rh, 'retail_revenue_shipped', 'prior')}
           zeroBased
         />
-        <ChartLegend prior />
       </>}
   </section>;
 }
@@ -248,7 +246,7 @@ function WhatChanged({ retail, scorecard }: { readonly retail: OverviewSources['
   if (cards.length === 0 && movers === null) return null;
   return <section className="card section" aria-labelledby={headingId}>
     <h2 id={headingId}>What changed</h2>
-    <div className="insights">
+    <EvenGrid kind="cards" className="insights">
       {cards.map((card) => <article key={`${card.finding_id}:${card.channel}`} className="insight" data-slot="ov-changed">
         <span className="kind">{card.kind_label} · Scorecard</span>
         <h3>{card.headline}</h3>
@@ -259,7 +257,7 @@ function WhatChanged({ retail, scorecard }: { readonly retail: OverviewSources['
         <h3>{movers.text}</h3>
         <TabLink tabId="retail-health">Open Retail health ›</TabLink>
       </article>}
-    </div>
+    </EvenGrid>
   </section>;
 }
 

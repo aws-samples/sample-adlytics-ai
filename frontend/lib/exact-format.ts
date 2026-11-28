@@ -294,6 +294,49 @@ export function headlineMoney(metric: string, value: string | number, currencyCo
 export function headlineMoneyExact(metric: string, value: string | number, currencyCode: string, displayValue: string | null = null): string | null {
   return PER_UNIT_MONEY.has(metric) ? null : formatCurrency(displayValue ?? String(value), currencyCode);
 }
+/** A finite JSON number as canonical decimal text, without exponent notation. */
+function canonicalNumber(value: number): string {
+  const text = String(value);
+  if (!/e/i.test(text)) return text;
+  return Math.abs(value) < 1 ? value.toFixed(20).replace(/\.?0+$/, '') || '0' : BigInt(Math.round(value)).toString();
+}
+/** Divide a canonical decimal by 10^places by moving its point, as text. */
+function shiftedDecimal(parts: DecimalParts, places: number): string {
+  const digits = `${parts.integer}${parts.fraction.replace('.', '')}`;
+  const point = parts.integer.length - places;
+  const padded = point > 0 ? digits : `${'0'.repeat(1 - point)}${digits}`;
+  const at = Math.max(point, 1);
+  const integer = padded.slice(0, at).replace(/^0+(?=[0-9])/, '');
+  const fraction = padded.slice(at);
+  return `${parts.sign === '-' ? '-' : ''}${integer}${fraction === '' ? '' : `.${fraction}`}`;
+}
+/** Drop a rounded decimal's trailing zero places ("1.20" → "1.2", "3.00" → "3"). */
+function trimPlaces(value: string): string {
+  return value.includes('.') ? value.replace(/\.?0+$/, '') : value;
+}
+/**
+ * A chart axis tick in compact form ("42K USD", "1.2M USD", "0"; design-system §5.6), rounded half
+ * up from the tick's decimal text only for display. The exact values stay in the chart's exact
+ * values table. A tick that isn't a finite number returns its own text unchanged (§8.1).
+ */
+export function formatCompactTick(value: number | string, kind: 'count' | 'currency' | 'ratio', currencyCode: string | null): string {
+  const text = typeof value === 'number' ? (Number.isFinite(value) ? canonicalNumber(value) : null) : value;
+  if (text === null || !CANONICAL_DECIMAL.test(text)) return String(value);
+  const parts = decimalParts(text);
+  if (/^0*$/.test(`${parts.integer}${parts.fraction.replace('.', '')}`)) return '0';
+  let body: string;
+  if (parts.integer.length > 6) {
+    body = `${trimPlaces(roundedDecimal(shiftedDecimal(parts, 6), 1))}M`;
+  } else if (parts.integer.length > 3) {
+    const thousands = roundedDecimal(shiftedDecimal(parts, 3), 0);
+    body = thousands.replace('-', '') === '1,000' ? `${parts.sign === '-' ? '-' : ''}1M` : `${thousands}K`;
+  } else {
+    const rounded = roundedDecimal(text, 2);
+    body = rounded.replace('-', '') === '1,000.00' ? `${parts.sign === '-' ? '-' : ''}1K` : trimPlaces(rounded);
+  }
+  if (kind === 'ratio') return `${body}×`;
+  return kind === 'currency' && currencyCode !== null ? `${body} ${currencyCode}` : body;
+}
 /**
  * Render a served multiplier (2.2437) at a fixed number of places with a times sign ("2.24×"),
  * rounding half up only for display. The exact value stays in the exact-values disclosure.

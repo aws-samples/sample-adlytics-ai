@@ -19,6 +19,7 @@ import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import { ChangeChip } from './ChartPrimitives';
 import { CoverageProvider, SeeWhy } from './Coverage';
 import { DataTable, DtBody, DtCell, DtColumn, DtHead, DtRow, DtRowHeader } from './DataTable';
+import { ReadMoreButton } from './InsightCard';
 import { InsightFocusDialog, type InsightDialogSlot, type InsightFocusSurface } from './InsightFocusDialog';
 import { usePresetStep, useVisibleTabs } from './NextStepContext';
 import { coverageEntry, type EvidenceStatusV2 } from '@/lib/evidence-status';
@@ -326,23 +327,18 @@ function InsightCards({ artifact, onRead }: {
   if (artifact.insight_cards.length === 0) {
     return <div className="insight quiet"><p>{artifact.insights.absence_reason ?? artifact.insights.text}</p></div>;
   }
-  return <div className="insights">
+  return <EvenGrid kind="cards" className="insights">
     {artifact.insight_cards.map((card) => <article key={cardKey(card)} className="insight">
       <span className="kind">{card.kind_label}{card.marketplace_text === null ? null : <> · <span className="market">{card.marketplace_text}</span></>}</span>
       <h3>{card.headline}</h3>
       <p>{card.body}</p>
       <div className="acts">
         <div className="act-row">
-          <button
-            className="view-details"
-            type="button"
-            aria-label={`Read more: ${card.title}`}
-            onClick={(event) => onRead(cardKey(card), event.currentTarget)}
-          >Read more ›</button>
+          <ReadMoreButton className="view-details" title={card.title} onOpen={(origin) => onRead(cardKey(card), origin)} />
         </div>
       </div>
     </article>)}
-  </div>;
+  </EvenGrid>;
 }
 
 /**
@@ -459,7 +455,7 @@ export function NewCustomersSkeleton() {
     <div className="section" aria-hidden="true"><span className="skel h-label" /><span className="skel h-chart" /></div>
     <div className="section" aria-hidden="true">
       <span className="skel h-label" />
-      <div className="insights"><div className="insight"><span className="skel h-line" /><span className="skel h-line short" /></div></div>
+      <EvenGrid kind="cards" className="insights"><div className="insight"><span className="skel h-line" /><span className="skel h-line short" /></div></EvenGrid>
     </div>
     <div className="card section" aria-hidden="true">
       <span className="skel h-label" />

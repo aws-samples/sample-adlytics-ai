@@ -118,7 +118,7 @@ test('A retail insight card opens the insight dialog with the served reason', as
   const user = (await import('@testing-library/user-event')).default.setup();
   render(<RetailHealthView artifact={completeArtifact()} />);
 
-  await user.click(screen.getByRole('button', { name: 'Open the insight view for returns pressure' }));
+  await user.click(screen.getByRole('button', { name: 'Read more about returns pressure' }));
   const dialog = screen.getByRole('dialog');
   assert.ok(screen.getByRole('heading', { level: 2, name: 'Returns pressure' }));
   assert.ok(dialog.textContent?.includes('Returns moved with shipped units this window.'));

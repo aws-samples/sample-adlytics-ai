@@ -169,7 +169,7 @@ test('a pointer line renders only when its tab is in the session manifest', () =
 test('an insight card opens its dialog with its own figures and returns focus on close', async () => {
   const user = userEvent.setup();
   render(<ScorecardView artifact={artifactOf(weekly)} />);
-  const opener = screen.getByRole('button', { name: /Read more: Sponsored Products ROAS rose/ });
+  const opener = screen.getByRole('button', { name: /Read more about Sponsored Products ROAS rose/ });
   await user.click(opener);
   const dialog = screen.getByRole('dialog');
   // The shared dialog, exactly per the insight contract §3 (slice 9a decision F11a): the
@@ -354,7 +354,7 @@ test('two marketplaces: each insight card names its marketplace, and arrival tag
   assert.deepEqual([...view.container.querySelectorAll('.insights .kind')].map((node) => node.textContent), [
     'Channel mover · United Kingdom marketplace', 'Channel mover · US marketplace', 'Spend share · United Kingdom marketplace',
   ]);
-  assert.ok(screen.getByRole('button', { name: 'Read more: Sponsored Products ROAS rose 0.50× · US marketplace' }));
+  assert.ok(screen.getByRole('button', { name: 'Read more about Sponsored Products ROAS rose 0.50× · US marketplace' }));
   // Campaigns can't be scoped to a marketplace, so no card offers a step.
   assert.equal(view.container.querySelectorAll('.insights .next').length, 0);
   // DSP is in both marketplaces' cards and the step names no marketplace: no row is tagged.
@@ -514,7 +514,7 @@ function renderRoute(fixture: unknown) {
 // Scorecard LLD "Browser-owned copy": the only words the browser writes on a served page.
 // Plus the glossary's customer labels for served metric labels (UI refresh D5).
 // The channel cards' words (UI refresh 2.3) are declared once in ScorecardView and the LLD.
-const ALLOWLIST = new Set(['Read more ›', '›', 'Exact value:', ...CUSTOMER_METRIC_LABELS, ...Object.values(SCORECARD_CARD_COPY), CHANNEL_NEW_CUSTOMERS_ABSENT]);
+const ALLOWLIST = new Set(['Read more', '›', 'Exact value:', ...CUSTOMER_METRIC_LABELS, ...Object.values(SCORECARD_CARD_COPY), CHANNEL_NEW_CUSTOMERS_ABSENT]);
 const WALKED = { absentCell, alsoChanged, defaultBody, emptyBody, modelSensitive, monthly, needsVendor, noCredit, noDsp, noPeriod, pending, twoAlsoChanged, twoMarketplaces, weekly };
 
 test('every visible text is exactly a string or figure its own response served, or allowlisted', () => {
@@ -585,7 +585,7 @@ test('an Also changed dialog claims no card basis, and every dialog keeps the se
   assert.ok(chipKeepsTitle(rowDialog, row.title));
   await user.keyboard('{Escape}');
   // Paired: an insight card's dialog still shows the served line its card was written from.
-  await user.click(screen.getByRole('button', { name: `Read more: ${card.title}` }));
+  await user.click(screen.getByRole('button', { name: `Read more about ${card.title}` }));
   const cardDialog = screen.getByRole('dialog');
   assert.notEqual(artifact.insights.evidence_line, null);
   assert.equal(evidenceLine(cardDialog), artifact.insights.evidence_line);

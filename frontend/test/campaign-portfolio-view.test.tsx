@@ -672,7 +672,7 @@ test('Estate reach renders served pagination state and refuses to page past the 
     />,
   );
 
-  assert.ok(screen.getByText(/Rows 1–1 of 1 · sorted by ad spend, descending/));
+  assert.ok(screen.getByText(/Rows 1–1 of 1 · sorted by ad spend, highest first/));
   assert.ok(screen.getByText('Page 1 of 1'));
   const previous = screen.getByRole('button', { name: 'Previous 10 rows' });
   const next = screen.getByRole('button', { name: 'Next 10 rows' });
@@ -924,7 +924,7 @@ test('An insight card opens the insight dialog; Escape returns focus to the open
   } as CampaignPortfolioArtifact;
   portfolioView(artifact);
 
-  const opener = screen.getByRole('button', { name: 'Open the insight view for divergence' });
+  const opener = screen.getByRole('button', { name: 'Read more about divergence' });
   await user.click(opener);
   const dialog = screen.getByRole('dialog');
   assert.ok(screen.getByRole('heading', { level: 2, name: 'Divergence' }));

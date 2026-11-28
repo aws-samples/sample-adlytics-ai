@@ -2,7 +2,7 @@
 /** Display formatting by the dictionary's unit and ratio scale (plan D4). */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { displayFigure, formatMoneyWhole, formatMultiplier, headlineMoney, PER_UNIT_MONEY } from '../lib/exact-format';
+import { displayFigure, formatCompactTick, formatMoneyWhole, formatMultiplier, headlineMoney, PER_UNIT_MONEY } from '../lib/exact-format';
 import { metricDisplay } from '../lib/page-bindings';
 
 test('a rate reads as a 2-place percentage, with the exact percentage kept for the disclosure', () => {
@@ -54,4 +54,19 @@ test('the generated projection carries every dictionary ratio with its scale', (
   assert.deepEqual(metricDisplay.get('ctr'), { ratio_scale: 'rate', units: 'ratio' });
   assert.deepEqual(metricDisplay.get('segment_index'), { ratio_scale: 'multiplier', units: 'ratio' });
   assert.deepEqual(metricDisplay.get('ad_spend'), { ratio_scale: null, units: 'currency' });
+});
+test('a chart tick reads in compact form, half up from its decimal text; a non-finite tick keeps its own text (design-system §5.6)', () => {
+  assert.equal(formatCompactTick(42000, 'currency', 'USD'), '42K USD');
+  assert.equal(formatCompactTick('41500.5', 'currency', 'USD'), '42K USD');
+  assert.equal(formatCompactTick(1234567, 'currency', 'USD'), '1.2M USD');
+  assert.equal(formatCompactTick(2000000, 'count', null), '2M');
+  assert.equal(formatCompactTick(999999, 'count', null), '1M');
+  assert.equal(formatCompactTick(999.996, 'count', null), '1K');
+  assert.equal(formatCompactTick(0, 'currency', 'USD'), '0');
+  assert.equal(formatCompactTick(12.5, 'count', null), '12.5');
+  assert.equal(formatCompactTick(3.456, 'ratio', null), '3.46×');
+  assert.equal(formatCompactTick(-42000, 'currency', 'USD'), '-42K USD');
+  assert.equal(formatCompactTick(Number.NaN, 'count', null), 'NaN');
+  assert.equal(formatCompactTick(Number.POSITIVE_INFINITY, 'currency', 'USD'), 'Infinity');
+  assert.equal(formatCompactTick('not served', 'count', null), 'not served');
 });

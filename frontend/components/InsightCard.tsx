@@ -16,7 +16,7 @@ import { usePresetStep, useVisibleTabs } from './NextStepContext';
  * The shared insight-slot card grammar (docs/ui/insight-presentation-contract.md).
  *
  * Five designed states, one treatment table: filled narrates; evaluated-quiet (and the
- * never-expected out-of-slice) recedes behind a dashed border; ineligible calls out its
+ * never-expected out-of-slice) recedes onto the raised surface; ineligible calls out its
  * missing evidence; generation-pending is honest and calm. The body words are the served
  * narration or the served absence_reason verbatim — the browser composes nothing, and no
  * card is ever an unexplained blank.
@@ -190,8 +190,34 @@ export function InsightNextStepControl({ handlers, pageId, step }: {
 }
 
 /**
- * One insight card. Clickable in every state exactly like the metric tiles: an invisible
- * full-card button whose accessible name names the purpose, opening the insight dialog.
+ * "Read more about {title}", the name every insight dialog opener uses. A browser-owned title
+ * reads with a lower-case first letter; a served headline keeps its own words.
+ */
+export function readMoreName(title: string, lower = false): string {
+  return `Read more about ${lower ? `${title.charAt(0).toLowerCase()}${title.slice(1)}` : title}`;
+}
+
+/**
+ * The visible "Read more" that opens an insight dialog (R2-1). Its accessible name names the
+ * card, so every opener on a page is unique, and starts with the visible words (WCAG 2.5.3).
+ */
+export function ReadMoreButton({ className, lower = false, onOpen, title }: {
+  readonly className?: string | undefined;
+  /** The title is browser-owned, so it reads with a lower-case first letter. */
+  readonly lower?: boolean;
+  readonly onOpen: (origin: HTMLButtonElement) => void;
+  readonly title: string;
+}) {
+  return <button type="button" className={className} aria-haspopup="dialog" aria-label={readMoreName(title, lower)} onClick={(event) => onOpen(event.currentTarget)}>
+    Read more<span aria-hidden="true"> ›</span>
+  </button>;
+}
+
+/**
+ * One insight card (design-system §5.14, R2-1). A card that opens the insight dialog shows a
+ * visible "Read more" and clamps its text at five lines, because the dialog carries it in full;
+ * a card without a dialog shows its whole text. A filled reading carries a violet left rule
+ * (AI-written) and a fact a neutral one. The served next step keeps its reason before its button.
  */
 export function InsightCard({ className, nextStepHandlers, onOpen, pageId, slot, title }: {
   readonly className?: string | undefined;
@@ -203,17 +229,11 @@ export function InsightCard({ className, nextStepHandlers, onOpen, pageId, slot,
   readonly title: string;
 }) {
   const treatment = insightTreatment(slot);
-  const cardClass = ['narr-card', treatment.cardClass, className ?? ''].filter((part) => part !== '').join(' ');
+  const rule = slot.state !== 'filled' ? '' : slot.output_class === 'observed' ? 'fact' : 'reading';
+  const cardClass = ['narr-card', treatment.cardClass, rule, onOpen === undefined ? '' : 'opens', className ?? ''].filter((part) => part !== '').join(' ');
   return <article className={cardClass}>
     <InsightCardBody slot={slot} title={title} />
-    {onOpen === undefined ? null : <button
-      type="button"
-      className="open-insight"
-      aria-haspopup="dialog"
-      onClick={(event) => onOpen(event.currentTarget)}
-    >
-      Open the insight view for {title.toLowerCase()}
-    </button>}
     {slot.state === 'filled' ? <InsightNextStepControl handlers={nextStepHandlers} pageId={pageId} step={slot.next_step} /> : null}
+    {onOpen === undefined ? null : <div className="card-acts"><ReadMoreButton className="read-more" lower onOpen={onOpen} title={title} /></div>}
   </article>;
 }

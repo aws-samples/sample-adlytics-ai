@@ -198,8 +198,8 @@ test('renders every page and section absence without leaking a machine key', () 
 test('matching insight dialogs lead with all served caveats and restore keyboard focus', async () => {
   const user = userEvent.setup();
   view();
-  assert.ok(screen.getByRole('button', { name: 'Read more: Overlap between DSP and sponsored ads' }));
-  const funnelOpener = screen.getByRole('button', { name: 'Read more: Association, not cause' });
+  assert.ok(screen.getByRole('button', { name: 'Read more about overlap between DSP and sponsored ads' }));
+  const funnelOpener = screen.getByRole('button', { name: 'Read more about association, not cause' });
   await user.click(funnelOpener);
   let dialog = screen.getByRole('dialog');
   const body = dialog.querySelector('.dialog-body');
@@ -208,7 +208,7 @@ test('matching insight dialogs lead with all served caveats and restore keyboard
   await user.keyboard('{Escape}');
   assert.equal(document.activeElement, funnelOpener);
 
-  const frequencyOpener = screen.getByRole('button', { name: 'Read more: Frequency' });
+  const frequencyOpener = screen.getByRole('button', { name: 'Read more about frequency' });
   await user.click(frequencyOpener);
   dialog = screen.getByRole('dialog');
   assertInOrder(dialog.querySelector('.dialog-body')?.firstElementChild?.textContent ?? '', FREQUENCY_CAVEAT);
@@ -240,7 +240,8 @@ function responseStrings(value: unknown, into = new Set<string>()): Set<string> 
 const BROWSER_COPY = new Set([
   'Overlap between DSP and sponsored ads', 'Signed-in shoppers', 'All shoppers incl. devices', 'Full funnel by exposure group',
   'Insights', 'Frequency', 'About these figures', 'Association, not cause', 'Not available',
-  'Read more ›', 'Show values', 'Purchaser rate by number of ads seen', 'Ads seen',
+  // R2-1: each insight's visible Read more and its decorative chevron.
+  'Read more', '›', 'Show values', 'Purchaser rate by number of ads seen', 'Ads seen',
   'Purchaser rate', 'Return per channel by frequency', 'Channel', 'Return on ad spend, all Amazon ads',
   'Previous month:', 'Purchase rate compared with sponsored-only shoppers',
   // OD-UX-7: the caveat disclosure's summary (ADR-102 amendment).

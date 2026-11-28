@@ -49,6 +49,8 @@ export type ProductAdCell =
 /** Browser-owned words of the tab (`docs/ui/products-and-ads/README.md` "Copy"). */
 export const PRODUCTS_AND_ADS_COPY = {
   notCredited: 'No credit served for this channel.',
+  /** The short label an absent ad cell shows; its served reason is in the cell's info pop-up. */
+  notCreditedLabel: 'Not credited',
   notMeasured: 'Not measured yet',
 } as const;
 

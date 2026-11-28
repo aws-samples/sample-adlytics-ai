@@ -40,10 +40,10 @@ import {
   type TemporalSelectionV1,
 } from '@/lib/presentation-v2';
 import { useOpenEntity } from './AppShell';
-import { DataTable, DtBody, DtCell, DtColumn, DtHead, DtRow, DtRowHeader } from './DataTable';
+import { DataTable, DtBody, DtCell, DtColumn, DtHead, DtRow, DtRowHeader, DtSortColumn } from './DataTable';
 import { scopeWindowText, type ScopeParts } from './ScopeBar';
 import { PAGE_HEADING_ID } from './Dialog';
-import { ChangeChip, ChartLegend, displayValueText, numberText, SeriesChart, type ValueKind } from './ChartPrimitives';
+import { ChangeChip, displayValueText, numberText, SeriesChart, type ValueKind } from './ChartPrimitives';
 import { seedAssistantQuestion } from './ChatPanel';
 import { CoverageBasis, CoverageProvider, FigureChange, SeeWhy, TileAbsence, TileChange, useCoverageText } from './Coverage';
 import { EvenGrid } from './EvenGrid';
@@ -269,7 +269,7 @@ function InsightRow({ campaignSegment, campaignSort, filterId, line, nextStepHan
   return <section aria-labelledby={headingId}>
     <h2 className={line == null ? 'sr-only' : 'section-label'} id={headingId}>{title}</h2>
     {line == null ? null : <p className="section-line">{line}</p>}
-    <div className="narr-row">
+    <EvenGrid kind="cards">
       {slots.map((slot) => <InsightCard
         key={slot.id}
         nextStepHandlers={nextStepHandlers}
@@ -278,7 +278,7 @@ function InsightRow({ campaignSegment, campaignSort, filterId, line, nextStepHan
         slot={slot}
         title={insightTitle(slot.id)}
       />)}
-    </div>
+    </EvenGrid>
     {focusId !== null ? <InsightFocusDialog
       onClose={closeFocus}
       opener={origin}
@@ -415,7 +415,6 @@ function PortfolioTrend({ artifact }: { readonly artifact: CampaignPortfolioArti
       kind={kind}
       zeroBased={kind !== 'ratio'}
     />
-    <ChartLegend prior={false} />
     {absent ? <div className="dt-legend"><span>— {NO_SPEND_DAY}.</span></div> : null}
     {artifact.channel_view === null ? null : <p className="section-line">{artifact.channel_view.trend_line}</p>}
     <details className="exact">
@@ -486,9 +485,10 @@ function clearDisplaySlice(): void {
   pendingDisplaySlice = null;
 }
 
+/** "ad spend, highest first" (design-system §5.5); the name column reads A to Z or Z to A. */
 function sortLabel(sort: CampaignPortfolioSort): string {
-  const field = sort.field === 'name' ? 'campaign name' : label(sort.field).toLowerCase();
-  return `${field}, ${sort.direction === 'asc' ? 'ascending' : 'descending'}`;
+  if (sort.field === 'name') return `campaign name, ${sort.direction === 'asc' ? 'A to Z' : 'Z to A'}`;
+  return `${label(sort.field).toLowerCase()}, ${sort.direction === 'asc' ? 'lowest first' : 'highest first'}`;
 }
 
 /** A query "Search All channels" carries across the filter change that remounts the table. */
@@ -738,6 +738,7 @@ function PortfolioTable({ artifact, onFilter, onSegment, onSegmentApproach, onSe
   }, [artifact.rows, clock]);
   // A partly reported column names its covered days; a stacked "—" cell drops them (ADR-118 d5).
   const coverageText = useCoverageText();
+  const sortDirection = (field: CampaignPortfolioSort['field']) => artifact.sort.field !== field ? null : artifact.sort.direction === 'asc' ? 'ascending' as const : 'descending' as const;
   const requestSort = (field: CampaignPortfolioSort['field']) => onSort?.({ field, direction: artifact.sort.field === field && artifact.sort.direction === 'desc' ? 'asc' : 'desc' });
   const segmentSize = artifact.pagination?.segment_size ?? 50;
   // Display paging: ten rows per page, sliced from the loaded baked segment. Four of
@@ -798,13 +799,9 @@ function PortfolioTable({ artifact, onFilter, onSegment, onSegmentApproach, onSe
     </div>
     <DataTable className="camp-table" title="Campaigns in this window" captionHidden>
         <DtHead><DtRow>
-          <DtColumn aria-sort={artifact.sort.field === 'name' ? artifact.sort.direction === 'asc' ? 'ascending' : 'descending' : 'none'}>
-            <button type="button" onClick={() => requestSort('name')}>Campaign</button>
-          </DtColumn>
+          <DtSortColumn direction={sortDirection('name')} onSort={() => requestSort('name')}>Campaign</DtSortColumn>
           {(['spend', 'attributed_roas', 'purchases', 'ctr'] as const).map((field) => (
-            <DtColumn className="num" key={field} basis={coverageText(field)} aria-sort={artifact.sort.field === field ? artifact.sort.direction === 'asc' ? 'ascending' : 'descending' : 'none'}>
-              <button type="button" onClick={() => requestSort(field)}>{label(field)}</button>
-            </DtColumn>
+            <DtSortColumn className="num" key={field} basis={coverageText(field)} direction={sortDirection(field)} onSort={() => requestSort(field)}>{label(field)}</DtSortColumn>
           ))}
         </DtRow></DtHead>
         <DtBody>{displayRows.map((row) => {
@@ -1217,7 +1214,6 @@ function DetailChart({ detail }: { readonly detail: CampaignAttributionDetailV2 
           prior={series.prior}
           zeroBased={valueKind(activeMetric) !== 'ratio'}
         />
-        <ChartLegend prior />
         <p className="footnote">Aligned prior values are returned by the server.</p>
         <ExactValues detail={detail} metricName={activeMetric} series={series} />
       </>}
@@ -1452,9 +1448,9 @@ export function portfolioScopeLoading(): ScopeParts {
 
 export function CampaignCommandCenterSkeleton() {
   return <div role="status" aria-label="Loading campaign portfolio">
-    <div className="narr-row" aria-hidden="true">
+    <div aria-hidden="true"><EvenGrid kind="cards">
       {[0, 1, 2, 3].map((item) => <div className="narr-card" key={item}><span className="skel h-label" /><span className="skel h-line" /><span className="skel h-line short" /></div>)}
-    </div>
+    </EvenGrid></div>
     <div aria-hidden="true"><EvenGrid kind="tiles">
       {[0, 1, 2, 3].map((item) => <div className="tile static" key={item}><span className="skel h-label" /><span className="skel h-value" /><span className="skel h-line short" /></div>)}
     </EvenGrid></div>

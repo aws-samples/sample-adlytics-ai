@@ -306,7 +306,7 @@ test('the insight card opens its dialog with the served provenance and returns f
   const artifact = artifactOf(rolling);
   render(<NewCustomersView artifact={artifact} />);
   const card = artifact.insight_cards[0];
-  const open = screen.getByRole('button', { name: `Read more: ${card?.title ?? ''}` });
+  const open = screen.getByRole('button', { name: `Read more about ${card?.title ?? ''}` });
   await user.click(open);
   const dialog = screen.getByRole('dialog');
   assert.ok(within(dialog).getByText(card?.body ?? ''));
@@ -391,7 +391,7 @@ test('two marketplaces repeat every section per marketplace, each named', async 
   }
   const titles = artifact.insight_cards.map((card) => card.title);
   assert.equal(new Set(titles).size, titles.length);
-  for (const title of titles) assert.ok(screen.getByRole('button', { name: `Read more: ${title}` }));
+  for (const title of titles) assert.ok(screen.getByRole('button', { name: `Read more about ${title}` }));
   const axe = await import('axe-core');
   const results = await axe.default.run(view.container, AXE_RULES);
   assert.deepEqual(results.violations.map((violation) => violation.id), []);
@@ -471,7 +471,7 @@ function strayTexts(container: HTMLElement, served: ReadonlySet<string>): string
 
 // The words the browser writes on a served page: the shared card's opener and the shared
 // "See why" control (the Scorecard LLD's browser-owned copy).
-const BROWSER_OWNED = new Set(['Read more ›', 'See why', 'How we count']);
+const BROWSER_OWNED = new Set(['Read more', '›', 'See why', 'How we count']);
 const WALKED = {
   empty, gatewayNotCovered, gatewayNotMeasured, month, noAdSpend, noChannels, perChannelMissing, perChannelPending, rolling, rowNoNewBuyers,
   rollingQuiet, stepOneAbsences, thirty, tileNoNewBuyers, tilesMissing, tilesNotReturned, tilesPending, twoMarketplaces, week,

@@ -5,9 +5,15 @@
  * Because the stacked form sets `display: block` on table parts, every part carries its
  * explicit table role, and the scroll region is named by the caption's title alone.
  *
+ * In table layout it is a card whose caption is its title (design-system §5.5): headers wrap to at
+ * most two lines, the table never caps its height, and it scrolls sideways only when wider than
+ * its card. A sortable header is `DtSortColumn`; the server sorts and the browser never re-orders.
+ *
  * Usage: DataTable > DtHead > DtRow > DtColumn, then DtBody > DtRow > DtRowHeader + DtCell.
  */
 import { useId, type ReactNode, type ThHTMLAttributes, type TdHTMLAttributes, type HTMLAttributes } from 'react';
+
+import { Icon } from './Icon';
 
 export function DataTable({
   captionHidden = false,
@@ -68,6 +74,26 @@ export function DtColumn({ basis, children, ...props }: ThHTMLAttributes<HTMLTab
     {children}
     {basis === undefined || basis === null ? null : <span className="basis">{basis}</span>}
   </th>;
+}
+
+/**
+ * A sortable column header: a button inside the `th`, which carries `aria-sort`; the sorted column
+ * shows a 12 px arrow for its direction and the others a neutral one. The arrow is decoration, so
+ * the button's name stays the column name.
+ */
+export function DtSortColumn({ basis = null, children, className, direction, onSort }: {
+  readonly basis?: string | null | undefined;
+  readonly children: ReactNode;
+  readonly className?: string;
+  readonly direction: 'ascending' | 'descending' | null;
+  readonly onSort: () => void;
+}) {
+  return <DtColumn aria-sort={direction ?? 'none'} basis={basis} className={className === undefined ? 'sortable' : `sortable ${className}`}>
+    <button type="button" className="sort-btn" onClick={onSort}>
+      {children}
+      <span className={direction === null ? 'sort-ic' : 'sort-ic on'}><Icon name={direction === 'ascending' ? 'up' : direction === 'descending' ? 'down' : 'sort'} small /></span>
+    </button>
+  </DtColumn>;
 }
 
 export function DtRowHeader({ children, ...props }: ThHTMLAttributes<HTMLTableCellElement>) {

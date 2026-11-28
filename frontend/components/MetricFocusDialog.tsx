@@ -17,7 +17,7 @@ import { formatCurrency, formatIsoDate, formatIsoDateRange, formatIsoDatesInText
 import type { InsightNextStepHandlers } from '@/lib/insight-next-step';
 import type { MetricFocusDriverEntry, MetricFocusV4, MetricFocusValue } from '@/lib/metric-focus';
 import { provenanceLine } from '@/lib/provenance';
-import { ChangeChip, ChartLegend, displayValueText, numberText, SeriesChart, type ValueKind } from './ChartPrimitives';
+import { ChangeChip, displayValueText, numberText, SeriesChart, type ValueKind } from './ChartPrimitives';
 import { seedAssistantQuestion } from './ChatPanel';
 import { Dialog } from './Dialog';
 import { InsightDeepSection, type InsightDeepSurface } from './InsightDeepSection';
@@ -113,7 +113,6 @@ function FocusEvidence({ focus }: { readonly focus: MetricFocusV4 }) {
       {...(hasPrior ? { prior: series.points.map((point) => point.prior ?? '') } : {})}
       zeroBased={kind !== 'ratio'}
     />
-    <ChartLegend prior={hasPrior} />
     <details className="exact">
       <summary>Show exact values</summary>
       <div className="scroll" tabIndex={0}>

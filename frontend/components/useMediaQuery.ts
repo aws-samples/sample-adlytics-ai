@@ -3,6 +3,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+/**
+ * The owner's slide-out menu breakpoint (owner UX decision 1): the sheet below 881 px. Client-paged
+ * tables show 10 rows a page there (design-system §5.5).
+ */
+export const NARROW_SHELL_QUERY = '(max-width: 880px)';
 
 export function useMediaQuery(query: string): boolean {
   const [matches, setMatches] = useState(false);

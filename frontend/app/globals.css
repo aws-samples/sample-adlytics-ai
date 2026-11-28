@@ -435,14 +435,6 @@ button { font: inherit; }
 @container eg (min-width: 496px) { .eg-grid.cards:is(:has(> :nth-child(2):last-child), :has(> :nth-child(4):last-child), :has(> :nth-child(6):last-child), :has(> :nth-child(8):last-child), :has(> :nth-child(10):last-child), :has(> :nth-child(12):last-child), :has(> :nth-child(14):last-child), :has(> :nth-child(16):last-child)) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container eg (min-width: 752px) { .eg-grid.cards:is(:has(> :nth-child(3):last-child), :has(> :nth-child(6):last-child), :has(> :nth-child(9):last-child), :has(> :nth-child(12):last-child), :has(> :nth-child(15):last-child)) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container eg (min-width: 1008px) { .eg-grid.cards:is(:has(> :nth-child(4):last-child), :has(> :nth-child(8):last-child), :has(> :nth-child(12):last-child), :has(> :nth-child(16):last-child)) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-/* Card grids not yet wrapped in EvenGrid follow the same rule against the main column, whose
-   width is the grid's plus the 48 px content gutter. Removed once every card row renders EvenGrid
-   (item 8); every tile grid already does. */
-:is(.narr-row, .scorecard .insights, .new-customers .insights, .audience-insights .insights, .reach-insights, .scorecard .ch-cards) { display: grid; gap: var(--space-4); align-items: stretch; grid-template-columns: minmax(0, 1fr); }
-.narr-row { margin-top: 14px; }
-@container main (min-width: 544px) { :is(.narr-row, .scorecard .insights, .new-customers .insights, .audience-insights .insights, .reach-insights, .scorecard .ch-cards):is(:has(> :nth-child(2):last-child), :has(> :nth-child(4):last-child), :has(> :nth-child(6):last-child), :has(> :nth-child(8):last-child), :has(> :nth-child(10):last-child), :has(> :nth-child(12):last-child), :has(> :nth-child(14):last-child), :has(> :nth-child(16):last-child)) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@container main (min-width: 800px) { :is(.narr-row, .scorecard .insights, .new-customers .insights, .audience-insights .insights, .reach-insights, .scorecard .ch-cards):is(:has(> :nth-child(3):last-child), :has(> :nth-child(6):last-child), :has(> :nth-child(9):last-child), :has(> :nth-child(12):last-child), :has(> :nth-child(15):last-child)) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@container main (min-width: 1056px) { :is(.narr-row, .scorecard .insights, .new-customers .insights, .audience-insights .insights, .reach-insights, .scorecard .ch-cards):is(:has(> :nth-child(4):last-child), :has(> :nth-child(8):last-child), :has(> :nth-child(12):last-child), :has(> :nth-child(16):last-child)) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 /* Campaign detail with too little delivery: three outcome tiles and the ADR-072 full-width
    status card, so three columns or one, never a hole. */
 .tiles.detail-tiles { grid-auto-rows: 1fr; }
@@ -453,6 +445,8 @@ button { font: inherit; }
 .tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--elev-1); padding: 12px 14px 10px; position: relative; min-width: 0; }
 /* A tile grid sits under whatever precedes it in its section. */
 .eg:has(> .eg-grid.tiles):not(:first-child) { margin-top: var(--space-3); }
+/* So does a card grid. */
+.eg:has(> .eg-grid.cards):not(:first-child) { margin-top: var(--space-3); }
 .tile .k { font-size: var(--size-caption); font-weight: 600; color: var(--text-dim); display: flex; justify-content: space-between; align-items: center; }
 .tile .v { font-size: var(--size-figure); font-weight: 700; font-variant-numeric: tabular-nums; margin: 3px 0 1px; }
 .tile .prior { font-size: var(--size-caption); color: var(--text-dim); font-variant-numeric: tabular-nums; }
@@ -548,19 +542,45 @@ table.dt thead th .basis { display: block; white-space: normal; font-weight: 400
 .panel-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
 .panel-head .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .legend { display: flex; gap: 14px; font-size: var(--size-caption); color: var(--text-dim); margin-top: 6px; flex-wrap: wrap; }
-.legend i { display: inline-block; width: 18px; height: 0; border-top: 2.5px solid var(--accent); vertical-align: middle; margin-right: 6px; }
-.legend i.prior { border-top-style: dashed; border-top-color: var(--chart-prior-strong); }
+.legend i { display: inline-block; width: 18px; height: 0; border-top: 2.5px solid var(--data-1); vertical-align: middle; margin-right: 6px; }
+.legend i.prior { border-top-style: dashed; border-top-color: var(--data-prior); }
 .chart { display: block; width: 100%; height: auto; overflow: visible; }
 /* Series chart: HTML axis labels beside a plot that stretches to its column (ia §8.10). */
 .series-chart { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 180px auto; gap: 4px 8px; margin-top: 6px; }
 .series-chart .chart { grid-column: 2; grid-row: 1; height: 180px; }
+/* design-system §5.6: SeriesChart's card is its size container; the plot is 240 px from a
+   720 px card, 180 px below; with a prior, end labels replace the legend above 560 px (R2-11). */
+.chart-box { container: chart / inline-size; min-width: 0; }
+.series-chart > .plot { grid-column: 2; grid-row: 1; position: relative; min-width: 0; border-radius: var(--radius-sm); }
+.series-chart > .plot .chart { height: 100%; }
+.series-chart > .plot:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.series-chart.has-end { grid-template-columns: auto minmax(0, 1fr) 150px; }
+.series-chart .end-labels { grid-column: 3; grid-row: 1; width: 100%; height: 100%; overflow: visible; }
+.end-labels text { font-size: var(--size-label); fill: var(--text); }
+.end-labels .series { stroke: var(--data-1); stroke-width: 2; }
+.end-labels .series.prior { stroke: var(--data-prior); stroke-dasharray: 4 3; }
+@container chart (min-width: 720px) { .chart-box > .series-chart { grid-template-rows: 240px auto; } }
+@container chart (min-width: 561px) { .chart-box:has(> .series-chart.has-end) > .legend { display: none; } }
+@container chart (max-width: 560px) {
+  .series-chart.has-end { grid-template-columns: auto minmax(0, 1fr); }
+  .series-chart .end-labels { display: none; }
+}
+/* The point read-out: a guide in the plot and a box on the side away from it. */
+.chart .guide { stroke: var(--stroke-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.plot .readout { position: absolute; top: var(--space-3); display: flex; flex-direction: column; gap: 2px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--elev-2); border-radius: var(--radius-md); padding: 6px 10px; font-size: var(--size-caption); white-space: nowrap; pointer-events: none; z-index: 2; }
+.plot .readout.left { left: var(--space-3); }
+.plot .readout.right { right: var(--space-3); }
+.plot .readout strong, .plot .readout b { font-weight: 600; }
+.plot .readout .r { display: flex; gap: 6px; align-items: center; }
+.plot .readout .sw { display: inline-block; width: 14px; height: 0; border-top: 2px solid var(--data-1); }
+.plot .readout .sw.prior { border-top-style: dashed; border-top-color: var(--data-prior); }
 .series-chart .y-axis { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; padding: 0; margin: -9px 0; }
 .series-chart .x-axis { grid-column: 2; display: flex; justify-content: space-between; }
 .series-chart .axis-label { font-size: var(--size-caption); color: var(--text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 18px; }
 .chart .series.point { stroke-width: 10; stroke-linecap: round; fill: none; }
 .chart .grid { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
-.chart .series { fill: none; stroke: var(--accent); stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.chart .series.prior { stroke: var(--chart-prior-strong); stroke-dasharray: 6 5; }
+.chart .series { fill: none; stroke: var(--data-1); stroke-width: 2.25; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.chart .series.prior { stroke: var(--data-prior); stroke-dasharray: 6 5; }
 /* A one-day window returns a single value; it renders as a filled dot, never an invisible line. */
 .chart .fill { fill: var(--accent); opacity: 0.08; }
 .chart .gap { fill: url(#hatch); }
@@ -569,6 +589,25 @@ table.dt thead th .basis { display: block; white-space: normal; font-weight: 400
 .chart .point { fill: var(--card); stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .spark { display: block; width: 120px; height: 30px; }
 .spark .series { fill: none; stroke: var(--accent); stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+/* ExactChart: its five colour slots are the data palette, each line also told apart by its dash. */
+.exact-chart__series--chart-1 { --series: var(--data-1); }
+.exact-chart__series--chart-2 { --series: var(--data-2); }
+.exact-chart__series--chart-3 { --series: var(--data-3); }
+.exact-chart__series--chart-4 { --series: var(--data-4); }
+.exact-chart__series--chart-5 { --series: var(--data-5); }
+.exact-chart__svg { display: block; width: 100%; height: auto; }
+.exact-chart__grid-line { stroke: var(--line); stroke-width: 1; }
+.exact-chart__axis { stroke: var(--stroke-strong); stroke-width: 1; }
+.exact-chart__tick { font-size: var(--size-caption); fill: var(--text-dim); }
+.exact-chart__line { fill: none; stroke: var(--series, var(--data-1)); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.exact-chart__series--dashed .exact-chart__line { stroke-dasharray: 6 4; }
+.exact-chart__series--dotted .exact-chart__line { stroke-dasharray: 2 3; }
+.exact-chart__point { fill: var(--card); stroke: var(--series, var(--data-1)); stroke-width: 2; }
+.exact-chart__legend { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: 0; padding: 0; list-style: none; font-size: var(--size-caption); color: var(--text-dim); }
+.exact-chart__legend li { display: inline-flex; align-items: center; gap: 6px; }
+.exact-chart__legend-line { display: inline-block; width: 18px; height: 0; border-top: 2px solid var(--series, var(--data-1)); }
+.exact-chart__legend-line.exact-chart__series--dashed { border-top-style: dashed; }
+.exact-chart__legend-line.exact-chart__series--dotted { border-top-style: dotted; }
 details.exact { margin-top: 10px; font-size: var(--size-caption); color: var(--text-dim); }
 details.exact summary { cursor: pointer; color: var(--accent); }
 details.exact summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
@@ -578,8 +617,10 @@ details.exact td, details.exact th { border: 1px solid var(--line); padding: 4px
 details.exact th { color: var(--text-faint); font-weight: 600; }
 
 /* ---------- AI insight cards ---------- */
-.narr-card { background: var(--card); border: 1px solid color-mix(in srgb, var(--ai) 22%, var(--line)); border-radius: var(--radius-lg); padding: 12px 14px; display: flex; flex-direction: column; position: relative; }
-.narr-card:hover { border-color: color-mix(in srgb, var(--ai) 55%, var(--line)); }
+.narr-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 12px 14px; display: flex; flex-direction: column; position: relative; }
+/* design-system §5.14: a 2 px violet left rule marks an AI-written reading, a neutral one a fact. */
+.narr-card.reading { border-left: 2px solid var(--ai); }
+.narr-card.fact { border-left: 2px solid var(--stroke-strong); }
 /* The contract-owned tag label never shrinks to fit: when title and tag do not share
    one line in a narrow card, the tag moves below the title, and wraps within the card
    only if even a line of its own is too narrow. */
@@ -596,13 +637,14 @@ details.exact th { color: var(--text-faint); font-weight: 600; }
 .narr-card.quiet p { color: var(--text); }
 .narr-card.callout { border-color: color-mix(in srgb, var(--warn) 60%, var(--line)); background: color-mix(in srgb, var(--warn-soft) 55%, var(--card)); }
 .narr-card.pending p { color: var(--text); }
-/* Every insight card is clickable, exactly like the metric tiles: an invisible
-   full-card cover button with a focus-visible ring. */
-.narr-card .open-insight { position: absolute; inset: 0; opacity: 0; border: 0; background: none; cursor: pointer; color: transparent; }
-/* A served next step sits above the card's full-card open button (FR-11). */
-.narr-card .next-step { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+/* A served next step: its reason, then its button (FR-11, R2-14). */
+.narr-card .next-step { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .narr-card .next-step-reason { margin: 0; flex: 1 1 100%; }
-.narr-card .open-insight:focus-visible { opacity: 1; outline: 2px solid var(--ai); outline-offset: -2px; border-radius: var(--radius-lg); }
+/* R2-1: a card that opens the insight dialog says so with a visible Read more. */
+.narr-card .card-acts { display: flex; justify-content: flex-end; margin-top: 8px; }
+.read-more { font: inherit; font-size: var(--size-caption); font-weight: 600; color: var(--accent); background: none; border: 0; border-radius: var(--radius-sm); padding: 4px 2px; min-height: 24px; cursor: pointer; }
+.read-more:hover { text-decoration: underline; text-underline-offset: 2px; }
+.read-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* An insight card never shares a grid row with fixed-shape metric tiles: narration
    height is nondeterministic, so it gets its own full-width row below its section's
    tiles (insight-presentation contract). Both placements reserve a minimum height so
@@ -610,11 +652,11 @@ details.exact th { color: var(--text-faint); font-weight: 600; }
 .section-insight { margin-top: 10px; min-height: 74px; }
 /* Uniform geometry (insight-presentation contract): every insight placement renders a
    bounded footprint — equal columns and stretched heights in shared rows, a reserved
-   minimum height everywhere, and body text clamped at five lines so one nondeterministic
-   narration cannot shift the content around it. The insight dialog carries the full
-   text, so the clamp never hides words the customer cannot reach. */
-.narr-row .narr-card, .narr-card.table-lead { min-height: 74px; }
-.narr-row .narr-card p, .narr-card.section-insight p, .narr-card.table-lead p { display: -webkit-box; -webkit-line-clamp: 5; line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+   minimum height everywhere. Body text clamps at five lines only on a card whose Read more
+   opens the insight dialog, so the clamp never hides words the customer cannot reach. */
+.eg-grid.cards > .narr-card, .narr-card.table-lead { min-height: 74px; }
+/* R2-1: the text clamps only where Read more opens the dialog that carries it in full. */
+.narr-card.opens p { display: -webkit-box; -webkit-line-clamp: 5; line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
 .tag { font-size: var(--size-caption); font-weight: 700; border-radius: var(--radius-sm); padding: 2px 7px; white-space: nowrap; }
 .tag.observed { color: var(--accent); background: var(--accent-soft); }
 .tag.perspective { color: var(--ai); background: var(--ai-soft); }
@@ -639,10 +681,7 @@ details.exact th { color: var(--text-faint); font-weight: 600; }
 }
 .camp-table th button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; letter-spacing: inherit; text-transform: inherit; padding: 0; }
 .camp-table th button:hover { color: var(--text); }
-.camp-table th[aria-sort="descending"] button::after { content: " ↓"; color: var(--accent); }
-.camp-table th[aria-sort="ascending"] button::after { content: " ↑"; color: var(--accent); }
 .camp-table td { padding: 10px 12px; border-bottom: 1px solid var(--line); font-size: var(--size-body-sm); vertical-align: middle; }
-.camp-table tbody tr:hover { background: var(--card-raise); }
 .camp-table tbody tr:last-child td { border-bottom: 0; }
 .camp-table .name a, .camp-table .name button { color: var(--text); font-weight: 600; text-decoration: none; font: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
 .camp-table .name button:hover { color: var(--accent); }
@@ -917,10 +956,26 @@ body.modal-open { overflow: hidden; }
 .dt-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 table.dt { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--size-body-sm); font-variant-numeric: tabular-nums; margin: 0; }
 table.dt caption { caption-side: top; text-align: left; padding: 10px 12px 6px; font-size: var(--size-caption); color: var(--text-dim); }
-table.dt caption strong { color: var(--text); font-size: var(--size-body-sm); display: block; }
+/* design-system §5.5: the table is a card and its caption is the card's title. */
+table.dt caption strong { color: var(--text); font-size: var(--size-title-sm); font-weight: 600; display: block; }
 table.dt caption .cap-note { display: block; }
 table.dt th, table.dt td { padding: 9px 12px; text-align: right; border-bottom: 1px solid var(--line); vertical-align: top; }
-table.dt thead th { font-size: var(--size-caption); font-weight: 600; color: var(--text); background: var(--card-raise); border-bottom: 1px solid var(--stroke-strong); letter-spacing: normal; text-transform: none; white-space: nowrap; }
+table.dt thead th { font-size: var(--size-caption); font-weight: 600; color: var(--text); background: var(--card-raise); border-bottom: 1px solid var(--stroke-strong); letter-spacing: normal; text-transform: none; white-space: normal; }
+/* Rows: 44 px minimum and a hover state; a figure stays on one line with its change chip on the second. */
+table.dt tbody > tr > * { height: 44px; }
+table.dt tbody tr:hover > * { background: var(--card-raise); }
+table.dt td.num .chg { display: flex; width: max-content; margin: 2px 0 0 auto; }
+@container main (min-width: 800px) {
+  table.dt td.num { white-space: nowrap; }
+  table.dt td.num :is(.reason, .chg-absent, .see-why-link) { white-space: normal; }
+}
+/* A sortable header: a button in the th (which carries aria-sort) with a 12 px arrow. */
+table.dt th.sortable .sort-btn { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; text-align: inherit; }
+table.dt th.sortable .sort-btn:hover { color: var(--accent); }
+table.dt th.sortable .sort-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
+table.dt th.sortable .sort-ic { display: inline-flex; color: var(--text-faint); }
+table.dt th.sortable .sort-ic.on { color: var(--accent); }
+table.dt th.sortable .sort-ic .icon { width: 12px; height: 12px; stroke-width: 2.4; }
 table.dt th[scope="row"], table.dt td.l, table.dt thead th.l, table.dt thead th:first-child { text-align: left; }
 table.dt th[scope="row"] { font-weight: 600; }
 table.dt th[scope="row"] .sub { display: block; font-weight: 400; font-size: var(--size-caption); color: var(--text-dim); }
@@ -941,6 +996,8 @@ table.dt .row-pick button:hover { color: var(--accent); }
   /* A stacked row's title wraps inside its card; a table's own nowrap header rule never spills it. */
   .dt-wrap.stackable table.dt th[scope="row"] { display: block; text-align: left; border-bottom: 1px solid var(--line); white-space: normal; }
   .dt-wrap.stackable table.dt td { display: flex; justify-content: space-between; gap: 12px; text-align: right; border-bottom: 0; padding: 5px 12px; }
+  .dt-wrap.stackable table.dt tbody > tr > * { height: auto; }
+  .dt-wrap.stackable table.dt tbody tr:hover > * { background: none; }
   .dt-wrap.stackable table.dt td::before { content: attr(data-label); text-align: left; color: var(--text-dim); font-size: var(--size-caption); font-weight: 600; flex: 1 1 50%; }
   .dt-wrap.stackable table.dt td > * { min-width: 0; }
   /* A cell with a basis is a two-row grid: name, then its basis, on the left; the value on the right. */

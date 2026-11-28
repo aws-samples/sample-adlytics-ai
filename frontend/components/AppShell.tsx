@@ -36,7 +36,7 @@ import { AssistantPagePublisher, type AssistantPage } from './AssistantPageConte
 import { ChatPanel, toggleAssistant, type AssistantPlacement } from './ChatPanel';
 import { APP_ROOT_ID, Dialog, PAGE_HEADING_ID } from './Dialog';
 import { Icon } from './Icon';
-import { useMediaQuery } from './useMediaQuery';
+import { NARROW_SHELL_QUERY, useMediaQuery } from './useMediaQuery';
 import { VisibleTabsContext } from './NextStepContext';
 
 const NO_PAGE_CONTEXT: AssistantPage = { kind: 'none' };
@@ -44,8 +44,6 @@ const THEME_KEY = 'adlytics.theme';
 const THEME_MENU_ID = 'theme-preference-menu';
 const ACCOUNT_MENU_ID = 'account-menu';
 const THEME_OPTIONS = ['system', 'light', 'dark'] as const;
-/** The owner's slide-out menu breakpoint (owner UX decision 1): the sheet below 881 px. */
-const NARROW_QUERY = '(max-width: 880px)';
 const MENU_SHEET_ID = 'menu-sheet';
 const ASSISTANT_TOGGLE_ID = 'assistant-toggle';
 
@@ -513,7 +511,7 @@ export function AppShell({
   const [assistantPage, setAssistantPage] = useState<AssistantPage | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
-  const narrow = useMediaQuery(NARROW_QUERY);
+  const narrow = useMediaQuery(NARROW_SHELL_QUERY);
   const hubs = useMemo(() => visibleHubs(entitlements), [entitlements]);
   const visibleTabs = useMemo(() => hubs.flatMap((hub) => hub.tabs), [hubs]);
   // The visited route as this session sees it: a route outside its visible hubs marks nothing.

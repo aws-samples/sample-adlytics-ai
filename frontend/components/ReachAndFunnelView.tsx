@@ -19,6 +19,7 @@ import { formatCanonicalDecimal, formatCount } from '@/lib/exact-format';
 import { metricLabel } from '@/lib/glossary';
 import { EvidenceDisclosure } from './PrecisionPrimitives';
 import { DataTable, DtBody, DtCell, DtColumn, DtHead, DtRow, DtRowHeader } from './DataTable';
+import { ReadMoreButton } from './InsightCard';
 import { InsightFocusDialog, type InsightDialogSlot, type InsightFocusSurface } from './InsightFocusDialog';
 import { EvenGrid } from './EvenGrid';
 import { StatTile } from './StatTile';
@@ -233,17 +234,13 @@ function InsightsSection({ artifact, market }: { readonly artifact: ReachAndFunn
   };
   return <section className="section reach-section">
     <h2>Insights</h2>
-    <div className="reach-insights">
+    <EvenGrid kind="cards" className="reach-insights">
       {market.insights.map((slot) => <article className={slot.state === 'filled' ? 'reach-insight' : 'reach-insight absent'} key={slot.id}>
         <h3>{INSIGHT_LABELS[slot.id]}</h3>
         <p>{slot.text ?? slot.absence_reason}</p>
-        <button
-          aria-label={`Read more: ${INSIGHT_LABELS[slot.id]}`}
-          type="button"
-          onClick={(event) => { opener.current = event.currentTarget; setOpen(slot.id); }}
-        >Read more ›</button>
+        <ReadMoreButton lower title={INSIGHT_LABELS[slot.id]} onOpen={(origin) => { opener.current = origin; setOpen(slot.id); }} />
       </article>)}
-    </div>
+    </EvenGrid>
     {open === null ? null : <InsightFocusDialog
       onClose={() => setOpen(null)}
       onSlotChange={(slotId) => setOpen(slotId as ReachInsightId)}

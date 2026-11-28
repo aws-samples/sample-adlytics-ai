@@ -13,10 +13,12 @@ import type { InsightNextStepHandlers } from '@/lib/insight-next-step';
 import type { MetricFocusV4 } from '@/lib/metric-focus';
 import { fetchInsightDeepDive, fetchRetailMetricFocus, type TemporalSelectionV1 } from '@/lib/presentation-v2';
 import type { Metric, RetailComparison, RetailHealthArtifact } from '@/lib/retail-health';
-import { ChartLegend, SeriesChart, type ValueKind } from './ChartPrimitives';
+import { SeriesChart, type ValueKind } from './ChartPrimitives';
 import { CoverageProvider, FigureChange, SeeWhy, useCoverageText } from './Coverage';
 import { DataTable, DtBody, DtCell, DtColumn, DtHead, DtRow, DtRowHeader } from './DataTable';
 import { InsightCard } from './InsightCard';
+import { RowPager, useRowPage } from './Pager';
+import { NARROW_SHELL_QUERY, useMediaQuery } from './useMediaQuery';
 import { InsightFocusDialog, type InsightFocusSurface } from './InsightFocusDialog';
 import { MetricFocusDialog, type MetricFocusSurface } from './MetricFocusDialog';
 import { useVisibleTabs } from './NextStepContext';
@@ -218,7 +220,6 @@ function RetailTrend({ artifact }: { readonly artifact: RetailHealthArtifact }) 
       prior={trendSeries(artifact, selected, 'prior')}
       zeroBased
     />
-    <ChartLegend prior />
   </section>;
 }
 
@@ -267,6 +268,8 @@ function ProductTable({ artifact, loadingReference, onOpenProduct }: {
   // UX sweep fix 2: one page-level freshness line, each served qualifier once, opening Coverage,
   // instead of a status pill on every row.
   const qualifiers = [...new Set(artifact.rows.flatMap((row) => row.freshness_qualifiers))];
+  // OD-S11: 25 rows a page, 10 when the shell is narrow and rows stack (design-system §5.5).
+  const pager = useRowPage(artifact.rows.length, useMediaQuery(NARROW_SHELL_QUERY));
   return <section className="metric-section" aria-labelledby="retail-products-heading">
     <div className="sec-head"><h2 id="retail-products-heading">Products</h2></div>
     {/* T2L-1: one chip in place of every row's qualifier; the served qualifiers, each once, open beneath it. */}
@@ -294,7 +297,7 @@ function ProductTable({ artifact, loadingReference, onOpenProduct }: {
         </DtRow>
       </DtHead>
       <DtBody>
-        {artifact.rows.map((row) => {
+        {artifact.rows.slice(pager.first, pager.first + pager.size).map((row) => {
           const revenue = rowComparison(row, 'retail_revenue_shipped');
           const reference = row.selection_reference;
           const shown = productName(row.title, row.child_asin);
@@ -321,6 +324,7 @@ function ProductTable({ artifact, loadingReference, onOpenProduct }: {
         })}
       </DtBody>
     </DataTable>
+    <RowPager label="Shipped revenue per product" pager={pager} />
     <p className="footnote">
       {artifact.truncation === null ? '' : `Showing the first ${artifact.truncation} of ${artifact.total_count} products, by shipped revenue. `}
       {onOpenProduct === undefined || artifact.rows.every((row) => row.selection_reference === null)
@@ -446,7 +450,7 @@ export function RetailHealthView({ ads, artifact, closedProduct = null, loadingR
     {/* UI refresh 3.6 (readout A.9): the reads, then every other figure, after the products. */}
     <section className="metric-section" aria-labelledby="retail-insights-heading">
       <div className="sec-head"><h2 id="retail-insights-heading">Insights</h2></div>
-      <div className="narr-row">
+      <EvenGrid kind="cards">
         {insightSlots.map((slot) => <InsightCard
           key={slot.id}
           nextStepHandlers={nextStepHandlers}
@@ -455,7 +459,7 @@ export function RetailHealthView({ ads, artifact, closedProduct = null, loadingR
           slot={slot}
           title={insightTitle(slot.id as InsightSlot['id'])}
         />)}
-      </div>
+      </EvenGrid>
     </section>
     {/* UX sweep fix 4: every other figure, under the same shared groups, in one disclosure. */}
     <details className="about more-figures" data-slot="rh-more">

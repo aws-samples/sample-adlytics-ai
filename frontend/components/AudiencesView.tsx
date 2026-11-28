@@ -6,7 +6,9 @@ import { AnswerSentence } from './AnswerSentence';
 import { PAID_FEATURE_NEXT_STEP } from './PageAbsence';
 import { displayFigure, formatCount } from '@/lib/exact-format';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { AUD_CAMPAIGN_GONE, AUD_PAGE_REVISION_CHANGED, CampaignCombobox, Pager, PartFailed, takeAudiencesResume, useIndexShards, usePart } from './AudiencesParts';
+import { AUD_CAMPAIGN_GONE, AUD_PAGE_REVISION_CHANGED, CampaignCombobox, PartFailed, takeAudiencesResume, useIndexShards, usePart } from './AudiencesParts';
+import { EvenGrid } from './EvenGrid';
+import { Pager } from './Pager';
 
 import type { AudienceShare, AudienceCampaignPage, AudienceProfilePage, AudienceRow, AudienceUnavailableRow, CampaignIndexEntry } from '@/lib/audiences';
 import type { AudienceDelivery, AudienceMarket, AudienceProfileArtifact, AudienceSegmentNames, AudienceView, AudienceViewId } from '@/lib/audiences';
@@ -131,14 +133,14 @@ function SegmentTable({ announce, buyerMode, delivery, view, parts, resumePage }
 function Insights({ deliveries }: { readonly deliveries: readonly AudienceDelivery[] }) {
   return <section className="section audience-insights" aria-labelledby="audience-insights-heading">
     <h2 id="audience-insights-heading">Insights</h2>
-    <div className="insights">{deliveries.map((delivery) => {
+    <EvenGrid kind="cards" className="insights">{deliveries.map((delivery) => {
       const slot = delivery.insights[0]!;
       return <article className="insight" key={delivery.profile_path}>
         <span className="kind">Over-index · {delivery.label}</span>
         <p>{slot.text ?? slot.absence_reason}</p>
         {slot.evidence_line === null ? null : <p className="footnote">{slot.evidence_line}</p>}
       </article>;
-    })}</div>
+    })}</EvenGrid>
   </section>;
 }
 
