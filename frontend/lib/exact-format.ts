@@ -235,6 +235,45 @@ function roundedDecimal(value: string, places: number): string {
 }
 
 /**
+ * The currency metrics that are a price or a cost or revenue per unit (every currency metric in
+ * `generated/page-bindings.json` `metric_display` that is per click, per thousand, per buyer,
+ * per purchase, per shopper or per page view, or an average price). They keep two places on
+ * tiles and in answers, because whole units would hide them (S5, design-system §5.3).
+ */
+export const PER_UNIT_MONEY: ReadonlySet<string> = new Set([
+  'aov_attributed',
+  'asp_shipped',
+  'cost_per_new_to_brand_buyer_12mo',
+  'cost_per_ntb',
+  'cost_per_purchase',
+  'cost_per_reach',
+  'cpc',
+  'cpm',
+  'retail_asp_purchased',
+  'revenue_per_exposed_shopper',
+  'revenue_per_glance_view',
+  'segment_cpm',
+]);
+/**
+ * Render a served money total in whole currency units ("272,428 USD"), rounding the exact
+ * served value half up once, only for display (S5; ADR-084 as amended). Tables, dialogs and
+ * exact-value disclosures keep the two-place value.
+ */
+export function formatMoneyWhole(value: string | number, currencyCode: string): string {
+  if (!/^[A-Z]{3}$/.test(currencyCode)) {
+    throw new RangeError(`Expected an ISO 4217 currency code, received ${JSON.stringify(currencyCode)}.`);
+  }
+  // A served JSON number is read as its own decimal text; nothing is computed in floating point.
+  return `${roundedDecimal(String(value), 0)} ${currencyCode}`;
+}
+/**
+ * A tile's or answer's money text (S5): a per-unit metric keeps the server's two-place
+ * `display_value`; any other total reads in whole units from its exact served value.
+ */
+export function headlineMoney(metric: string, value: string | number, currencyCode: string, displayValue: string | null = null): string {
+  return PER_UNIT_MONEY.has(metric) ? formatCurrency(displayValue ?? String(value), currencyCode) : formatMoneyWhole(value, currencyCode);
+}
+/**
  * Render a served multiplier (2.2437) at a fixed number of places with a times sign ("2.24×"),
  * rounding half up only for display. The exact value stays in the exact-values disclosure.
  */

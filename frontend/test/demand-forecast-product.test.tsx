@@ -213,7 +213,7 @@ test('the measure switch shows one measure at a time, money with its code', asyn
   assert.ok(screen.getByText('16,048.50 USD'));
   const table = screen.getByRole('table', { name: /^Forecast, 13 weeks starting Nov 8, 2026, shipped revenue/ });
   assert.ok(within(table).getAllByText('1,234.50 USD').length > 0);
-  assert.ok(screen.getByText('Shipped revenue for Fictional product 1 is likely to be 16,048.50 USD in the 13 weeks starting Nov 8, 2026.'));
+  assert.ok(screen.getByText('Shipped revenue for Fictional product 1 is likely to be 16,049 USD in the 13 weeks starting Nov 8, 2026.'));
 });
 
 test('a simpler model and a missing miss say only what is served', async () => {

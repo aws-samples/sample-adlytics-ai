@@ -77,9 +77,9 @@ test('detailAnswer has one template per measure and quotes the served total', ()
   assert.equal(detailAnswer(detail, 'units_shipped', 4)?.text,
     'Amazon is likely to ship 42 units of Fictional product 1 in the 4 weeks starting Nov 8, 2026.');
   assert.equal(detailAnswer(detail, 'revenue_shipped', 13)?.text,
-    'Shipped revenue for Fictional product 1 is likely to be 16,048.50 USD in the 13 weeks starting Nov 8, 2026.');
+    'Shipped revenue for Fictional product 1 is likely to be 16,049 USD in the 13 weeks starting Nov 8, 2026.');
   assert.equal(detailAnswer(detail, 'cogs_shipped', 8)?.text,
-    "Amazon's wholesale cost for shipped units of Fictional product 1 is likely to be 9,876.00 USD in the 8 weeks starting Nov 8, 2026.");
+    "Amazon's wholesale cost for shipped units of Fictional product 1 is likely to be 9,876 USD in the 8 weeks starting Nov 8, 2026.");
   assert.equal(detailAnswer(parseDemandForecastDetail(notForecastFixture), 'units_ordered', 13), null);
 });
 

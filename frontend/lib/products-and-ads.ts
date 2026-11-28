@@ -8,7 +8,7 @@
  * spend has no product grain.
  */
 import { changeClause, type Answer, windowText } from './answer';
-import { formatCount, formatCurrency } from './exact-format';
+import { formatCount, formatCurrency, headlineMoney } from './exact-format';
 import type { ProductsAndAdsPresentation } from './presentation-v2';
 import type { RetailHealthArtifact } from './retail-health';
 import type { RetailAdValue, RetailProductAdCell, RetailProductAdsArtifact, RetailProductAdsRow } from './retail-health-product';
@@ -76,6 +76,7 @@ export function productsAndAdsAnswer(artifact: RetailHealthArtifact, absenceText
   const tail = moved === null ? '' : `, ${moved} on ${windowText(artifact.prior_period)}`;
   return {
     kind: 'answer',
-    text: `${count} shipped in ${windowText(artifact.period)}; ${first.title} shipped most, ${formatCurrency(current.display_value, current.units.currency_code)}${tail}.`,
+    // S5: the answer's total reads in whole units, rounded once from the exact served value.
+    text: `${count} shipped in ${windowText(artifact.period)}; ${first.title} shipped most, ${headlineMoney('retail_revenue_shipped', current.value, current.units.currency_code, current.display_value)}${tail}.`,
   };
 }

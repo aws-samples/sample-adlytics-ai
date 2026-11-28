@@ -25,6 +25,7 @@ import {
   fetchDemandForecastDetail,
   fetchDemandForecastList,
   fetchDemandForecastStatus,
+  figureHeadline,
   figureNumber,
   figureText,
   freshnessCauseCopy,
@@ -95,6 +96,9 @@ test('figureText renders the server display: units grouped with their word, mone
   assert.equal(figureText({ value: '-2.5000', display: '-3' }, 'units_shipped', null), '-3 units');
   assert.equal(figureNumber({ value: '1234.5000', display: '1235' }, 'units_ordered', null), '1,235');
   assert.equal(figureNumber({ value: '16048.5000', display: '16048.50' }, 'revenue_shipped', 'USD'), '16,048.50 USD');
+  // S5: a headline money total reads in whole units, half up once from the exact served value.
+  assert.equal(figureHeadline({ value: '16048.5000', display: '16048.50' }, 'revenue_shipped', 'USD'), '16,049 USD');
+  assert.equal(figureHeadline({ value: '1234.0000', display: '1234' }, 'units_ordered', null), '1,234');
   assert.equal(figureText({ value: '12.3000', display: '12.30' }, 'revenue_shipped', 'USD'), '12.30 USD');
   assert.equal(figureText({ value: '-1234.5000', display: '-1234.50' }, 'cogs_shipped', 'USD'), '-1,234.50 USD');
   assert.throws(() => figureText({ value: '12.3000', display: '12.30' }, 'revenue_shipped', null), /currency/);

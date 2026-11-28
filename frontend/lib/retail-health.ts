@@ -2,7 +2,7 @@
 /** Strict browser decoder for the server-owned Retail Health V1 artifact. */
 
 import { type Answer, changeClause, windowText } from './answer';
-import { formatCurrency } from './exact-format';
+import { headlineMoney } from './exact-format';
 import { type Change, comparisonFields, PERCENTAGE_KEY, parseChange } from './change';
 import { coverageEntry, EVIDENCE_STATUS_KEY, type EvidenceStatusV2, isWithheld, parseEvidenceStatus } from './evidence-status';
 import { isDisplayValue } from './display-value';
@@ -80,7 +80,8 @@ export function retailHealthAnswer(artifact: RetailHealthArtifact, absenceText: 
   if (artifact.outcome !== 'complete' || current === null || !('display_value' in current) || current.display_value === null || current.units.currency_code === null) {
     return { kind: 'fallback', text: absenceText };
   }
-  const lead = `Amazon shipped ${formatCurrency(current.display_value, current.units.currency_code)} in ${windowText(artifact.period)}`;
+  // S5: the answer's total reads in whole units, rounded once from the exact served value.
+  const lead = `Amazon shipped ${headlineMoney('retail_revenue_shipped', current.value, current.units.currency_code, current.display_value)} in ${windowText(artifact.period)}`;
   const moved = revenue!.withheld ? null : changeClause(revenue!.change);
   return { kind: 'answer', text: moved === null ? `${lead}.` : `${lead}, ${moved} on ${windowText(artifact.prior_period)}.` };
 }

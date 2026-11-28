@@ -51,8 +51,8 @@ test('Scorecard: the selected model\'s served return, with its prior only when o
 });
 
 test('Campaigns: count and spend with its served change, or one channel\'s served return', () => {
-  assert.deepEqual(campaignsAnswer(cp(campaignsAll), 'Absent.'), { kind: 'answer', text: '4 campaigns spent 2,870.00 USD in Aug 15–21, 2026, down 2.4% on Aug 8–14, 2026.' });
-  assert.deepEqual(campaignsAnswer(cp(campaignsDsp), 'Absent.'), { kind: 'answer', text: 'Amazon DSP returned 2.67× on 2,100.00 USD in Aug 15–21, 2026.' });
+  assert.deepEqual(campaignsAnswer(cp(campaignsAll), 'Absent.'), { kind: 'answer', text: '4 campaigns spent 2,870 USD in Aug 15–21, 2026, down 2.4% on Aug 8–14, 2026.' });
+  assert.deepEqual(campaignsAnswer(cp(campaignsDsp), 'Absent.'), { kind: 'answer', text: 'Amazon DSP returned 2.67× on 2,100 USD in Aug 15–21, 2026.' });
   const empty = { ...cp(campaignsAll), outcome: 'empty' as const };
   assert.deepEqual(campaignsAnswer(empty, 'Fictional empty copy.'), { kind: 'fallback', text: 'Fictional empty copy.' });
 });
@@ -111,9 +111,9 @@ test('Retention: the last offset all three served lines carry, else the served a
 
 test('Retail health: shipped revenue and its served change; empty reads the served absence copy', () => {
   const artifact = parseRetailHealthArtifact(served(retailHealth));
-  assert.deepEqual(retailHealthAnswer(artifact, 'Absent.'), { kind: 'answer', text: 'Amazon shipped 30.00 USD in Aug 13–19, 2026, up 100.0% on Aug 6–12, 2026.' });
+  assert.deepEqual(retailHealthAnswer(artifact, 'Absent.'), { kind: 'answer', text: 'Amazon shipped 30 USD in Aug 13–19, 2026, up 100.0% on Aug 6–12, 2026.' });
   // A withheld change drops the second clause.
   const withheld = { ...artifact, totals: artifact.totals.map((entry) => entry.metric === 'retail_revenue_shipped' ? { ...entry, change: null, withheld: true } : entry) };
-  assert.deepEqual(retailHealthAnswer(withheld, 'Absent.'), { kind: 'answer', text: 'Amazon shipped 30.00 USD in Aug 13–19, 2026.' });
+  assert.deepEqual(retailHealthAnswer(withheld, 'Absent.'), { kind: 'answer', text: 'Amazon shipped 30 USD in Aug 13–19, 2026.' });
   assert.deepEqual(retailHealthAnswer({ ...artifact, outcome: 'empty' }, 'Fictional ABS-RH-1.'), { kind: 'fallback', text: 'Fictional ABS-RH-1.' });
 });

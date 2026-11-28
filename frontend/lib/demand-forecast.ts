@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT-0
 import type { Answer } from './answer';
 import {
-  formatCount, formatCurrency, formatIsoDate, formatIsoDateRangeShort, formatIsoInstantDate, formatIsoInstantShort,
+  formatCount, formatCurrency, formatIsoDate, formatMoneyWhole, formatIsoDateRangeShort, formatIsoInstantDate, formatIsoInstantShort,
 } from './exact-format';
 import { callApi } from './session';
 
@@ -731,6 +731,17 @@ export function figureNumber(shown: Figure, target: Target, currencyCode: string
   }
   return formatCount(shown.display);
 }
+/**
+ * Render one server figure as a headline (S5): a money total in whole units, rounded half up once
+ * from the figure's exact served value, a count grouped from its served display.
+ */
+export function figureHeadline(shown: Figure, target: Target, currencyCode: string | null): string {
+  if (moneyTargets.includes(target)) {
+    if (currencyCode === null) throw new TypeError('A money figure needs its currency.');
+    return formatMoneyWhole(shown.value, currencyCode);
+  }
+  return formatCount(shown.display);
+}
 /** Render one server figure for a tile or sentence: money with its code, units as "{n} units". */
 export function figureText(shown: Figure, target: Target, currencyCode: string | null): string {
   const number = figureNumber(shown, target, currencyCode);
@@ -787,7 +798,7 @@ export function detailAnswer(detail: DemandForecastDetail, target: Target, viewW
   const total = row.p50_totals[viewKey(viewWeeks)];
   if (total === null) return null;
   const subject = productSubject(detail);
-  const amount = figureNumber(total, target, row.currency_code);
+  const amount = figureHeadline(total, target, row.currency_code);
   const window = `in the ${viewWeeks} weeks starting ${windowStart(horizon)}.`;
   const text = {
     units_ordered: `Customers are likely to order ${amount} units of ${subject} ${window}`,
