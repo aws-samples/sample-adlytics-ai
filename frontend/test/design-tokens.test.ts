@@ -94,3 +94,22 @@ test('non-text tokens meet 3:1 on cards and the page in both themes', () => {
     assertContrast(stroke, '--bg', 3);
   }
 });
+
+test('component rules use tokens only: no literal colour, px font size, px radius, duration or stray weight', () => {
+  const rules = css.slice(0, start) + css.slice(end + END.length);
+  const banned: ReadonlyArray<readonly [string, RegExp]> = [
+    ['hex colour', /#[0-9a-f]{3,8}\b/gi],
+    ['rgb() colour', /\brgba?\(/g],
+    ['hsl() colour', /\bhsla?\(/g],
+    ['px font size', /font-size:\s*[\d.]+px/g],
+    ['px font shorthand', /\bfont:[^;}]*\d+px/g],
+    ['px radius', /border-radius:[^;}]*\d+px/g],
+    ['ms duration', /\d+(\.\d+)?ms\b/g],
+    ['s duration', /(transition|animation)[\w-]*:[^;}]*\d(\.\d+)?s\b/g],
+    ['weight other than 400, 600 or 700', /font-weight:\s*(?!(400|600|700)\b)\d+/g],
+    ['upper case', /text-transform:\s*uppercase/g],
+    ['positive letter-spacing', /letter-spacing:\s*0?\.\d/g],
+  ];
+  const found = banned.flatMap(([label, pattern]) => [...rules.matchAll(pattern)].map((match) => `${label}: ${match[0]}`));
+  assert.deepEqual(found, []);
+});
