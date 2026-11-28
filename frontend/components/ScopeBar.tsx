@@ -8,8 +8,6 @@ import { dayCount } from './TemporalControl';
 
 /** The label a page with a window control shows before its window text (R2-3). */
 export const SCOPE_CURRENT_PERIOD = 'Current period';
-/** The window control's visible caption in the scope bar (design §6.3). */
-export const SCOPE_WINDOW_CAPTION = 'Window';
 
 /**
  * The scope bar's window text (R2-3): "{range} · {n} days · compared with {prior}". Every part
@@ -76,7 +74,10 @@ export function ScopeBar({
 }: {
   readonly ariaLabel?: string;
   readonly control?: ReactNode;
-  /** The control's visible caption ("Window", "Weeks"); the control keeps its own accessible name. */
+  /**
+   * The visible caption of a control that draws none of its own ("Weeks"); the control keeps its
+   * own accessible name. The window control draws its own "Window" caption, so it takes none here.
+   */
   readonly controlLabel?: string | undefined;
   readonly filters?: ReactNode;
   readonly freshness?: ReactNode;

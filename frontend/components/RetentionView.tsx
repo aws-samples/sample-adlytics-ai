@@ -71,10 +71,11 @@ function CurveChart({ market }: { readonly market: RetentionMarket }) {
   const maxText = lines.flatMap((line) => line.points).find((point) => point.rate !== null && Number(point.rate.value) === top)?.rate?.text ?? '';
   const labels = lines[0]?.points.map((point) => point.label) ?? [];
   // R2-11: on a card wider than 560 px each line is labelled at its end, off the line, and the
-  // legend hides; narrower, the legend shows (container query on the chart box).
+  // legend hides; narrower, the legend shows (container query on the chart box). The served
+  // labels' widths vary, so a hidden copy of them sizes the label column and none leaves the card.
   const ends = endLabelTops(lines, y);
   return <figure className="retention-chart chart-box">
-    <div className={ends.length > 1 ? 'series-chart has-end' : 'series-chart'}>
+    <div className={ends.length > 1 ? 'series-chart has-end fit-end' : 'series-chart'}>
       <div className="y-axis" aria-hidden="true"><span className="axis-label">{maxText}</span><span className="axis-label">0%</span></div>
       <svg className="chart" viewBox="0 0 1000 200" preserveAspectRatio="none" role="img" aria-label={`${metricLabel(market.curve.metric, market.curve.label)}, one line per group`}>
         <line className="grid" x1={20} x2={980} y1={10} y2={10} />
@@ -86,12 +87,15 @@ function CurveChart({ market }: { readonly market: RetentionMarket }) {
           strokeDasharray={LINE_STYLE[line.group] || undefined}
         />)}
       </svg>
-      {ends.length > 1 ? <svg className="end-labels" aria-hidden="true" focusable="false">
-        {ends.map((end) => <g key={end.group}>
-          <line className={`series rt-line ${end.group}`} x1="0" x2="14" y1={`${end.top}%`} y2={`${end.top}%`} strokeDasharray={LINE_STYLE[end.group] || undefined} />
-          <text x="20" y={`${end.top}%`} dominantBaseline="middle">{end.label}</text>
-        </g>)}
-      </svg> : null}
+      {ends.length > 1 ? <div className="end-gutter" aria-hidden="true">
+        <span className="end-sizer">{ends.map((end) => <span key={end.group}>{end.label}</span>)}</span>
+        <svg className="end-labels" focusable="false">
+          {ends.map((end) => <g key={end.group}>
+            <line className={`series rt-line ${end.group}`} x1="0" x2="14" y1={`${end.top}%`} y2={`${end.top}%`} strokeDasharray={LINE_STYLE[end.group] || undefined} />
+            <text x="20" y={`${end.top}%`} dominantBaseline="middle">{end.label}</text>
+          </g>)}
+        </svg>
+      </div> : null}
       <div className="x-axis rt-x" aria-hidden="true">{labels.map((label) => <span className="axis-label" key={label}>{label}</span>)}</div>
     </div>
     <figcaption className="legend rt-legend">

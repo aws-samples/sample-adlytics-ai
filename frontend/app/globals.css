@@ -583,9 +583,15 @@ table.dt thead th .basis { display: block; white-space: normal; font-weight: 400
 .end-labels .series.prior { stroke: var(--data-prior); stroke-dasharray: 4 3; }
 @container chart (min-width: 720px) { .chart-box > .series-chart { grid-template-rows: 240px auto; } }
 @container chart (min-width: 561px) { .chart-box:has(> .series-chart.has-end) > .legend { display: none; } }
+/* Retention's served end labels vary in width: a hidden copy of them sizes the column (up to 45%
+   of the chart) and the label image fills it, so no label runs past the card. */
+.series-chart.has-end.fit-end { grid-template-columns: auto minmax(0, 1fr) fit-content(45%); }
+.series-chart .end-gutter { grid-column: 3; grid-row: 1; position: relative; min-width: 0; }
+.end-gutter .end-sizer { display: flex; flex-direction: column; padding: 0 2px 0 20px; font-size: var(--size-label); white-space: nowrap; visibility: hidden; }
+.end-gutter .end-labels { position: absolute; inset: 0; }
 @container chart (max-width: 560px) {
   .series-chart.has-end { grid-template-columns: auto minmax(0, 1fr); }
-  .series-chart .end-labels { display: none; }
+  .series-chart .end-labels, .series-chart .end-gutter { display: none; }
 }
 /* The point read-out: a guide in the plot and a box on the side away from it. */
 .chart .guide { stroke: var(--stroke-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }

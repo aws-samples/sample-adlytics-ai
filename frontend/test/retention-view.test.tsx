@@ -154,6 +154,10 @@ test('the repeat curve draws one line per served group on a zero-based chart, wi
   assert.ok(chart);
   assert.equal(chart.querySelectorAll('polyline').length, 3);
   assert.equal(container.querySelector('.retention-chart .y-axis')?.lastElementChild?.textContent, '0%');
+  // R2-11: the end labels' column is sized by a hidden copy of the same served labels.
+  const ends = [...container.querySelectorAll('.end-gutter .end-labels text')].map((label) => label.textContent);
+  assert.equal(ends.length, 3);
+  assert.deepEqual([...container.querySelectorAll('.end-gutter .end-sizer > span')].map((label) => label.textContent), ends);
   const values = container.querySelector('.retention-curve details') as HTMLDetailsElement;
   assert.equal(values.open, false);
   assert.equal(values.querySelectorAll('.retention-curve-lines article').length, 3);

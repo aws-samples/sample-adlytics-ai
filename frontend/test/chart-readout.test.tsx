@@ -9,11 +9,11 @@
 import assert from 'node:assert/strict';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { test } from 'vitest';
-import { CHART_READOUT_HELP, SeriesChart } from '../components/ChartPrimitives';
+import { CHART_READOUT_HELP, CHART_TABLE_HELP, SeriesChart } from '../components/ChartPrimitives';
 
 const DATES = ['2026-11-09', '2026-11-10', '2026-11-11'];
 
-function chart(prior = true) {
+function chart(prior = true, valuesTable = true) {
   return render(<SeriesChart
     ariaLabel="Fictional daily sales"
     currencyCode="USD"
@@ -21,6 +21,7 @@ function chart(prior = true) {
     dates={DATES}
     kind="currency"
     {...(prior ? { prior: ['36104.00', '30000.00', '1250000.00'] } : {})}
+    valuesTable={valuesTable}
     zeroBased
   />);
 }
@@ -32,9 +33,15 @@ test('the plot is one named group described by its instructions', () => {
   const plot = screen.getByRole('group', { name: 'Fictional daily sales' });
   assert.equal(plot.getAttribute('tabindex'), '0');
   const help = document.getElementById(plot.getAttribute('aria-describedby') ?? '');
-  assert.equal(help?.textContent, CHART_READOUT_HELP);
+  assert.equal(help?.textContent, `${CHART_READOUT_HELP} ${CHART_TABLE_HELP}`);
   assert.equal(live(plot), '');
   assert.equal(plot.querySelector('.readout') === null, true);
+});
+
+test('a chart with no exact values table on its page does not point at one', () => {
+  chart(true, false);
+  const plot = screen.getByRole('group', { name: 'Fictional daily sales' });
+  assert.equal(document.getElementById(plot.getAttribute('aria-describedby') ?? '')?.textContent, CHART_READOUT_HELP);
 });
 
 test('arrow keys, Home and End move one point at a time, clamped, one live line per move', () => {

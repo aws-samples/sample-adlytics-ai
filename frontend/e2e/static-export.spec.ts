@@ -413,6 +413,13 @@ test('/retention/ renders monthly, quarterly and status states with blocking acc
   await expect(page.locator('.retention-cell.not_yet > .retention-status').first()).toBeVisible();
   expect(bodies[0]).toEqual({ session_id: expect.any(String) });
   expect(accepts[0]).toBe('application/vnd.adlytics.presentation-v2+json');
+  // R2-11: at 1440 px the three served end labels show and none runs past the curve's card.
+  await page.setViewportSize({ height: 900, width: 1440 });
+  const ends = await page.locator('.retention-curve').first().evaluate((card) => {
+    const edge = card.getBoundingClientRect().right;
+    return [...card.querySelectorAll('.end-labels text')].map((label) => label.getBoundingClientRect()).filter((box) => box.width > 0).map((box) => box.right <= edge);
+  });
+  expect(ends).toEqual([true, true, true]);
 
   const screenshotDir = process.env.UI_SCREENSHOT_DIR;
   const axeClean = async () => {
@@ -1408,6 +1415,23 @@ test('redesign keyboard walk reaches the shell, scope bar, menu, chart and dialo
   await expect(plot.locator('.readout')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(plot.locator('.readout')).toHaveCount(0);
+  // The scope bar's window control: Tab reaches the checked option, and its ring is drawn on the
+  // option itself, because the radio inside it is transparent.
+  expect((await page.goto('/new-customers/'))?.ok()).toBe(true);
+  await expect(page.getByRole('heading', { level: 1, name: 'New customers' })).toBeVisible();
+  await page.getByRole('button', { name: 'Ask about this page' }).focus();
+  let onRadio = false;
+  for (let index = 0; index < 20 && !onRadio; index += 1) {
+    await page.keyboard.press('Tab');
+    onRadio = await page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.type === 'radio');
+  }
+  expect(onRadio, 'Tab reaches the window control').toBe(true);
+  expect(await page.evaluate(() => {
+    const option = document.activeElement?.closest('.seg-opt');
+    if (option === null || option === undefined || !option.matches(':has(input:focus-visible)')) return false;
+    const style = getComputedStyle(option);
+    return style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) > 0;
+  }), 'the focused window option shows its ring').toBe(true);
   // An insight dialog opens from the keyboard and returns focus to its opener on Escape.
   expect((await page.goto('/retail-health/'))?.ok()).toBe(true);
   await expect(page.getByRole('heading', { level: 1, name: 'Retail health' })).toBeVisible();

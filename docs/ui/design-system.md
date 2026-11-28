@@ -158,7 +158,8 @@ focus. An absent tile reads "Not available" with the served reason on `--card-ra
   "Forecast". Scorecard and New customers build the text from the served period and prior period
   like every other page; their served scope sentence, which carries a calendar period's "No
   comparison" note, sits under the bar as its note.
-- A control has a visible caption over it: "Window", "Channel", Demand forecast's "Weeks".
+- A control has one visible caption over it: "Window", "Channel", Demand forecast's "Weeks". The
+  window control draws its own "Window"; the scope bar adds a caption only to a control with none.
 - **Window control:** one segmented `radiogroup`; option label plus served dates; selected by fill,
   a 2 px accent bottom border and weight; an unavailable option at `--text-dim` with "Not available
   yet", never opacity. A served default checks no option (P1 interim until P2-01).
@@ -184,11 +185,16 @@ focus. An absent tile reads "Not available" with the served reason on `--card-ra
   in "Show exact values". Plot 240 px at a 720 px container and up, 180 px below.
 - Series in `--data-*`, prior dashed `--data-prior`. With a prior series, or Retention's three
   lines, and a card wider than 560 px the legend hides and end labels sit right of the plot (R2-11).
+  Retention's label column is as wide as its longest served label, up to 45% of the chart, so no
+  label runs past the card.
 - Reach's overlap bar and group swatches use `--data-1` to `--data-3`, with a texture on the
   overlap segment; Retention's lines use the same three with a dash each. Neither uses `--ai`.
 - **Read-out:** the plot is one tab stop (`role="group"`, named by the title). Left, Right, Home and
   End move a guide; one polite line per move reads the date and each series' served value or "Not
-  available"; Escape hides it.
+  available"; Escape hides it. Its help names the exact values table only where the page renders
+  one; Retail health's trend has none.
+- A grain control shows only where the reader can choose between served grains; Campaigns'
+  portfolio chart has one served grain and shows none.
 
 ### 6.6 Insight cards
 
@@ -222,9 +228,10 @@ focus. An absent tile reads "Not available" with the served reason on `--card-ra
   now" with "Try again in a moment."
 - **Not found:** the hubs as link cards with their questions.
 - **Skeletons** draw the template (header, scope bar, tiles, one chart). `main` is `aria-busy` while
-  the page loads, with one polite "Loading {tab}…" line.
+  any part of the page loads, with one polite "Loading {tab}…" line.
 - **Growth check settles per source** (R2-2): each of its four bands renders when its source settles;
-  a pending band keeps its own skeleton and `aria-busy`; the page error shows only when all four fail.
+  a pending band keeps its own skeleton and `aria-busy`, and `main` stays busy until all four settle;
+  the page error shows only when all four fail.
 
 ## 7. Money on tiles and answers
 
@@ -257,8 +264,9 @@ The browser checks are two e2e tests in `frontend/e2e/static-export.spec.ts`:
   sideways scroll and the scope bar's bounds, and checks that the stacked bar has no blank band.
 - "redesign keyboard walk reaches the shell, scope bar, menu, chart and dialog with visible focus":
   it Tabs through Growth check and checks a focus indicator at every stop. It also opens and
-  closes the account menu from the keyboard, reads a chart plot with the arrow keys, and opens and
-  closes an insight dialog with focus returned.
+  closes the account menu from the keyboard, reads a chart plot with the arrow keys, Tabs to New
+  customers' window control and checks the ring on the focused option, and opens and closes an
+  insight dialog with focus returned.
 
 Dev conformance at the [ADR-118](../decisions/adr-118-render-every-page-from-one-set-of-shared-patterns-and-extended-tokens.md)
 widths plus 390 px still decides when a page is done.

@@ -24,7 +24,7 @@ import { PresetStepContext, type PresetStep } from './NextStepContext';
 import { PageGenerationContext } from './EvidenceStatusSheet';
 import { PageAbsence } from './PageAbsence';
 import { PageError } from './StatePanels';
-import { controlScope, SCOPE_WINDOW_CAPTION, ScopeBar, type ScopeParts } from './ScopeBar';
+import { controlScope, ScopeBar, type ScopeParts } from './ScopeBar';
 import { TemporalControl } from './TemporalControl';
 
 export interface V2ChildRouteAdapter<Parent, Child, Command> {
@@ -245,6 +245,9 @@ export function PresentationV2RouteController<
   const [retainedTemporal, setRetainedTemporal] = useState<AnyTemporalControl | null>(null);
   // Retained beside the window so the footnote keeps the served build time while a new window loads.
   const [retainedGeneration, setRetainedGeneration] = useState<PageGenerationV1 | undefined>(undefined);
+  // Design §5.11: true from a part-by-part load's first emission until its promise settles, so
+  // the page stays busy while any part is still loading after the first one renders.
+  const [partsPending, setPartsPending] = useState(false);
   // ADR-125: the entity a window change should re-open once the parent re-serves, and the one
   // it closed because no single row matched. Refs only ever change in effects and handlers.
   const [reopenChild, setReopenChild] = useState<Child | null>(null);
@@ -357,11 +360,18 @@ export function PresentationV2RouteController<
         if (!current()) return;
         if (first) {
           first = false;
+          setPartsPending(true);
           accept(parent);
           return;
         }
         setState((shown) => (shown.kind === 'parent_ready' ? parentReady(parent) : shown));
-      }).catch(fail);
+      }).then(
+        () => { if (current()) setPartsPending(false); },
+        (error: unknown) => {
+          if (current()) setPartsPending(false);
+          fail(error);
+        },
+      );
     }
 
     return () => {
@@ -512,14 +522,15 @@ export function PresentationV2RouteController<
   const temporal = parent === null ? retainedTemporal : adapter.temporal(parent);
   const generation = parent === null ? retainedGeneration : adapter.generation?.(parent);
   const loading = state.kind === 'parent_loading';
-  // Design §5.11: the main region is busy while the page loads; the skeleton's own status line
-  // announces "Loading {tab}" once. The shell owns `main`, so the flag is set on it here.
+  // Design §5.11: the main region is busy while any part of the page loads; the skeleton's own
+  // status line announces "Loading {tab}" once. The shell owns `main`, so the flag is set on it here.
+  const busy = loading || (partsPending && state.kind === 'parent_ready');
   useEffect(() => {
-    if (!loading) return undefined;
+    if (!busy) return undefined;
     const main = document.getElementById('main-content');
     main?.setAttribute('aria-busy', 'true');
     return () => main?.removeAttribute('aria-busy');
-  }, [loading]);
+  }, [busy]);
   const windowControls = temporal === null || adapter.renderTemporalControl === false || !('presets' in temporal) ? null : (
     <TemporalControl
       control={temporal}
@@ -584,7 +595,6 @@ export function PresentationV2RouteController<
   const scopeLabel = scope?.label ?? (scope?.windowText !== undefined ? undefined : fromControl?.label);
   const scopeBar = scope === null && control === null && (windowText === null || windowText === undefined) ? null : <ScopeBar
     control={control}
-    controlLabel={windowControls === null || windowControls === undefined ? undefined : SCOPE_WINDOW_CAPTION}
     filters={scope?.filters}
     freshness={scope?.freshness}
     label={scopeLabel}

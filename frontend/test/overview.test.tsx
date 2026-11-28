@@ -70,6 +70,10 @@ test('every band renders its own served source, with the answer from served stri
   assert.ok(within(tiles).getByText('Ad spend as a share of shipped sales'));
   assert.ok(container.querySelector('[data-slot="ov-chart-spend"] svg'));
   assert.ok(container.querySelector('[data-slot="ov-chart-retail"] svg'));
+  // Design §6.1: each chart keeps "Show exact values", every cell a served value in its currency.
+  const spendValues = within(container.querySelector('[data-slot="ov-chart-spend"]') as HTMLElement).getByRole('table', { name: 'Daily ad spend, exact values' });
+  const spendCells = [...spendValues.querySelectorAll('tbody td')].map((cell) => cell.textContent ?? '');
+  assert.ok(spendCells.length > 0 && spendCells.every((text) => text.endsWith(' USD')), spendCells.join('|'));
   // New customers by channel: each served share, never a total row.
   const ntb = [...container.querySelectorAll('.ov-ntb tbody tr')].map((row) => row.textContent);
   assert.equal(ntb.length, 4);
@@ -210,13 +214,20 @@ function page() {
 }
 const busy = (container: HTMLElement, selector: string) => container.querySelector(selector)?.getAttribute('aria-busy') === 'true';
 test('Retail health settling first renders its band while the other three keep their busy skeletons', async () => {
+  const main = document.createElement('main');
+  main.id = 'main-content';
+  document.body.append(main);
   const held = holdSources();
   const { container } = page();
   await waitFor(() => assert.equal(held.size, 4));
+  assert.equal(main.getAttribute('aria-busy'), 'true');
   assert.equal(container.querySelector('[data-slot="ov-tile-retail"]') === null, true);
   await serve(held, 'retail-health');
   await waitFor(() => assert.ok(container.querySelector('[data-slot="ov-tile-retail"]') !== null));
+  // Design §5.11: the page stays busy while any source is still loading.
+  assert.equal(main.getAttribute('aria-busy'), 'true');
   assert.ok(container.querySelector('[data-slot="ov-chart-retail"] svg') !== null);
+  assert.ok(within(container.querySelector('[data-slot="ov-chart-retail"]') as HTMLElement).getByRole('table', { name: 'Daily shipped sales, exact values' }));
   assert.equal(busy(container, '[data-slot="ov-chart-retail"]'), false);
   // Scorecard (three tiles), Campaigns (the spend chart) and New customers keep their skeletons.
   assert.equal(container.querySelectorAll('.ov-tiles > .tile[aria-busy="true"]').length, 3);
@@ -230,8 +241,11 @@ test('Retail health settling first renders its band while the other three keep t
   assert.equal(busy(container, '[data-slot="ov-chart-spend"]'), false);
   assert.equal(screen.queryByRole('alert') === null, true);
   await serve(held, 'scorecard');
+  assert.equal(main.getAttribute('aria-busy'), 'true');
   await serve(held, 'new-customers');
   await waitFor(() => assert.equal(container.querySelectorAll('[aria-busy="true"]').length, 0));
+  await waitFor(() => assert.equal(main.hasAttribute('aria-busy'), false));
+  main.remove();
   assert.ok(within(container.querySelector('.ov-tiles') as HTMLElement).getByText('3.96×'));
   assert.equal(container.querySelectorAll('.ov-ntb tbody tr').length, 4);
 });

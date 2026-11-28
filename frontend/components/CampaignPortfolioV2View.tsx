@@ -410,9 +410,6 @@ function PortfolioTrend({ artifact }: { readonly artifact: CampaignPortfolioArti
         {offered.length < 2 ? null : <div className="seg" role="group" aria-label="Portfolio trend metric">
           {offered.map((name) => <button key={name} type="button" aria-pressed={selected === name} onClick={() => setSelected(name)}>{label(name)}</button>)}
         </div>}
-        <div className="seg" role="group" aria-label="Available chart grain">
-          <button type="button" aria-pressed="true">{trend.grain[0]}</button>
-        </div>
       </div>
     </div>
     <SeriesChart

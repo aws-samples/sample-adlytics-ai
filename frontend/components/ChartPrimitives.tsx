@@ -77,7 +77,7 @@ export function ChangeChip({ change }: { readonly change: Change | null }) {
 /* ---------- charts: every plotted number is a returned server value ---------- */
 
 /** A null value is a typed-absent day (ADR-087): the line breaks there instead of reading 0. */
-type ChartValue = number | string | null;
+export type ChartValue = number | string | null;
 
 interface ChartSeries {
   readonly kind: 'current' | 'prior';
@@ -142,7 +142,9 @@ function SeriesRun({ className, layoutPoints }: { readonly className: string; re
 /** The series' names, in the legend, the end labels and the point read-out. */
 const SERIES_NAMES = { current: 'Current window', prior: 'Aligned prior window' } as const;
 /** How the plot's point read-out is used, for its `aria-describedby`. */
-export const CHART_READOUT_HELP = 'Use the Left and Right arrow keys to read each value. Home and End jump to the first and last. The exact values table lists every value.';
+export const CHART_READOUT_HELP = 'Use the Left and Right arrow keys to read each value. Home and End jump to the first and last.';
+/** The help's last sentence, only where the call site renders the chart's exact values table (§5.6). */
+export const CHART_TABLE_HELP = 'The exact values table lists every value.';
 /** The least gap, in percent of the plot's height, between two end labels. */
 const END_LABEL_GAP = 12;
 
@@ -170,14 +172,16 @@ function endLabels(series: readonly ChartSeries[], y: (value: number) => number)
  * move a guide and a read-out of each series' served value, mirrored one line per move in a polite
  * live region; Escape hides it. With a prior, a card wider than 560 px labels the line ends and
  * hides the legend; at 560 px or less the legend shows (container query, R2-11). Positions are SVG
- * attributes and classes, never a style attribute (CSP).
+ * attributes and classes, never a style attribute (CSP). `valuesTable` is false where the call
+ * site renders no exact values table, so the help doesn't point at one.
  */
-export function SeriesChart({ ariaLabel, currencyCode, current, dates, kind, prior, zeroBased = false }: {
+export function SeriesChart({ ariaLabel, currencyCode, current, dates, kind, prior, valuesTable = true, zeroBased = false }: {
   readonly ariaLabel: string;
   readonly currencyCode: string | null;
   readonly current: readonly ChartValue[];
   readonly dates: readonly string[];
   readonly kind: ValueKind;
+  readonly valuesTable?: boolean;
   readonly prior?: readonly ChartValue[];
   readonly zeroBased?: boolean;
 }) {
@@ -245,7 +249,7 @@ export function SeriesChart({ ariaLabel, currencyCode, current, dates, kind, pri
           {rows.map((row) => <span className="r" key={row.kind}><i className={row.kind === 'prior' ? 'sw prior' : 'sw'} />{SERIES_NAMES[row.kind]}: <b>{row.text}</b></span>)}
         </div>}
         <span className="sr-only" aria-live="polite">{live}</span>
-        <span className="sr-only" id={helpId}>{CHART_READOUT_HELP}</span>
+        <span className="sr-only" id={helpId}>{valuesTable ? `${CHART_READOUT_HELP} ${CHART_TABLE_HELP}` : CHART_READOUT_HELP}</span>
       </div>
       {ends.length > 1 ? <svg className="end-labels" aria-hidden="true" focusable="false">
         {ends.map((end) => <g key={end.kind}>

@@ -218,6 +218,7 @@ function RetailTrend({ artifact }: { readonly artifact: RetailHealthArtifact }) 
       dates={artifact.trend.map((point) => point.date)}
       kind={kind}
       prior={trendSeries(artifact, selected, 'prior')}
+      valuesTable={false}
       zeroBased
     />
   </section>;

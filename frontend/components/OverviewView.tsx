@@ -10,7 +10,7 @@ import { useId, type ReactNode } from 'react';
 
 import { SCOPE_CURRENT_PERIOD, scopeWindowText, type ScopeParts } from './ScopeBar';
 import { AnswerSentence } from './AnswerSentence';
-import { ChangeChip, SeriesChart } from './ChartPrimitives';
+import { ChangeChip, numberText, SeriesChart, type ChartValue } from './ChartPrimitives';
 import { CoverageProvider, TileAbsence, TileChange } from './Coverage';
 import { useVisibleTabs } from './NextStepContext';
 import { CAMPAIGN_ABSENCE_TITLE } from './CampaignRouteAdapter';
@@ -156,6 +156,34 @@ function Tiles({ retail, scorecard }: { readonly retail: OverviewSources['retail
   </EvenGrid>;
 }
 
+/**
+ * Design §5.6 and §6.1: a chart's "Show exact values", one row a served date, each cell the served value
+ * at its exact scale. Nothing is totalled or rounded here.
+ */
+function ExactValues({ columns, currencyCode, dates, series, title }: {
+  readonly columns: readonly string[];
+  readonly currencyCode: string | null;
+  readonly dates: readonly string[];
+  readonly series: readonly (readonly ChartValue[])[];
+  readonly title: string;
+}) {
+  return <details className="exact">
+    <summary>Show exact values</summary>
+    <div className="scroll" tabIndex={0}>
+      <table>
+        <caption className="sr-only">{title}, exact values</caption>
+        <thead><tr><th scope="col">Date</th>{columns.map((column, index) => <th scope="col" key={index}>{column}</th>)}</tr></thead>
+        <tbody>{dates.map((date, index) => <tr key={date}>
+          <th scope="row">{formatIsoDate(date)}</th>
+          {series.map((values, column) => {
+            const value = values[index];
+            return <td key={column}>{value === null || value === undefined || value === '' ? '—' : numberText(value, 'currency', currencyCode)}</td>;
+          })}
+        </tr>)}</tbody>
+      </table>
+    </div>
+  </details>;
+}
 function SpendChart({ source }: { readonly source: OverviewSources['campaigns'] }) {
   const headingId = useId();
   const served = source.kind === 'served' && source.presentation.kind === 'parent' ? source.presentation.artifact : null;
@@ -175,6 +203,13 @@ function SpendChart({ source }: { readonly source: OverviewSources['campaigns'] 
           dates={trend.points.map((point) => point.date)}
           kind="currency"
           zeroBased
+        />
+        <ExactValues
+          columns={[windowText(trend.period)]}
+          currencyCode={trend.units.spend.currency_code}
+          dates={trend.points.map((point) => point.date)}
+          series={[trend.points.map((point) => point.spend)]}
+          title="Daily ad spend"
         />
       </>}
   </section>;
@@ -197,6 +232,13 @@ function RetailChart({ source }: { readonly source: OverviewSources['retail'] })
           kind="currency"
           prior={trendSeries(rh, 'retail_revenue_shipped', 'prior')}
           zeroBased
+        />
+        <ExactValues
+          columns={[windowText(rh.period), `Prior ${windowText(rh.prior_period)}`]}
+          currencyCode={rh.trend[0]?.current[0]?.units.currency_code ?? null}
+          dates={rh.trend.map((point) => point.date)}
+          series={[trendSeries(rh, 'retail_revenue_shipped', 'current'), trendSeries(rh, 'retail_revenue_shipped', 'prior')]}
+          title="Daily shipped sales"
         />
       </>}
   </section>;
