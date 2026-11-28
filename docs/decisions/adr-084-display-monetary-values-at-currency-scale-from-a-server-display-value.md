@@ -42,12 +42,23 @@ displayed monetary figure comes from it.**
 5. **The browser formats and never rounds.** It checks that a currency `display_value` is a
    canonical two-place decimal and that every other value carries `null`, then groups digits and
    appends the ISO code. It never re-derives the rounding.
+   > **Amended 2026-11-28 (owner decision S5, SaaS redesign phase 1).** Stat tiles and answer
+   > sentences show money in whole currency units. The browser rounds the exact served `value`
+   > once, half up to zero places (`formatMoneyWhole` in `frontend/lib/exact-format.ts`, BigInt
+   > decimal arithmetic, never through the two-place `display_value`), so no figure is rounded
+   > twice. Per-unit metrics keep the two-place `display_value` (`PER_UNIT_MONEY`: average order
+   > value, average selling prices, costs per buyer, purchase, reach, click and thousand
+   > impressions, and revenue per exposed shopper and per page view), as does a return "for every
+   > 1 USD spent". Tables, dialogs, metric focus and the exact-values disclosures keep two places;
+   > a whole-unit tile carries its two-place value in its pop-up. The list and the rule live in
+   > the [design system](../ui/design-system.md#7-money-on-tiles-and-answers).
 6. **Exact values stay exact.** The exact-values disclosures, the retail reconciliation
    discrepancy, and stored derived values keep their own scale and their own `ROUND_HALF_EVEN`.
    The display rounding is terminal: nothing sums or re-derives a display value.
 ## Consequences
 - Tiles, tables, the delivery evidence table, the focus head, facts, and drivers, and the
   movers cards show two places. The exact-values disclosures beside them still show four.
+  From 2026-11-28 tiles show whole units except per-unit metrics (decision 5 amendment).
 - **Tolerant canonical decode.** The domain decoders rebuild each artifact and refuse any
   difference from the re-encoded bytes. A retained body written before this change carries no
   `display_value`, so the rule is: a body in which no metric value carries the key decodes and

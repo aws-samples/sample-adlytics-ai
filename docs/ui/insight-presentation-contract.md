@@ -49,15 +49,17 @@ Rules every state shares:
   and shifts the tiles when narration arrives. Cards live either in a dedicated insight
   row (Campaign Portfolio) or as a full-width row below their section's tiles
   (Retail health), with a reserved minimum height so arrival never causes layout shift.
-- **Uniform geometry:** insight cards follow the workspace one-row-per-card-group rule
-  ([Decision Workspace UI](README.md) §5: one full-width row of equal columns, equal
-  stretched heights, wrapping by viewport only), with two insight-specific additions.
+- **Uniform geometry:** insight cards follow the workspace even-grid rule
+  ([Decision Workspace UI](README.md) §5, thresholds in the
+  [design system](design-system.md#4-even-grids); it replaced the one-row rule on
+  2026-11-28), with two insight-specific additions.
   Less content never means a smaller card: an absence card occupies exactly the shape of
   a filled card, with its tag at the top and its served reason in the body position the
   narration would hold. And card body text — narration and served reasons alike — is
   clamped at five lines so one nondeterministic body cannot blow out the row; the card's
   insight dialog always carries the full text, so clamping never hides words the customer
-  cannot reach.
+  cannot reach. From 2026-11-28 (R2-1) only a card with "Read more" clamps; a card without an
+  insight dialog shows its full text.
 - The metric-focus dialog's prompted interpretation slot renders its absences under this
   contract too: the served reason verbatim with the treatment its served class selects,
   superseding the generic fallback line the metric-focus contract previously mandated for
@@ -184,9 +186,10 @@ object per kind, and an optional key is absent, never null:
 
 ## 3. Clickable cards and the insight-focus dialog
 
-Every insight card is clickable, exactly like the metric tiles: an invisible full-card button
-whose accessible name is "Open the insight view for {purpose}", focus-visible ring, Escape
-returns focus to the opening card. The dialog reuses the metric-focus visual language (scrim,
+Every insight card that opens the insight dialog shows a visible "Read more" button
+(`aria-haspopup="dialog"`) whose accessible name is "Read more about {title}", quiet cards
+included; it replaced the invisible full-card button on 2026-11-28 (R2-1). Focus-visible ring;
+Escape returns focus to the button. The dialog reuses the metric-focus visual language (scrim,
 inert page, ‹ › hops between the page's insight slots without closing) and renders per state:
 
 | Card state | Dialog body |

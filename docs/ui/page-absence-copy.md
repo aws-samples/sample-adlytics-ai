@@ -115,6 +115,11 @@ persistent status region announces it ([temporal contract §6](temporal-control-
 
 ## Browser rows
 
+From 2026-11-28 `PageIssue` shows a PI row inside the page-error frame the
+[design system](design-system.md#68-states-and-loading) owns: "We couldn't load {tab}", the row's
+text, then "Try again". The invariant page issue there reads "Try again in a moment." (was "This
+page cannot be shown safely right now."). PI-DOMAIN's text is unchanged.
+
 ### PI-DOMAIN
 
 - Surface: every v2 page (browser fallback)

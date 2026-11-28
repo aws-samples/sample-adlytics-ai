@@ -18,8 +18,9 @@ headline figures for one window and points into the hubs. This document covers n
 boundaries, placement and page changes. Server contracts live in the ADRs, and the build order in
 [Delivery slices](delivery-slices.md).
 
-Out of scope: phone width, which the owner ruled out on 2026-10-05, and anything that writes to
-Amazon. The platform is read-only.
+Out of scope: anything that writes to Amazon. The platform is read-only. Phone width, ruled out on
+2026-10-05, is in scope from 2026-11-28: 390 px reflow is a gate (R2-10,
+[design system](../design-system.md#8-accessibility-and-the-390-px-gate)).
 
 ## 2. Hubs and tabs
 
@@ -28,8 +29,9 @@ Hubs and tabs are listed in navigation order. A hub with one visible tab has no 
 Tab questions (UI refresh 3.8, 2026-10-22): a page tab's `navigation.question` in
 `presentation/pages/v2/pages.yaml`, or a composed tab's `question` in `presentation/navigation.yaml`,
 is an optional customer question, the readout mockup's words verbatim. The route manifest carries it;
-the tab strip shows it under the tab label and the page shows it as its lead line in place of the tab
-description. It's navigation text only: no page context, artifact or bake carries it. From the same
+the page shows it once, as its lead line in place of the tab description. From 2026-11-28 (owner
+decision S2) the tab strip shows labels only, and each tab's question is a visually hidden description
+of its link (`aria-describedby`). It's navigation text only: no page context, artifact or bake carries it. From the same
 slice the Overview hub's one tab reads "Growth check".
 
 | Hub or group | Customer question | Tab and route | Tab description |
@@ -48,7 +50,8 @@ slice the Overview hub's one tab reads "Growth check".
 | Operations group (operators only) | "Is the data current, and are the prompts right?" | Prompt administration, `/admin/prompts/` | Version, check and activate the prompts that write insights |
 | | | Data pipeline status, `/admin/status/` | Whether each data feed is landing, and which pages are current |
 
-Global, on every page: a top bar with the Assistant toggle, Theme and Sign out; the assistant docked
+Global, on every page: a top bar with the Assistant toggle, Theme and an Account menu holding Sign
+out (owner decision S4, 2026-11-28); the assistant docked
 and open by default; and a real 404 page. The Alerts badge and inbox are designed but deferred,
 because the owner deferred the alert evaluator on 2026-10-07. Each tab with deterministic findings
 shows an "Also changed" section instead.
@@ -77,8 +80,8 @@ point to Repeat purchase by product. Each such link names the target's own dates
 
 | Width | Navigation | Assistant | Main column |
 |---|---|---|---|
-| 1420 px and wider (designed at 1440) | 232 px sidebar | Docked, 360 px default | Capped at 832 px |
-| 881 to 1419 px (designed at 1280) | 88 px labelled rail; the full label is the accessible name and a tooltip that stays while hovered or focused, until Escape | Docked, clamped so the main column keeps 448 px | 832 px at 1280 |
+| 1420 px and wider (designed at 1440) | 232 px sidebar; the active hub lists its tabs under it (owner decision S3, 2026-11-28) | Docked, 360 px default | Content capped at 1,180 px on every page (owner decision S1, 2026-11-28; was 832 px) |
+| 881 to 1419 px (designed at 1280) | 88 px labelled rail, hubs only; the full label is the accessible name and a tooltip that stays while hovered or focused, until Escape | Docked, clamped so the main column keeps 448 px | 832 px at 1280 |
 | Below 881 px (designed at 768) | Menu button opens a slide-out sheet with Theme and Sign out | Docked, fixed 320 px | About 448 px at 768 |
 
 ## 4. Keep, rework or retire
@@ -149,7 +152,8 @@ Applied under [ADR-124](../../decisions/adr-124-render-governed-data-and-retire-
 ## 6. Shared patterns
 
 The patterns, tokens and conformance rule are decided in
-[ADR-118](../../decisions/adr-118-render-every-page-from-one-set-of-shared-patterns-and-extended-tokens.md).
+[ADR-118](../../decisions/adr-118-render-every-page-from-one-set-of-shared-patterns-and-extended-tokens.md);
+the visual language as built from 2026-11-28 is the [design system](../design-system.md).
 The contracts behind them:
 
 | Pattern | Contract |
@@ -172,8 +176,9 @@ landmark order, h1 focus and `document.title` on a route change; sentence-case n
 
 1. Hub header and tab strip replace the "Portfolio overview" band; the scope band names the window.
 2. Shared date control, with disabled presets' reasons in place, and a new `30d` preset.
-3. A channel filter held in the URL: a segmented control at two or three options, a "Channel" select at
-   four or more.
+3. A channel filter held in the URL: a segmented control at five options or fewer when the content
+   column is 1,000 px or wider, a "Channel" select otherwise (2026-11-28,
+   [design system](../design-system.md#63-scope-bar-and-controls)).
 4. Under a multi-channel option: spend and impressions totals; purchases and ROAS as "Not added across
    channels" tiles with the reason "Choose a channel to see it."; a "By channel" table with a
    Scorecard pointer line; a "Delivery per channel" table; a spend-only trend.

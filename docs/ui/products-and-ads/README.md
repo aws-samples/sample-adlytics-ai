@@ -68,6 +68,8 @@ page-level absence on this tab ([upgrade behaviour](../preset-artifact-publisher
 ## 4. Copy
 Browser-owned (`PRODUCTS_AND_ADS_COPY`, `PRODUCTS_AND_ADS_LINES`): "Two systems side by side. They never
 add up or divide into each other."; "There's no return on ad spend per product, because ad spend isn't
-recorded per product."; a channel the row doesn't credit: "No credit served for this channel."; a
-row's own served ad `reason` reads as served. A part that fails to load or decode fails the whole tab
+recorded per product."; a row with no credit for the channel reads "Not credited" in both ad cells,
+with a pop-up holding the row's served ad `reason` as served, or "No credit served for this channel."
+when none is served; when every row shares one reason, one line under the table reads "Not credited:
+{reason}" (2026-11-28). A part that fails to load or decode fails the whole tab
 with its page issue, as any page request does; there is no per-row failure state.

@@ -29,7 +29,8 @@ Every figure is a served value. The view adds, ranks and recomputes nothing.
 | Can you rely on these? | `ov-trust-reconciled`, `ov-trust-through` | Retail health; each source | `reconciliation.{outcome,as_of}`; each served `period.end`, one line per date |
 
 The tab's label is "Growth check" and its question, "Is your advertising growing your business?", is the
-page's lead line from navigation (UI refresh 3.8), so the answer band carries no heading of its own.
+page's lead line from navigation (UI refresh 3.8), so the answer band carries no visible heading of
+its own; a visually hidden h2 "Answer" heads it (2026-11-28, F-21).
 
 The Overview reads one network card. With two marketplaces' cards it names none and the band points
 to the Scorecard.
@@ -44,4 +45,6 @@ for {window}: {served absence}".
 ## 4. States
 A band whose source request fails shows ABS-OV-1; a source served as `window_unavailable`, `empty` or
 `insufficient` shows that source's own text ([Page absence copy](../page-absence-copy.md)). The tab is
-never a page-level absence. The assistant reads the Scorecard's served page context.
+never a page-level absence. Each band renders as its source settles, and a pending band keeps its
+own skeleton and `aria-busy`; the page error shows only when all four requests fail (R2-2,
+2026-11-28). The assistant reads the Scorecard's served page context.

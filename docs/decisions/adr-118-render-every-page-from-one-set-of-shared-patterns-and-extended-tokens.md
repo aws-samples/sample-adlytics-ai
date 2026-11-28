@@ -25,11 +25,18 @@ mockups with real data.**
 1. **Tokens.** The token source is `frontend/app/globals.css` [repo: `frontend/app/globals.css:10-99`].
    It gains `--stroke-strong`, `--chart-prior-strong`, `--skel` and `--pill-soft`, and dark `--on-ai`
    becomes `#070b13`. Components never hard-code a colour, size or shadow. Text is never under 12 px.
+   > **Amended 2026-11-28 (owner decision S10, SaaS redesign phase 1).** Primary buttons use
+   > `--accent` with `--on-accent` text and `--accent-hover`; violet (`--ai`) marks AI-written
+   > content only (assistant answers, reading cards, deep analysis), and the dark `--on-ai` rule
+   > stays for those surfaces. The token block is now one `light-dark()` set with the scales the
+   > [design system](../ui/design-system.md#3-tokens) lists.
 2. **Shell.** Navigation follows [ADR-115](adr-115-organise-the-app-into-customer-question-hubs-from-one-navigation-file.md).
    The assistant is docked at every width and open by default. The floating launcher is removed, and
    the top-bar toggle is the only control. From 881 px its width is clamped so the main column never
    drops below 448 px, and "Narrower" and "Wider" buttons give a single-pointer alternative to
    dragging (WCAG 2.2 SC 2.5.7). Below 881 px it's fixed at 320 px.
+   > **Amended 2026-11-28 (owner decision S1).** The content column is capped at 1,180 px on every
+   > page (was 832 px, with Demand forecast at 1,180 px).
 3. **Landmarks and headings.** Skip link, then the header, then `nav` "Hubs", then `main`, then the
    labelled `aside` "Assistant", with a "Skip to assistant" link that shows on focus. The h1 is the tab
    name and takes focus on a route change. At 881 px and wider the top bar keeps the full crumb (hub,
@@ -39,6 +46,11 @@ mockups with real data.**
    every width, as the approved mockups show. A hub with one visible tab has no tab strip
    ([ADR-115](adr-115-organise-the-app-into-customer-question-hubs-from-one-navigation-file.md)
    decision 2) and no eyebrow.
+   > **Amended 2026-11-28 (R2-12 and owner decision S2).** The eyebrow shows whenever the tab label
+   > differs from the hub label, one-tab hubs included, and is omitted when they are equal; the
+   > crumb then shows one level. The tab strip shows labels only: the open tab's question shows
+   > once under the h1, and each tab's question is a visually hidden description of its link
+   > (`aria-describedby`).
 4. **Section order.** Scope band, headline, insights, "Also changed" (only while alerts are deferred),
    the primary table or visuals, then "About these figures". A section a tab doesn't have is skipped,
    never shown empty.
@@ -73,12 +85,17 @@ mockups with real data.**
     states at 1440, 1280, 1248, 1180, 1100, 1024, 1008, 881, 880 and 768 px in both themes, with zero
     axe violations, no sideways scrolling and no text under 12 px. Unit tests and mockup checks don't
     stand in for this.
+    > **Amended 2026-11-28 (R2-10).** 390 px joins the width list. Reflow with no sideways
+    > scroll at 390 px, full keyboard reach with visible focus, and WCAG 2.2 AA are mandatory
+    > gates; the local e2e test "redesign shell reflows at 390 px and is axe-clean" checks them
+    > at 1440 and 390 px in both themes ([design system](../ui/design-system.md#8-accessibility-and-the-390-px-gate)).
 
 ## Consequences
 
 - Every page changes visually, so each build slice carries a conformance check on dev
   ([Delivery slices](../ui/information-architecture/delivery-slices.md)).
-- Phone width stays out of scope, as the owner decided on 2026-10-05.
+- Phone width stays out of scope, as the owner decided on 2026-10-05. *Superseded 2026-11-28 by
+  R2-10: 390 px is a gate (decision 10 amendment).*
 - Screen reader output and the axe "incomplete" contrast results weren't checked on the mockups. The
   build checks stacked tables with VoiceOver in Safari. Full WCAG validation needs manual testing with
   assistive technologies and an expert review.
@@ -93,4 +110,5 @@ mockups with real data.**
 
 ## Review trigger
 
-Reopen when phone width comes into scope or a page needs a component outside this set.
+Reopen when a page needs a component outside this set. (Phone width came into scope on 2026-11-28;
+the decision 10 amendment covers it.)
