@@ -1005,7 +1005,7 @@ test('A landing hint past its TTL is refused: the arriving table starts on its f
   }
 });
 
-test('A campaign tile shows the two-place display value while its exact table keeps four places', () => {
+test('A campaign tile shows the total in whole units (S5) while its exact table keeps four places', () => {
   const detail = commandCenterDetail(days.map(() => '75459.6400'), days.map(() => '1.0000')) as unknown as {
     summary: { spend: Record<string, unknown> };
   };
@@ -1021,8 +1021,8 @@ test('A campaign tile shows the two-place display value while its exact table ke
     />,
   );
   const spendTile = Array.from(view.container.querySelectorAll('.detail-tiles .tile'))
-    .find((tile) => tile.querySelector('.k')?.textContent === 'Ad spend');
-  assert.equal(spendTile?.querySelector('.v')?.textContent, '75,459.64 USD');
+    .find((tile) => tile.querySelector('.k .t-l')?.textContent === 'Ad spend');
+  assert.equal(spendTile?.querySelector('.v')?.textContent, '75,460 USD');
   // The exact-values disclosure is unchanged: the served series at its own four places.
   assert.ok(view.container.querySelector('.campaign-command-center details.exact')?.textContent?.includes('75,459.6400 USD'));
 });
@@ -1140,7 +1140,7 @@ function missingSpendDayPayload(): Record<string, unknown> {
 test('A missing day withholds the change on the tile and row, names the covered days and opens the coverage sheet', async () => {
   const user = (await import('@testing-library/user-event')).default.setup();
   const view = portfolioView(parseCampaignPortfolioArtifact(missingSpendDayPayload()));
-  const spendTile = [...view.container.querySelectorAll('.tiles .tile')].find((tile) => tile.querySelector('.k')?.textContent === 'Ad spend')!;
+  const spendTile = [...view.container.querySelectorAll('.tiles .tile')].find((tile) => tile.querySelector('.k .t-l')?.textContent === 'Ad spend')!;
   // The figure shows over the days that arrived; its change is withheld, never zero or hidden.
   assert.ok(spendTile.textContent?.includes('1 day not yet sent.'));
   assert.equal(spendTile.querySelector('.basis')?.textContent, '6 of 7 days');
@@ -1150,7 +1150,7 @@ test('A missing day withholds the change on the tile and row, names the covered 
   assert.ok(absence.textContent?.startsWith('1 day not yet sent.'));
   assert.ok((spendTile.querySelector('.basis')!.compareDocumentPosition(absence) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
   assert.equal(spendTile.querySelector('.row .chg-absent'), null);
-  const purchasesTile = [...view.container.querySelectorAll('.tiles .tile')].find((tile) => tile.querySelector('.k')?.textContent === 'Attributed purchases')!;
+  const purchasesTile = [...view.container.querySelectorAll('.tiles .tile')].find((tile) => tile.querySelector('.k .t-l')?.textContent === 'Attributed purchases')!;
   assert.ok(purchasesTile.querySelector('.chg'));
   assert.equal(purchasesTile.querySelector('.basis'), null);
   // Each "See why" names its figure, unique on the page (M5-12).

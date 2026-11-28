@@ -435,15 +435,11 @@ button { font: inherit; }
 @container eg (min-width: 496px) { .eg-grid.cards:is(:has(> :nth-child(2):last-child), :has(> :nth-child(4):last-child), :has(> :nth-child(6):last-child), :has(> :nth-child(8):last-child), :has(> :nth-child(10):last-child), :has(> :nth-child(12):last-child), :has(> :nth-child(14):last-child), :has(> :nth-child(16):last-child)) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container eg (min-width: 752px) { .eg-grid.cards:is(:has(> :nth-child(3):last-child), :has(> :nth-child(6):last-child), :has(> :nth-child(9):last-child), :has(> :nth-child(12):last-child), :has(> :nth-child(15):last-child)) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container eg (min-width: 1008px) { .eg-grid.cards:is(:has(> :nth-child(4):last-child), :has(> :nth-child(8):last-child), :has(> :nth-child(12):last-child), :has(> :nth-child(16):last-child)) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-/* Grids not yet wrapped in EvenGrid follow the same rule against the main column, whose width is
-   the grid's plus the 48 px content gutter. Removed once every view renders EvenGrid. */
-:is(.tiles:not(.eg-grid, .delivery-short), .reach-tiles), :is(.narr-row, .scorecard .insights, .new-customers .insights, .audience-insights .insights, .reach-insights, .scorecard .ch-cards) { display: grid; gap: var(--space-4); align-items: stretch; grid-template-columns: minmax(0, 1fr); }
-.tiles:not(.eg-grid) { margin-top: 14px; }
+/* Card grids not yet wrapped in EvenGrid follow the same rule against the main column, whose
+   width is the grid's plus the 48 px content gutter. Removed once every card row renders EvenGrid
+   (item 8); every tile grid already does. */
+:is(.narr-row, .scorecard .insights, .new-customers .insights, .audience-insights .insights, .reach-insights, .scorecard .ch-cards) { display: grid; gap: var(--space-4); align-items: stretch; grid-template-columns: minmax(0, 1fr); }
 .narr-row { margin-top: 14px; }
-:is(.tiles:not(.eg-grid, .delivery-short), .reach-tiles):has(> :only-child) { grid-template-columns: minmax(0, 420px); }
-@container main (min-width: 468px) { :is(.tiles:not(.eg-grid, .delivery-short), .reach-tiles):is(:has(> :nth-child(2):last-child), :has(> :nth-child(4):last-child), :has(> :nth-child(6):last-child), :has(> :nth-child(8):last-child), :has(> :nth-child(10):last-child), :has(> :nth-child(12):last-child), :has(> :nth-child(14):last-child), :has(> :nth-child(16):last-child)) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@container main (min-width: 688px) { :is(.tiles:not(.eg-grid, .delivery-short), .reach-tiles):is(:has(> :nth-child(3):last-child), :has(> :nth-child(6):last-child), :has(> :nth-child(9):last-child), :has(> :nth-child(12):last-child), :has(> :nth-child(15):last-child)) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@container main (min-width: 948px) { :is(.tiles:not(.eg-grid, .delivery-short), .reach-tiles):is(:has(> :nth-child(4):last-child), :has(> :nth-child(8):last-child), :has(> :nth-child(12):last-child), :has(> :nth-child(16):last-child)) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @container main (min-width: 544px) { :is(.narr-row, .scorecard .insights, .new-customers .insights, .audience-insights .insights, .reach-insights, .scorecard .ch-cards):is(:has(> :nth-child(2):last-child), :has(> :nth-child(4):last-child), :has(> :nth-child(6):last-child), :has(> :nth-child(8):last-child), :has(> :nth-child(10):last-child), :has(> :nth-child(12):last-child), :has(> :nth-child(14):last-child), :has(> :nth-child(16):last-child)) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container main (min-width: 800px) { :is(.narr-row, .scorecard .insights, .new-customers .insights, .audience-insights .insights, .reach-insights, .scorecard .ch-cards):is(:has(> :nth-child(3):last-child), :has(> :nth-child(6):last-child), :has(> :nth-child(9):last-child), :has(> :nth-child(12):last-child), :has(> :nth-child(15):last-child)) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @container main (min-width: 1056px) { :is(.narr-row, .scorecard .insights, .new-customers .insights, .audience-insights .insights, .reach-insights, .scorecard .ch-cards):is(:has(> :nth-child(4):last-child), :has(> :nth-child(8):last-child), :has(> :nth-child(12):last-child), :has(> :nth-child(16):last-child)) { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
@@ -454,26 +450,36 @@ button { font: inherit; }
 @container main (min-width: 688px) { .tiles.detail-tiles.delivery-short { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /* ---------- KPI tiles ---------- */
-.tile, .reach-tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--elev-1); padding: 12px 14px 10px; position: relative; min-width: 0; }
-.tile { cursor: pointer; }
+.tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--elev-1); padding: 12px 14px 10px; position: relative; min-width: 0; }
+/* A tile grid sits under whatever precedes it in its section. */
+.eg:has(> .eg-grid.tiles):not(:first-child) { margin-top: var(--space-3); }
 .tile .k { font-size: var(--size-caption); font-weight: 600; color: var(--text-dim); display: flex; justify-content: space-between; align-items: center; }
 .tile .v { font-size: var(--size-figure); font-weight: 700; font-variant-numeric: tabular-nums; margin: 3px 0 1px; }
 .tile .prior { font-size: var(--size-caption); color: var(--text-dim); font-variant-numeric: tabular-nums; }
-.tile .row { display: flex; justify-content: space-between; align-items: end; gap: 6px; flex-wrap: wrap; }
-.tile .row > div { min-width: 0; }
 .tile .ask { position: absolute; inset: 0; opacity: 0; border: 0; background: none; cursor: pointer; color: transparent; }
+.tile .ask:disabled { cursor: not-allowed; }
 .tile .ask:focus-visible { opacity: 1; outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--radius-lg); }
-.tile::after {
-  content: "open ↗"; position: absolute; top: 9px; right: 11px; font-size: var(--size-caption); color: var(--accent); opacity: 0; transition: opacity var(--motion-fast) var(--ease-standard);
-}
-.tile:hover::after, .tile:focus-within::after { opacity: 1; }
+/* Stat tile (design-system §5.3): a reserved two-line label area so values line up, the value on
+   one line, the change chip on its own line, then comparison and basis; tiles in a row share one
+   height with their content at the top. An opener tile is one button with a chevron on hover and
+   focus; its info pop-up, when it has one, sits above the cover button. */
+.stat-tile { display: flex; flex-direction: column; gap: var(--space-1); }
+.stat-tile .k { min-height: 32px; align-items: flex-start; gap: var(--space-1); }
+.stat-tile .k .t-l { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.stat-tile .k .infotip { position: relative; z-index: 1; }
+.stat-tile .v { white-space: nowrap; margin: 0; }
+.stat-tile .t-chg { display: block; }
+.stat-tile .basis.clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.stat-tile .basis.reason { color: var(--text); }
+.stat-tile .foot { margin-top: auto; padding-top: var(--space-2); display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.stat-tile.opener { cursor: pointer; }
+.stat-tile .chev { position: absolute; top: var(--space-3); right: var(--space-3); color: var(--accent); opacity: 0; pointer-events: none; transition: opacity var(--motion-fast) var(--ease-standard); }
+.stat-tile.opener:hover .chev, .stat-tile.opener:focus-within .chev { opacity: 1; }
 .tile.static { cursor: default; }
-.tile.static::after, .tile.empty::after { content: none; }
 /* Absent and quiet states sit sunken on --card-raise with a solid border, never dashed. */
-.tile.empty, .tile.na, .reach-tile.absent, .reach-insight.absent { background: var(--card-raise); border-color: var(--line); box-shadow: none; }
-.tile.empty { cursor: default; }
-.tile.empty .v { color: var(--text-faint); font-size: var(--size-body); font-weight: 600; padding: 4px 0; }
-.tile.empty .prior { color: var(--text-faint); }
+.tile.na, .reach-insight.absent { background: var(--card-raise); border-color: var(--line); box-shadow: none; }
+.tile.na { cursor: default; }
+.tile.na .v { color: var(--text-dim); font-size: var(--size-body); font-weight: 600; padding: 4px 0; white-space: normal; }
 
 /* ---------- estate reach (ADR-071): roster filter and pagination ---------- */
 .estate-filter { position: relative; min-width: 240px; }
@@ -505,11 +511,11 @@ button { font: inherit; }
 .pager-page { font-variant-numeric: tabular-nums; color: var(--text-faint); }
 
 /* ---------- evidence status (ADR-072): served words for refused evidence ---------- */
-.tile.empty .see-why {
+.tile.na .see-why {
   font: inherit; font-size: var(--size-caption); color: var(--accent); background: var(--accent-soft);
   border: 0; border-radius: var(--radius-md); padding: 5px 12px; margin-top: 8px; cursor: pointer;
 }
-.tile.empty .see-why:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tile.na .see-why:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .tile.delivery-status { grid-column: 1 / -1; }
 /* ---------- coverage (ADR-119) and typed absence (ADR-118 decision 5) ---------- */
 .evidence-status .coverage-summary { font-size: var(--size-body-sm); color: var(--text); margin: 4px 0 0; }
@@ -743,7 +749,7 @@ details.exact th { color: var(--text-faint); font-weight: 600; }
 @keyframes turn { 100% { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
   .skel::after, .spin { animation: none; }
-  .tile::after, .tile .peek { transition: none; }
+  .stat-tile .chev, .tile .peek { transition: none; }
 }
 
 /* ---------- assistant panel: docked at every width, no launcher (ADR-118 decision 2) ---------- */
@@ -898,12 +904,10 @@ body.modal-open { overflow: hidden; }
 .sec-head { display: flex; align-items: baseline; gap: 10px; margin: 0 0 2px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
 .sec-head h2 { font-size: var(--size-body); color: var(--text); margin: 0; }
 .sec-head .sec-cap { font-size: var(--size-caption); color: var(--text-faint); }
-.metric-section .tiles { margin-top: 10px; align-items: start; gap: 8px; }
 .metric-section .tile { padding: 9px 12px 8px; }
 .metric-section .tile .k { font-size: var(--size-caption); }
 .metric-section .tile .v { font-size: var(--size-figure); margin: 2px 0 0; }
 .metric-section .tile .prior { font-size: var(--size-caption); line-height: 1.35; }
-.metric-section .tile .row { align-items: center; }
 .metric-section .narr-card { padding: 10px 12px; font-size: var(--size-body-sm); }
 .metric-section .narr-card p { margin: 6px 0; }
 .table-lead { margin: 0 0 12px; }
@@ -1096,7 +1100,6 @@ textarea.prompt-text:focus-visible { outline: 2px solid var(--ai); outline-offse
   .channel-select.narrow-only { display: inline-flex; }
 }
 @container main (max-width: 559px) { .channel-control, .channel-select, .channel-select select { width: 100%; } }
-.tile.not-added .v.na { font-size: var(--size-title); font-weight: 600; color: var(--text-dim); }
 .section-label { font-size: var(--size-body); font-weight: 600; margin: 0 0 4px; }
 .section-line { font-size: var(--size-body-sm); color: var(--text-dim); margin: 4px 4px 8px; }
 .legend-line { font-size: var(--size-caption); color: var(--text-dim); margin: 8px 4px 0; }
@@ -1149,12 +1152,8 @@ textarea.prompt-text:focus-visible { outline: 2px solid var(--ai); outline-offse
 /* ---------- Scorecard (Performance › Scorecard; docs/ui/scorecard/mockup.html) ---------- */
 .scorecard { display: flex; flex-direction: column; gap: 18px; margin-top: 10px; }
 .scorecard .section-head .note { font-size: var(--size-caption); color: var(--text-dim); }
-.scorecard .tile { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.scorecard .tile .prior { font-size: var(--size-caption); color: var(--text-dim); }
-.scorecard .tile .foot { margin-top: auto; padding-top: 6px; display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
-.scorecard .tile .reason { font-size: var(--size-caption); color: var(--text); }
-/* Which marketplace a retail tile measures, when the page shows two (G9A-6). */
-.scorecard .tile .market { font-size: var(--size-caption); font-weight: 600; color: var(--text-dim); }
+/* Which marketplace a tile measures, when the page shows two (G9A-6). */
+.tile .market { font-size: var(--size-caption); font-weight: 600; color: var(--text-dim); }
 /* Which marketplace an insight card or Also changed row narrates, when the page shows two (SC9A-GATE-001). */
 .scorecard .insight .market, .scorecard .also-changed .market, .scorecard .tag-channel .market { font-weight: 600; }
 /* An absent channel figure: the server's "Not available" and its reason, both visible (gate F1). */
@@ -1233,11 +1232,6 @@ textarea.prompt-text:focus-visible { outline: 2px solid var(--ai); outline-offse
 .new-customers { display: flex; flex-direction: column; gap: 18px; margin-top: 10px; }
 .new-customers h2[tabindex="-1"]:focus { outline: none; }
 .new-customers h2[tabindex="-1"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: var(--radius-sm); }
-.new-customers .tiles.two { margin-top: 0; }
-.new-customers .tile { display: flex; flex-direction: column; gap: 4px; min-width: 0; cursor: default; }
-.new-customers .tile::after { content: none; }
-.tile.na .v { font-size: var(--size-title); }
-.new-customers .tile .basis { font-size: var(--size-caption); color: var(--text-dim); }
 /* Six columns of served labels: a header wraps under width pressure, so no table scrolls sideways. */
 .new-customers table.dt thead th { white-space: normal; }
 @container main (min-width: 800px) { .new-customers table.dt td { white-space: nowrap; } }
@@ -1256,8 +1250,8 @@ textarea.prompt-text:focus-visible { outline: 2px solid var(--ai); outline-offse
 }
 .reach-section { gap: 10px; }
 .reach-section-line { color: var(--text); font-size: var(--size-body-sm); max-width: 72ch; }
-.reach-tile, .reach-insight { display: flex; flex-direction: column; gap: 7px; padding: 12px 14px; }
-.reach-tile h3, .reach-insight h3 { font-size: var(--size-title-sm); line-height: 1.4; }
+.reach-insight { display: flex; flex-direction: column; gap: 7px; padding: 12px 14px; }
+.reach-insight h3 { font-size: var(--size-title-sm); line-height: 1.4; }
 .reach-figure { display: inline-flex; flex-direction: column; gap: 2px; font-variant-numeric: tabular-nums; }
 .reach-value { font-weight: 700; }
 .reach-figure.absent .reach-value { font-size: var(--size-caption); color: var(--text-dim); }

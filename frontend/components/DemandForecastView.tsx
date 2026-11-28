@@ -53,6 +53,7 @@ import { AnswerSentence } from './AnswerSentence';
 import { seedAssistantQuestion } from './ChatPanel';
 import { DataTable, DtBody, DtCell, DtColumn, DtHead, DtRow, DtRowHeader } from './DataTable';
 import { DemandForecastAsinDetail } from './DemandForecastAsinDetail';
+import { EvenGrid } from './EvenGrid';
 import {
   DEMAND_FORECAST_NO_FORECAST_TITLE,
   DEMAND_FORECAST_READ_FAILED_TEXT,
@@ -682,7 +683,7 @@ function ProductRegion({ asin, backLabel, detail, list, onBack, onRetry, onRetry
 function ProductSkeleton() {
   return (
     <section className="df-skeleton" aria-busy="true" aria-label="Loading the product forecast">
-      <div className="tiles detail-tiles"><span className="skel card"/><span className="skel card"/><span className="skel card"/><span className="skel card"/></div>
+      <EvenGrid kind="tiles" className="detail-tiles"><span className="skel card"/><span className="skel card"/><span className="skel card"/><span className="skel card"/></EvenGrid>
       <span className="skel h-chart"/>
       <span className="skel table"/>
     </section>

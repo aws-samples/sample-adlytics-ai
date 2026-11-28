@@ -22,6 +22,7 @@ import { MetricFocusDialog, type MetricFocusSurface } from './MetricFocusDialog'
 import { useVisibleTabs } from './NextStepContext';
 import { RetailLeakTiles, RetailTileGroups, retailMetricLabel, retailValue } from './RetailTiles';
 import { ScorecardTile } from './ScorecardView';
+import { EvenGrid } from './EvenGrid';
 import { windowText } from '@/lib/answer';
 import { sourceIssueText, type OverviewSource } from '@/lib/overview';
 import type { ScorecardPresentation } from '@/lib/presentation-v2';
@@ -95,11 +96,12 @@ export function AdsBesideRetail({ ads }: { readonly ads: OverviewSource<Scorecar
   const tabs = useVisibleTabs();
   const scorecardTab = tabs.find((tab) => tab.tab_id === 'scorecard');
   const productsTab = tabs.find((tab) => tab.tab_id === 'products-and-ads');
-  const link = <>
-    {scorecardTab === undefined ? null : <a className="chip-link" href={scorecardTab.route}>{ADS_BESIDE_RETAIL_COPY.link}</a>}
+  // R2-6: the two link buttons sit below the tiles, as under "Where sales leak".
+  const link = scorecardTab === undefined && productsTab === undefined ? null : <div className="btn-row">
+    {scorecardTab === undefined ? null : <a className="btn" href={scorecardTab.route}>{ADS_BESIDE_RETAIL_COPY.link}</a>}
     {/* Readout A.9: the strip points to Products and ads, the one place ad credit meets each product. */}
-    {productsTab === undefined ? null : <a className="chip-link" href={productsTab.route}>{ADS_BESIDE_RETAIL_COPY.products}</a>}
-  </>;
+    {productsTab === undefined ? null : <a className="btn" href={productsTab.route}>{ADS_BESIDE_RETAIL_COPY.products}</a>}
+  </div>;
   const body = ads !== null && ads.kind === 'served' && ads.presentation.kind === 'parent' && ads.presentation.artifact.outcome === 'complete'
     ? ads.presentation.artifact
     : null;
@@ -110,17 +112,22 @@ export function AdsBesideRetail({ ads }: { readonly ads: OverviewSource<Scorecar
   else if (ads.kind === 'rejected') line = sourceIssueText('the Scorecard');
   else if (ads.presentation.kind === 'window_unavailable') line = ads.presentation.message;
   else if (card === null) line = ads.presentation.artifact.outcome_text ?? ads.presentation.artifact.scope_text;
+  // R2-6: an h2 with the served window as its caption, the tiles on the page grid (no wrapping
+  // card), then the links, as "Where sales leak".
+  const served = line === null && body !== null && card !== null;
   return <section className="metric-section rh-ads" aria-labelledby="retail-ads-heading" data-slot="rh-ads">
-    <div className="sec-head"><h2 id="retail-ads-heading">{ADS_BESIDE_RETAIL_COPY.heading}</h2></div>
-    {line !== null || body === null || card === null
-      ? <p className="footnote">{line}</p>
-      : <CoverageProvider status={body.evidence_status} subject="Scorecard">
-        <p className="footnote">{windowText(body.period)}</p>
-        <div className="scorecard"><div className="tiles two">
+    <div className="sec-head">
+      <h2 id="retail-ads-heading">{ADS_BESIDE_RETAIL_COPY.heading}</h2>
+      {served ? <span className="sec-cap">{windowText(body.period)}</span> : null}
+    </div>
+    {served
+      ? <CoverageProvider status={body.evidence_status} subject="Scorecard">
+        <EvenGrid kind="tiles">
           <ScorecardTile figure={card.spend} notAvailable={body.not_available_text} slot={`spend:${card.card_id}`} />
           {tacos === null ? null : <ScorecardTile figure={tacos.figure} notAvailable={body.not_available_text} slot={tacos.coverage_slot} />}
-        </div></div>
-      </CoverageProvider>}
+        </EvenGrid>
+      </CoverageProvider>
+      : <p className="footnote">{line}</p>}
     {link}
   </section>;
 }
@@ -161,9 +168,9 @@ export function RetailHealthSkeleton({ subject = 'retail health' }: { readonly s
   return <div role="status" aria-label={`Loading ${subject}`}>
     {[0, 1].map((section) => <div className="metric-section" aria-hidden="true" key={section}>
       <span className="skel h-label" />
-      <div className="tiles">
+      <EvenGrid kind="tiles">
         {[0, 1, 2, 3].map((item) => <div className="tile static" key={item}><span className="skel h-label" /><span className="skel h-value" /><span className="skel h-line short" /></div>)}
-      </div>
+      </EvenGrid>
     </div>)}
     <div className="panel" aria-hidden="true">
       <span className="skel h-label" />

@@ -19,7 +19,7 @@ import { ScopeBar } from '@/components/ScopeBar';
 import { CHANNEL_NEW_CUSTOMERS_ABSENT, SCORECARD_CARD_COPY, ScorecardControlsSkeleton, ScorecardSkeleton, ScorecardView, scorecardScope, whatChangedCards } from '@/components/ScorecardView';
 import { newCustomersPresentationV2, type NewCustomersPresentation } from '@/lib/presentation-v2';
 import newCustomers7d from './fixtures/new-customers-7d-v2.json';
-import { formatCurrency, formatRatio } from '@/lib/exact-format';
+import { formatCurrency, formatRatio, headlineMoney } from '@/lib/exact-format';
 import { bindingByRoute } from '@/lib/page-bindings';
 import { parsePresentationResultCalendarV2, scorecardPresentationV2 } from '@/lib/presentation-v2';
 import { PROVENANCE_READINGS } from '@/lib/provenance';
@@ -59,7 +59,7 @@ const NEW_CUSTOMERS: ManifestTab = {
 test('one card: the tiles are spend, its share of retail sales and networks; what changed skips the cards\' share sentences', () => {
   const artifact = artifactOf(weekly);
   const view = render(<ScorecardView artifact={artifact} />);
-  const tiles = [...view.container.querySelectorAll('[data-slot="sc-tiles"] .tile .k')].map((node) => node.textContent);
+  const tiles = [...view.container.querySelectorAll('[data-slot="sc-tiles"] .tile .k .t-l')].map((node) => node.textContent);
   assert.equal(tiles[0], 'Ad spend');
   assert.ok(tiles.includes('Ad spend as a share of shipped sales'));
   // The headline figure isn't repeated as a tile: the answer states it.
@@ -458,7 +458,11 @@ function servedFigures(artifact: NetworkScorecardArtifact | null): Set<string> {
     for (const [value, display] of [[figure.value, figure.display_value], [figure.prior_value, figure.prior_display_value]] as const) {
       if (value === null) continue;
       if (figure.format === 'percent') shown.add(ratePercentText(value));
-      else if (display !== null && figure.format === 'currency' && figure.currency_code !== null) shown.add(formatCurrency(display, figure.currency_code));
+      else if (display !== null && figure.format === 'currency' && figure.currency_code !== null) {
+        shown.add(formatCurrency(display, figure.currency_code));
+        // S5: a tile shows a money total in whole units, rounded once from the exact served value.
+        shown.add(headlineMoney(figure.metric, value, figure.currency_code, display));
+      }
       else if (display !== null) shown.add(formatRatio(display));
     }
   };
@@ -510,7 +514,7 @@ function renderRoute(fixture: unknown) {
 // Scorecard LLD "Browser-owned copy": the only words the browser writes on a served page.
 // Plus the glossary's customer labels for served metric labels (UI refresh D5).
 // The channel cards' words (UI refresh 2.3) are declared once in ScorecardView and the LLD.
-const ALLOWLIST = new Set(['Read more ›', '›', ...CUSTOMER_METRIC_LABELS, ...Object.values(SCORECARD_CARD_COPY), CHANNEL_NEW_CUSTOMERS_ABSENT]);
+const ALLOWLIST = new Set(['Read more ›', '›', 'Exact value:', ...CUSTOMER_METRIC_LABELS, ...Object.values(SCORECARD_CARD_COPY), CHANNEL_NEW_CUSTOMERS_ABSENT]);
 const WALKED = { absentCell, alsoChanged, defaultBody, emptyBody, modelSensitive, monthly, needsVendor, noCredit, noDsp, noPeriod, pending, twoAlsoChanged, twoMarketplaces, weekly };
 
 test('every visible text is exactly a string or figure its own response served, or allowlisted', () => {

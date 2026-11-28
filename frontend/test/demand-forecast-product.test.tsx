@@ -186,9 +186,11 @@ test('a forecast measure shows the answer, tiles, chart and dated forecast table
   assert.ok(await screen.findByText('Customers are likely to order 137 units of Fictional product 1 in the 13 weeks starting Nov 8, 2026.'));
   assert.ok(screen.getByText('Week of Jan 31, 2027'));
   assert.ok(screen.getByText('Likely 11'));
-  assert.ok(screen.getByText('Low 10 · High 12 · last week of the view'));
+  // A tile with a pop-up clamps its basis and repeats it in full in the pop-up (§5.3).
+  const bases = [...document.querySelectorAll('.tile .basis')].map((node) => node.textContent);
+  assert.ok(bases.includes('Low 10 · High 12 · last week of the view'));
   assert.ok(screen.getByText('9 of 13 weeks'));
-  assert.ok(screen.getByText('Made by the Chronos-2 forecasting model'));
+  assert.ok(bases.includes('Made by the Chronos-2 forecasting model'));
   assert.ok(screen.getByText('137 units'));
   assert.ok(screen.getByRole('img', { name: 'Units ordered by week for Fictional product 1, recent weeks Aug 9–Nov 1, 2026, forecast Nov 8, 2026–Jan 31, 2027' }));
   const table = screen.getByRole('table', { name: /^Forecast, 13 weeks starting Nov 8, 2026, units ordered/ });
@@ -210,7 +212,10 @@ test('the measure switch shows one measure at a time, money with its code', asyn
     ['Units ordered (demand)', 'Units shipped', 'Shipped revenue', 'Amazon wholesale cost']);
   assert.equal(within(measures).getByRole('button', { name: 'Units ordered (demand)' }).getAttribute('aria-pressed'), 'true');
   await userEvent.click(within(measures).getByRole('button', { name: 'Shipped revenue' }));
-  assert.ok(screen.getByText('16,048.50 USD'));
+  // S5: the tile reads the total in whole units; its exact value is in the tile's pop-up.
+  const total = [...document.querySelectorAll('.tile')].find((tile) => tile.querySelector('.k .t-l')?.textContent === 'Likely total');
+  assert.equal(total?.querySelector('.v')?.textContent, '16,049 USD');
+  assert.equal(total?.querySelector('.infotip-panel')?.textContent?.includes('Exact value: 16,048.50 USD'), true);
   const table = screen.getByRole('table', { name: /^Forecast, 13 weeks starting Nov 8, 2026, shipped revenue/ });
   assert.ok(within(table).getAllByText('1,234.50 USD').length > 0);
   assert.ok(screen.getByText('Shipped revenue for Fictional product 1 is likely to be 16,049 USD in the 13 weeks starting Nov 8, 2026.'));

@@ -20,6 +20,8 @@ import { metricLabel } from '@/lib/glossary';
 import { EvidenceDisclosure } from './PrecisionPrimitives';
 import { DataTable, DtBody, DtCell, DtColumn, DtHead, DtRow, DtRowHeader } from './DataTable';
 import { InsightFocusDialog, type InsightDialogSlot, type InsightFocusSurface } from './InsightFocusDialog';
+import { EvenGrid } from './EvenGrid';
+import { StatTile } from './StatTile';
 
 const NOT_AVAILABLE = 'Not available';
 /** Customer words for the identity spaces and the platform return (cross-cutting §2.1). */
@@ -132,14 +134,22 @@ function OverlapSection({ market, priorLabel }: { readonly market: ReachMarket; 
     <h2>Overlap between DSP and sponsored ads</h2>
     {overlap.state !== 'figures' ? <SectionState text={overlap.text ?? ''} /> : <>
       <p className="reach-section-line">{overlap.subtitle}</p>
-      <div className="reach-tiles">
-        {overlap.tiles.map((tile) => <article className={tile.current.absence === null ? 'reach-tile' : 'reach-tile absent'} key={tile.metric}>
-          <h3>{tile.label}</h3>
-          <Figure figure={tile.current} />
-          {tile.prior === null ? null : <PriorFigure figure={tile.prior} label={priorLabel} />}
-          <ChangeFigure change={tile.change} />
-        </article>)}
-      </div>
+      <EvenGrid kind="tiles">
+        {overlap.tiles.map((tile) => {
+          const prior = tile.prior === null ? null : <PriorFigure figure={tile.prior} label={priorLabel} />;
+          // An absent figure keeps its served prior and change lines after its reason.
+          return <StatTile
+            key={tile.metric}
+            absent={tile.current.absence === null ? null : tile.current.absence.text}
+            change={<ChangeFigure change={tile.change} />}
+            comparison={prior}
+            label={tile.label}
+            value={reachFigureText(tile.current)}
+          >
+            {tile.current.absence === null ? null : <>{prior}<ChangeFigure change={tile.change} /></>}
+          </StatTile>;
+        })}
+      </EvenGrid>
       <div className="reach-overlap-bar" role="img" aria-label="Overlap between DSP and sponsored ads">
         {overlap.groups.map((group) => <span
           aria-hidden="true"

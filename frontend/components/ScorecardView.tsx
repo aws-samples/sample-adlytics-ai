@@ -13,12 +13,14 @@ import { metricLabel } from '@/lib/glossary';
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 import { CoverageProvider, FigureChange, TileAbsence, TileChange } from './Coverage';
+import { EvenGrid } from './EvenGrid';
+import { StatTile } from './StatTile';
 import { DataTable, DtBody, DtCell, DtColumn, DtHead, DtRow, DtRowHeader } from './DataTable';
 import { InsightFocusDialog, type InsightDialogSlot, type InsightFocusSurface } from './InsightFocusDialog';
 import { InsightNextStepControl } from './InsightCard';
 import { useVisibleTabs } from './NextStepContext';
 import { SCORECARD_CHANNEL_SECTION } from '@/lib/insight-next-step';
-import { formatCurrency, formatRatePercent, formatRatio } from '@/lib/exact-format';
+import { formatCurrency, formatRatePercent, formatRatio, headlineMoney, headlineMoneyExact } from '@/lib/exact-format';
 import { adProductChannels, bindingByRoute, isCalendarPreset } from '@/lib/page-bindings';
 import type { NewCustomersPresentation } from '@/lib/presentation-v2';
 import type { StepOneRow } from '@/lib/new-customers';
@@ -59,25 +61,37 @@ export function ScorecardTile({ figure, notAvailable, slot, market = null, child
   readonly notAvailable: string;
   /** The served coverage slot that gates this figure's change (ADR-119). */
   readonly slot: string;
-  /** Anything the tile's foot carries beside the change, such as its link. */
+  /** Anything the tile carries after its basis, such as its link. */
   readonly children?: ReactNode;
 }) {
-  const value = figureText(figure);
-  const prior = figureText(figure, true);
-  return <div className={value === null ? 'tile na' : 'tile'}>
-    <span className="k">{metricLabel(figure.metric, figure.label)}</span>
-    {market === null ? null : <span className="market">{market}</span>}
-    <span className="v num">{value ?? notAvailable}</span>
-    {value === null ? <span className="reason">{figure.absence_text}</span> : null}
-    {prior === null || figure.prior_label === null ? null : <span className="prior">{figure.prior_label}: {prior}</span>}
-    <span className="basis">{figure.basis}</span>
-    {value === null ? null : <TileAbsence slot={slot} figure={metricLabel(figure.metric, figure.label)} />}
-    <div className="foot">
-      {/* The chip, or nothing while coverage withholds it: TileAbsence then says why, once. */}
-      {figure.change === null ? <span /> : <TileChange change={figure.change} slot={slot} />}
-      {children}
-    </div>
-  </div>;
+  const value = tileFigureText(figure);
+  const prior = tileFigureText(figure, true);
+  const label = metricLabel(figure.metric, figure.label);
+  const money = figure.format === 'currency' && figure.currency_code !== null && figure.value !== null && figure.display_value !== null;
+  return <StatTile
+    absent={value === null ? figure.absence_text ?? '' : null}
+    absentValue={notAvailable}
+    basis={figure.basis}
+    // The chip, or nothing while coverage withholds it: TileAbsence then says why, once.
+    change={figure.change === null ? null : <TileChange change={figure.change} slot={slot} />}
+    comparison={prior === null || figure.prior_label === null ? null : <>{figure.prior_label}: {prior}</>}
+    exact={money ? headlineMoneyExact(figure.metric, figure.value!, figure.currency_code!, figure.display_value) : null}
+    label={label}
+    market={market}
+    value={value}
+  >
+    {value === null ? null : <TileAbsence slot={slot} figure={label} />}
+    {children === undefined || children === null ? null : <div className="foot">{children}</div>}
+  </StatTile>;
+}
+/** A tile's value text (S5): a money total in whole units, a per-unit price and anything else as `figureText`. */
+function tileFigureText(figure: ScorecardFigure, prior = false): string | null {
+  const value = prior ? figure.prior_value : figure.value;
+  const display = prior ? figure.prior_display_value : figure.display_value;
+  if (figure.format === 'currency' && figure.currency_code !== null && value !== null && display !== null) {
+    return headlineMoney(figure.metric, value, figure.currency_code, display);
+  }
+  return figureText(figure, prior);
 }
 
 function NetworkCardSection({ artifact, card, highlight, notAvailable, several }: {
@@ -117,17 +131,17 @@ function NetworkCardSection({ artifact, card, highlight, notAvailable, several }
       </div>
     </details>
     {several ? <>
-      <div className="tiles two">
+      <EvenGrid kind="tiles">
         <ScorecardTile figure={selected.figure} notAvailable={notAvailable} slot={`headline:${card.card_id}`} />
         <ScorecardTile figure={card.spend} notAvailable={notAvailable} slot={`spend:${card.card_id}`} />
-      </div>
+      </EvenGrid>
       <RankingDisclosure card={card} highlight={highlight} notAvailable={notAvailable} several={several} headingId={headingId} />
-    </> : <div className="tiles three" data-slot="sc-tiles">
+    </> : <div data-slot="sc-tiles"><EvenGrid kind="tiles">
       {/* UI refresh 3.1 (readout A.2): the answer states the return, so the tiles are spend, its
           share of retail sales and the networks loaded, each from its served row. */}
       <ScorecardTile figure={card.spend} notAvailable={notAvailable} slot={`spend:${card.card_id}`} />
       <RetailTiles artifact={artifact} notAvailable={notAvailable} />
-    </div>}
+    </EvenGrid></div>}
   </section>;
 }
 
@@ -398,13 +412,15 @@ function RetailTiles({ artifact, notAvailable }: { readonly artifact: NetworkSco
       {artifact.tacos.map((row) => <ScorecardTile key={row.coverage_slot} figure={row.figure} notAvailable={notAvailable} slot={row.coverage_slot} market={row.marketplace_text}>
         {row.link === null ? null : <a className="chip-link" href={row.link.href} aria-label={row.link.label}>{row.link.text}</a>}
       </ScorecardTile>)}
-      {artifact.cross_network_spend.map((row) => <div key={row.row_id} className={row.figure === null ? 'tile na' : 'tile'}>
-        <span className="k">{row.label}</span>
-        {row.marketplace_text === null ? null : <span className="market">{row.marketplace_text}</span>}
-        <span className="v num">{row.figure === null ? row.text : figureText(row.figure)}</span>
-        {row.reason === null ? null : <span className="reason">{row.reason}</span>}
-        {row.figure === null ? null : <span className="basis">{row.figure.basis}</span>}
-      </div>)}
+      {artifact.cross_network_spend.map((row) => <StatTile
+        key={row.row_id}
+        absent={row.figure === null ? row.reason ?? '' : null}
+        absentValue={row.text ?? notAvailable}
+        basis={row.figure?.basis ?? null}
+        label={row.label}
+        market={row.marketplace_text}
+        value={row.figure === null ? null : tileFigureText(row.figure)}
+      />)}
   </>;
 }
 
@@ -413,7 +429,7 @@ function RetailSales({ artifact, notAvailable }: { readonly artifact: NetworkSco
   if (artifact.tacos.length === 0 && artifact.cross_network_spend.length === 0) return null;
   return <section className="section" aria-labelledby={headingId}>
     <h2 id={headingId}>{artifact.retail_sales_heading}</h2>
-    <div className="tiles two"><RetailTiles artifact={artifact} notAvailable={notAvailable} /></div>
+    <EvenGrid kind="tiles"><RetailTiles artifact={artifact} notAvailable={notAvailable} /></EvenGrid>
   </section>;
 }
 
@@ -613,9 +629,9 @@ export function ScorecardSkeleton() {
   return <div role="status" aria-label="Loading Scorecard">
     <div className="card section" aria-hidden="true">
       <span className="skel h-label" />
-      <div className="tiles three">
+      <EvenGrid kind="tiles">
         {[0, 1, 2].map((item) => <div className="tile static" key={item}><span className="skel h-label" /><span className="skel h-value" /><span className="skel h-line short" /></div>)}
-      </div>
+      </EvenGrid>
       <span className="skel h-chart" />
     </div>
     <div className="section" aria-hidden="true">

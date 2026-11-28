@@ -22,7 +22,7 @@ import type {
   CampaignReturnLists,
   CampaignSelectionCapability,
 } from '@/lib/campaign-attribution';
-import { formatCount, formatIsoDate, formatIsoDateRange } from '@/lib/exact-format';
+import { formatCount, formatIsoDate, formatIsoDateRange, headlineMoney } from '@/lib/exact-format';
 import type { InsightNextStep, InsightNextStepHandlers } from '@/lib/insight-next-step';
 import type { MetricFocusV4 } from '@/lib/metric-focus';
 import { bindingByRoute } from '@/lib/page-bindings';
@@ -46,7 +46,9 @@ import { PAGE_HEADING_ID } from './Dialog';
 import { ChangeChip, ChartLegend, displayValueText, numberText, SeriesChart, type ValueKind } from './ChartPrimitives';
 import { seedAssistantQuestion } from './ChatPanel';
 import { CoverageBasis, CoverageProvider, FigureChange, SeeWhy, TileAbsence, TileChange, useCoverageText } from './Coverage';
+import { EvenGrid } from './EvenGrid';
 import { EvidenceStatusSheet } from './EvidenceStatusSheet';
+import { StatTile } from './StatTile';
 import { InsightCard, InsightNextStepControl } from './InsightCard';
 import { InsightFocusDialog, type InsightFocusSurface } from './InsightFocusDialog';
 import { MetricFocusDialog, type MetricFocusSurface } from './MetricFocusDialog';
@@ -109,6 +111,23 @@ export function PortfolioValue({ metric: metricName, value }: {
   return <>{displayValueText({ ...value, value: value.value }, value.units.kind, governedMetric(metricName))}</>;
 }
 
+/** A tile's value (S5): a money total in whole units from its exact served value, else `PortfolioValue`. */
+function PortfolioHeadline({ metric: metricName, value }: {
+  readonly metric: CampaignPortfolioComparison['metric'];
+  readonly value: CampaignPortfolioMetricValue;
+}) {
+  if (value.value !== null && value.units.kind === 'currency' && value.units.currency_code !== null && value.display_value !== null) {
+    return <>{headlineMoney(governedMetric(metricName), value.value, value.units.currency_code, value.display_value)}</>;
+  }
+  return <PortfolioValue metric={metricName} value={value} />;
+}
+/** A detail tile's value text (S5): a money total in whole units, a per-unit price at two places. */
+function tileMetric(value: CampaignMetricValue | null, kind: ValueKind, slot: string): string {
+  if (value !== null && kind === 'currency' && value.units.currency_code !== null && value.display_value !== null) {
+    return headlineMoney(governedMetric(slot), value.value, value.units.currency_code, value.display_value);
+  }
+  return metric(value, kind, slot);
+}
 /** UX sweep fix 6: the one line under All channels in place of the "Not added" tiles. */
 export const CAMPAIGNS_PICK_CHANNEL = 'Pick a channel to see its sales and return.';
 /** UI refresh 3.2: the delivery-per-channel disclosure's name. */
@@ -328,28 +347,20 @@ function PortfolioTiles({ artifact, filterId, focus, sessionId, temporalSelectio
     window: artifact.period,
   };
   return <>
-    <div className="tiles">
-      {artifact.totals.map((comparison) => <article className="tile" key={comparison.metric}>
-        <p className="k">{label(comparison.metric)}</p>
-        <div className="row">
-          <div>
-            <p className="v"><PortfolioValue metric={comparison.metric} value={comparison.current} /></p>
-            <p className="prior">{formatIsoDateRange(artifact.prior_period.start, artifact.prior_period.end)}: <PortfolioValue metric={comparison.metric} value={comparison.prior} /></p>
-          </div>
-          {comparable(comparison) ? <TileChange change={comparison.change} slot={comparison.metric} /> : null}
-        </div>
+    <EvenGrid kind="tiles">
+      {artifact.totals.map((comparison) => <StatTile
+        key={comparison.metric}
+        change={comparable(comparison) ? <TileChange change={comparison.change} slot={comparison.metric} /> : null}
+        comparison={<>{formatIsoDateRange(artifact.prior_period.start, artifact.prior_period.end)}: <PortfolioHeadline metric={comparison.metric} value={comparison.prior} /></>}
+        label={label(comparison.metric)}
+        onOpen={(origin) => focus.open(comparison.metric as PortfolioFocusMetric, origin)}
+        openLabel={`Open the focus view for ${label(comparison.metric).toLowerCase()}`}
+        value={<PortfolioHeadline metric={comparison.metric} value={comparison.current} />}
+      >
         <CoverageBasis slot={comparison.metric} />
         {comparable(comparison) ? <TileAbsence figure={label(comparison.metric)} slot={comparison.metric} /> : null}
-        <button
-          type="button"
-          className="ask"
-          aria-haspopup="dialog"
-          onClick={(event) => focus.open(comparison.metric as PortfolioFocusMetric, event.currentTarget)}
-        >
-          Open the focus view for {label(comparison.metric).toLowerCase()}
-        </button>
-      </article>)}
-    </div>
+      </StatTile>)}
+    </EvenGrid>
     {/* UX sweep fix 6 (readout A.4): an attributed total is never added across channels, so one
         line replaces the served "Not added across channels" tiles. */}
     {(artifact.channel_view?.not_added ?? []).length === 0 ? null : <p className="section-line" data-slot="cp-pick-channel">{CAMPAIGNS_PICK_CHANNEL}</p>}
@@ -1063,50 +1074,51 @@ function DetailTiles({ detail, focusSelectionReference, focusSessionId }: { read
     neighbors: campaignFocusMetrics,
     window: detail.period,
   };
-  return <>
-    <div className={deliveryInsufficient ? 'tiles detail-tiles delivery-short' : 'tiles detail-tiles'}>
-      {campaignFocusMetrics.map((metricName) => {
-        // ADR-072: an insufficient delivery renders one card that opens the status sheet,
-        // never five dead per-metric tiles.
-        if (deliveryInsufficient && deliveryFocusMetricSet.has(metricName)) return null;
-        const value = focusValue(detail, metricName);
-        if (value === null) return <article className="tile empty" key={metricName}>
-          <p className="k">{label(metricName)}</p>
-          <p className="v">Not measured for this reporting window</p>
-          <p className="prior">The server did not publish this value.</p>
-          <button type="button" className="see-why" aria-haspopup="dialog" onClick={openStatus}>
-            See why this value is missing
-          </button>
-        </article>;
-        return <article className="tile" key={metricName}>
-          <p className="k">{label(metricName)}</p>
-          <div className="row">
-            <div>
-              <p className="v">{metric(value, valueKind(metricName), metricName)}</p>
-              <p className="prior">Prior: {metric(focusValue(detail, metricName, true), valueKind(metricName), metricName)}</p>
-            </div>
-            <ChangeChip change={focusChange(detail, metricName)} />
-          </div>
-          <button
-            type="button"
-            className="ask"
-            disabled={focusSelectionReference === null}
-            aria-haspopup="dialog"
-            onClick={(event) => { origin.current = event.currentTarget; setFocusMetric(metricName); }}
-          >
-            Open the focus view for {label(metricName).toLowerCase()}
-          </button>
-        </article>;
-      })}
-      {deliveryInsufficient ? <article className="tile empty delivery-status" key="delivery-status">
-        <p className="k">Delivery evidence</p>
-        <p className="v">Not enough data for this window</p>
-        <p className="prior">Each delivery metric's status and what would fill it are one tap away.</p>
+  const tiles = <>
+    {campaignFocusMetrics.map((metricName) => {
+      // ADR-072: an insufficient delivery renders one card that opens the status sheet,
+      // never five dead per-metric tiles.
+      if (deliveryInsufficient && deliveryFocusMetricSet.has(metricName)) return null;
+      const value = focusValue(detail, metricName);
+      if (value === null) return <StatTile
+        key={metricName}
+        absent="The server did not publish this value."
+        absentValue="Not measured for this reporting window"
+        label={label(metricName)}
+      >
         <button type="button" className="see-why" aria-haspopup="dialog" onClick={openStatus}>
-          See why delivery evidence is insufficient
+          See why this value is missing
         </button>
-      </article> : null}
-    </div>
+      </StatTile>;
+      return <StatTile
+        key={metricName}
+        change={<ChangeChip change={focusChange(detail, metricName)} />}
+        comparison={`Prior: ${tileMetric(focusValue(detail, metricName, true), valueKind(metricName), metricName)}`}
+        label={label(metricName)}
+        onOpen={(source) => { origin.current = source; setFocusMetric(metricName); }}
+        openDisabled={focusSelectionReference === null}
+        openLabel={`Open the focus view for ${label(metricName).toLowerCase()}`}
+        value={tileMetric(value, valueKind(metricName), metricName)}
+      />;
+    })}
+    {deliveryInsufficient ? <StatTile
+      key="delivery-status"
+      absent="Each delivery metric's status and what would fill it are one tap away."
+      absentValue="Not enough data for this window"
+      className="delivery-status"
+      label="Delivery evidence"
+    >
+      <button type="button" className="see-why" aria-haspopup="dialog" onClick={openStatus}>
+        See why delivery evidence is insufficient
+      </button>
+    </StatTile> : null}
+  </>;
+  return <>
+    {/* Eight tiles follow the even grid (4 x 2 from 900 px); a short delivery keeps its own
+        documented rule: three outcome tiles and the full-width status card (ADR-072). */}
+    {deliveryInsufficient
+      ? <div className="tiles detail-tiles delivery-short">{tiles}</div>
+      : <EvenGrid kind="tiles" className="detail-tiles">{tiles}</EvenGrid>}
     {statusOpen ? <EvidenceStatusSheet
       onClose={closeStatus}
       opener={statusOrigin}
@@ -1446,9 +1458,9 @@ export function CampaignCommandCenterSkeleton() {
     <div className="narr-row" aria-hidden="true">
       {[0, 1, 2, 3].map((item) => <div className="narr-card" key={item}><span className="skel h-label" /><span className="skel h-line" /><span className="skel h-line short" /></div>)}
     </div>
-    <div className="tiles" aria-hidden="true">
+    <div aria-hidden="true"><EvenGrid kind="tiles">
       {[0, 1, 2, 3].map((item) => <div className="tile static" key={item}><span className="skel h-label" /><span className="skel h-value" /><span className="skel h-line short" /></div>)}
-    </div>
+    </EvenGrid></div>
     <div className="panel" aria-hidden="true">
       <span className="skel h-label" />
       <span className="skel h-chart" />
@@ -1459,9 +1471,9 @@ export function CampaignCommandCenterSkeleton() {
 
 function DetailSkeleton() {
   return <div role="status" aria-label="Loading campaign command center">
-    <div className="tiles detail-tiles" aria-hidden="true">
+    <div aria-hidden="true"><EvenGrid kind="tiles" className="detail-tiles">
       {[0, 1, 2, 3, 4, 5, 6, 7].map((item) => <div className="tile static" key={item}><span className="skel h-label" /><span className="skel h-value" /><span className="skel h-line short" /></div>)}
-    </div>
+    </EvenGrid></div>
     <p className="loading-note"><span className="spin" aria-hidden="true" />Loading the campaign command center…</p>
   </div>;
 }

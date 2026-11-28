@@ -20,8 +20,10 @@ import {
   RETAIL_HEALTH_INSUFFICIENT_TEXT,
 } from './RetailHealthRouteAdapter';
 import { trendSeries } from './RetailHealthView';
-import { retailMetricLabel, retailValue } from './RetailTiles';
+import { retailHeadline, retailHeadlineExact, retailMetricLabel } from './RetailTiles';
 import { ScorecardTile } from './ScorecardView';
+import { EvenGrid } from './EvenGrid';
+import { StatTile } from './StatTile';
 import { formatCurrency, formatIsoDate } from '@/lib/exact-format';
 import { windowText } from '@/lib/answer';
 import { bandWindowText, overviewAnswer, overviewCard, OVERVIEW_PRESET, sourceIssueText, throughLines, type OverviewSource } from '@/lib/overview';
@@ -104,15 +106,20 @@ function RetailRevenueTile({ artifact, labelled }: { readonly artifact: RetailHe
   const own = bandWindowText(artifact.period, labelled);
   // A complete body always serves shipped revenue (it is never a declared absence).
   if (revenue === undefined) return null;
-  return <div className="tile" data-slot="ov-tile-retail">
-    <span className="k">{label}</span>
-    <span className="v num">{retailValue('retail_revenue_shipped', revenue.current)}</span>
-    {own === null ? null : <span className="prior" data-slot="ov-tile-retail-window">{own}</span>}
-    <span className="prior">{windowText(artifact.prior_period)}: {retailValue('retail_revenue_shipped', revenue.prior)}</span>
-    <span className="basis">Vendor Central · shipped revenue</span>
+  return <StatTile
+    basis="Vendor Central · shipped revenue"
+    change={<TileChange change={revenue.change} slot="retail_revenue_shipped" />}
+    comparison={<>
+      {own === null ? null : <><span data-slot="ov-tile-retail-window">{own}</span>{' · '}</>}
+      {windowText(artifact.prior_period)}: {retailHeadline('retail_revenue_shipped', revenue.prior)}
+    </>}
+    exact={retailHeadlineExact('retail_revenue_shipped', revenue.current)}
+    label={label}
+    slot="ov-tile-retail"
+    value={retailHeadline('retail_revenue_shipped', revenue.current)}
+  >
     <TileAbsence figure={label} slot="retail_revenue_shipped" />
-    <div className="foot"><TileChange change={revenue.change} slot="retail_revenue_shipped" /></div>
-  </div>;
+  </StatTile>;
 }
 
 function Tiles({ retail, scorecard }: { readonly retail: OverviewSources['retail']; readonly scorecard: OverviewSources['scorecard'] }) {
@@ -121,7 +128,7 @@ function Tiles({ retail, scorecard }: { readonly retail: OverviewSources['retail
   const rh = retailBody(retail);
   const model = card?.headline.models.find((entry) => entry.model === card.headline.default_model) ?? null;
   const tacos = sc === null || card === null ? null : sc.tacos.find((row) => row.card_id === card.card_id) ?? null;
-  return <div className="tiles ov-tiles">
+  return <EvenGrid kind="tiles" className="ov-tiles">
     {sc === null || card === null
       ? <BandAbsence link={<TabLink tabId="scorecard" query={PRESET_QUERY}>Open Scorecard ›</TabLink>}>{sc === null ? scorecardAbsence(scorecard) : sc.scope_text}</BandAbsence>
       : <CoverageProvider status={sc.evidence_status} subject="Scorecard">
@@ -134,7 +141,7 @@ function Tiles({ retail, scorecard }: { readonly retail: OverviewSources['retail
     {sc === null || tacos === null ? null : <CoverageProvider status={sc.evidence_status} subject="Scorecard">
       <ScorecardTile figure={tacos.figure} notAvailable={sc.not_available_text} slot={tacos.coverage_slot} />
     </CoverageProvider>}
-  </div>;
+  </EvenGrid>;
 }
 
 function SpendChart({ source }: { readonly source: OverviewSources['campaigns'] }) {
@@ -342,7 +349,7 @@ export function OverviewSkeleton() {
   return <div role="status" aria-label="Loading Overview">
     <div className="card section" aria-hidden="true">
       <span className="skel h-label" />
-      <div className="tiles">{[0, 1, 2, 3].map((item) => <div className="tile static" key={item}><span className="skel h-label" /><span className="skel h-value" /></div>)}</div>
+      <EvenGrid kind="tiles">{[0, 1, 2, 3].map((item) => <div className="tile static" key={item}><span className="skel h-label" /><span className="skel h-value" /></div>)}</EvenGrid>
       <span className="skel h-chart" />
     </div>
     <p className="loading-note"><span className="spin" aria-hidden="true" />Loading Overview…</p>

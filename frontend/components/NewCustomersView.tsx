@@ -10,7 +10,9 @@
  * every section repeats once per marketplace, never one table across two.
  */
 import { newCustomersAnswer } from '@/lib/new-customers';
+import { EvenGrid } from './EvenGrid';
 import type { ScopeParts } from './ScopeBar';
+import { StatTile } from './StatTile';
 import { AnswerSentence } from './AnswerSentence';
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
 
@@ -162,18 +164,23 @@ function NewBuyersSection({ market, status, text }: {
   if (buyers === null || cost === null) return null;
   return <div>
     <MarketHead id={lead} market={market} />
-    <div className="tiles two">
-      <div className={buyers.value === null ? 'tile na' : 'tile'}>
-        <span className="k">{text.new_buyers_label}</span>
-        <span className="v num"><FigureValue figure={buyers} notAvailable={text.not_available_text} /></span>
-        <span className="basis">{section.new_buyers_basis}</span>
-      </div>
-      <div className={cost.value === null ? 'tile na' : 'tile'}>
-        <span className="k">{text.cost_per_new_buyer_label}</span>
-        <span className="v num"><FigureValue figure={cost} notAvailable={text.not_available_text} /></span>
-        <span className="basis">{section.cost_basis}</span>
-      </div>
-    </div>
+    {/* Cost per new buyer is a per-unit price, so both tiles keep their served places (S5). */}
+    <EvenGrid kind="tiles">
+      <StatTile
+        absent={newCustomersFigureText(buyers) === null ? buyers.absence?.text ?? '' : null}
+        absentValue={text.not_available_text}
+        basis={section.new_buyers_basis}
+        label={text.new_buyers_label}
+        value={newCustomersFigureText(buyers)}
+      />
+      <StatTile
+        absent={newCustomersFigureText(cost) === null ? cost.absence?.text ?? '' : null}
+        absentValue={text.not_available_text}
+        basis={section.cost_basis}
+        label={text.cost_per_new_buyer_label}
+        value={newCustomersFigureText(cost)}
+      />
+    </EvenGrid>
     {section.per_channel === null ? null : <PerChannelTable
       table={section.per_channel}
       text={text}
@@ -456,7 +463,7 @@ export function NewCustomersSkeleton() {
     </div>
     <div className="card section" aria-hidden="true">
       <span className="skel h-label" />
-      <div className="tiles two">{[0, 1].map((item) => <div className="tile static" key={item}><span className="skel h-label" /><span className="skel h-value" /><span className="skel h-line short" /></div>)}</div>
+      <EvenGrid kind="tiles">{[0, 1].map((item) => <div className="tile static" key={item}><span className="skel h-label" /><span className="skel h-value" /><span className="skel h-line short" /></div>)}</EvenGrid>
     </div>
     <div className="card section" aria-hidden="true"><span className="skel h-label" /><span className="skel h-chart" /></div>
     <p className="loading-note"><span className="spin" aria-hidden="true" />Loading New customers…</p>

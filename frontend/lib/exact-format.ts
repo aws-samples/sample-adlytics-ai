@@ -274,6 +274,13 @@ export function headlineMoney(metric: string, value: string | number, currencyCo
   return PER_UNIT_MONEY.has(metric) ? formatCurrency(displayValue ?? String(value), currencyCode) : formatMoneyWhole(value, currencyCode);
 }
 /**
+ * The exact two-place text a tile's info pop-up shows beside a whole-unit `headlineMoney`
+ * value (S5, "exact value one click away"); null for a per-unit metric, which already shows it.
+ */
+export function headlineMoneyExact(metric: string, value: string | number, currencyCode: string, displayValue: string | null = null): string | null {
+  return PER_UNIT_MONEY.has(metric) ? null : formatCurrency(displayValue ?? String(value), currencyCode);
+}
+/**
  * Render a served multiplier (2.2437) at a fixed number of places with a times sign ("2.24×"),
  * rounding half up only for display. The exact value stays in the exact-values disclosure.
  */

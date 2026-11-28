@@ -114,15 +114,17 @@ test('a calendar preset draws no change column and shows the tiles with their ba
 
 test('the tiles read the ratified no-new-buyers copy: 0 new buyers and the cost not available', () => {
   const view = render(<NewCustomersView artifact={artifactOf(tileNoNewBuyers)} />);
-  const tiles = view.container.querySelectorAll('.tiles.two .tile');
+  const tiles = view.container.querySelectorAll('.eg-grid.tiles .tile');
   assert.equal(tiles[0]?.querySelector('.v')?.textContent, '0');
-  assert.equal(tiles[1]?.querySelector('.v')?.textContent, 'Not availableNo new buyers in Week of 14–20 Sep 2026.');
+  // §5.3: "Not available" in the value slot, the served reason in the basis slot.
+  assert.equal(tiles[1]?.querySelector('.v')?.textContent, 'Not available');
+  assert.equal(tiles[1]?.querySelector('.basis.reason')?.textContent, 'No new buyers in Week of 14–20 Sep 2026.');
   // The per-channel table still renders beneath the tiles.
   assert.ok(screen.getByRole('region', { name: 'New buyers per channel' }));
   // Paired control: returned new buyers show a figure for the cost.
   const returned = render(<NewCustomersView artifact={artifactOf(week)} />);
-  assert.notEqual(returned.container.querySelectorAll('.tiles.two .tile')[1]?.querySelector('.reason'), undefined);
-  assert.equal(returned.container.querySelectorAll('.tiles.two .tile')[1]?.querySelector('.reason'), null);
+  assert.notEqual(returned.container.querySelectorAll('.eg-grid.tiles .tile')[1]?.querySelector('.reason'), undefined);
+  assert.equal(returned.container.querySelectorAll('.eg-grid.tiles .tile')[1]?.querySelector('.reason') === null, true);
 });
 
 test('a per-channel row reads the ratified copy beside a numeric row and a row not returned', () => {
@@ -138,8 +140,8 @@ test('a per-channel row reads the ratified copy beside a numeric row and a row n
 
 test('tiles not returned read "too few shoppers, or none" in both, never "withheld"', () => {
   const view = render(<NewCustomersView artifact={artifactOf(tilesNotReturned)} />);
-  const tiles = [...view.container.querySelectorAll('.tiles.two .tile')];
-  assert.deepEqual(tiles.map((tile) => tile.querySelector('.v')?.textContent), [
+  const tiles = [...view.container.querySelectorAll('.eg-grid.tiles .tile')];
+  assert.deepEqual(tiles.map((tile) => `${tile.querySelector('.v')?.textContent}${tile.querySelector('.basis.reason')?.textContent}`), [
     'Not availabletoo few shoppers, or none',
     'Not availabletoo few shoppers, or none',
   ]);
@@ -161,7 +163,7 @@ test('no ad spend, no channels and the per-channel delivery states read their se
     const view = render(<NewCustomersView artifact={artifactOf(fixture)} />);
     assert.ok(within(view.container).getByText(line));
     // The tiles render while the per-channel delivery is late.
-    assert.equal(view.container.querySelectorAll('.tiles.two .tile').length, 2);
+    assert.equal(view.container.querySelectorAll('.eg-grid.tiles .tile').length, 2);
     // NC-GATE-105: its "See why" names the coverage entry it explains, never the tiles'.
     assert.ok(within(view.container).getByRole('button', { name: 'See why: New buyers per channel' }));
     assert.equal(within(view.container).queryByRole('button', { name: 'See why: New buyers' }), null);
@@ -178,7 +180,7 @@ test('late tiles read their line with no table, and See why opens the coverage s
     const view = render(<NewCustomersView artifact={artifactOf(fixture)} />);
     // Once on the page outside the answer sentence, which may lead with the same served line.
     assert.equal(within(view.container).getAllByText(line, { exact: false }).filter((node) => node.closest('[data-slot="answer"]') === null).length, 1);
-    assert.equal(view.container.querySelector('.tiles.two'), null);
+    assert.equal(view.container.querySelector('.eg-grid.tiles') === null, true);
     assert.equal(within(view.container).queryByRole('region', { name: 'New buyers per channel' }), null);
     const why = within(view.container).getByRole('button', { name: 'See why: New buyers' });
     await user.click(why);

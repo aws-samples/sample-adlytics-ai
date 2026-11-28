@@ -8,9 +8,11 @@
  */
 
 import { metricLabel } from '@/lib/glossary';
-import { formatCanonicalDecimal, formatCount, formatCurrency, formatIsoDateRange, formatRatePercent } from '@/lib/exact-format';
+import { formatCanonicalDecimal, formatCount, formatCurrency, formatIsoDateRange, formatRatePercent, headlineMoney, headlineMoneyExact } from '@/lib/exact-format';
 import type { Metric, RetailComparison, RetailMetricValue } from '@/lib/retail-health';
 import { TileAbsence, TileChange, useWithheld } from './Coverage';
+import { EvenGrid } from './EvenGrid';
+import { StatTile } from './StatTile';
 
 export type RetailTileScope = 'page' | 'product';
 
@@ -93,6 +95,19 @@ export function retailValue(metric: Metric, value: Pick<RetailMetricValue, 'unit
   return formatCanonicalDecimal(source);
 }
 
+type ServedValue = Pick<RetailMetricValue, 'units' | 'value'> & { readonly display_value?: string | null };
+/** A tile's value text (S5): a money total in whole units, a per-unit price and anything else as `retailValue`. */
+export function retailHeadline(metric: Metric, value: ServedValue): string {
+  if (value.units.kind === 'currency' && value.units.currency_code !== null && value.display_value != null) {
+    return headlineMoney(metric, value.value, value.units.currency_code, value.display_value);
+  }
+  return retailValue(metric, value);
+}
+/** The exact two-place text beside a whole-unit tile value, or null when the tile shows it already. */
+export function retailHeadlineExact(metric: Metric, value: ServedValue): string | null {
+  if (value.units.kind !== 'currency' || value.units.currency_code === null || value.display_value == null) return null;
+  return headlineMoneyExact(metric, value.value, value.units.currency_code, value.display_value);
+}
 function RetailTile({ comparison, onOpen, scope }: {
   readonly comparison: RetailComparison;
   readonly onOpen: (metric: Metric, origin: HTMLButtonElement) => void;
@@ -104,38 +119,24 @@ function RetailTile({ comparison, onOpen, scope }: {
   const coverage = useWithheld(comparison.metric)?.coverage_text ?? null;
   const parts = [basisLine(comparison.metric, scope), coverage].filter((part): part is string => part !== null);
   const basis = parts.length === 0 ? null : parts.join(' · ');
-  return <article className="tile">
-    <p className="k">{label}</p>
-    <div className="row">
-      <div>
-        <p className="v">{retailValue(comparison.metric, comparison.current)}</p>
-        {/* UX sweep fix 9 (C6): the prior names its own served window. */}
-        <p className="prior">{formatIsoDateRange(comparison.prior.period.start, comparison.prior.period.end)}: {retailValue(comparison.metric, comparison.prior)}</p>
-      </div>
-      <TileChange change={comparison.change} slot={comparison.metric} />
-    </div>
-    {basis === null ? null : <p className="basis">{basis}</p>}
+  // The whole tile opens the focus view, which carries the exact value (S5).
+  return <StatTile
+    basis={basis}
+    change={<TileChange change={comparison.change} slot={comparison.metric} />}
+    // UX sweep fix 9 (C6): the prior names its own served window.
+    comparison={`${formatIsoDateRange(comparison.prior.period.start, comparison.prior.period.end)}: ${retailHeadline(comparison.metric, comparison.prior)}`}
+    label={label}
+    onOpen={(origin) => onOpen(comparison.metric, origin)}
+    openLabel={`Open the focus view for ${label.toLowerCase()}`}
+    value={retailHeadline(comparison.metric, comparison.current)}
+  >
     <TileAbsence figure={label} slot={comparison.metric} />
-    <button
-      type="button"
-      className="ask"
-      aria-haspopup="dialog"
-      onClick={(event) => onOpen(comparison.metric, event.currentTarget)}
-    >
-      Open the focus view for {label.toLowerCase()}
-    </button>
-  </article>;
+  </StatTile>;
 }
-
 /** A typed absence: the server's reason, never a zero and never an opener. */
 function AbsentTile({ label, reason, value }: { readonly label: string; readonly reason: string; readonly value: string }) {
-  return <article className="tile empty">
-    <p className="k">{label}</p>
-    <p className="v">{value}</p>
-    <p className="prior">{reason}</p>
-  </article>;
+  return <StatTile absent={reason} absentValue={value} label={label} />;
 }
-
 /** UX sweep fix 4 (readout A.9): the three "where sales leak" rates, from the served totals. */
 export const RETAIL_LEAK_METRICS: readonly Metric[] = ['fulfilment_rate', 'conversion_rate_retail', 'return_rate'];
 
@@ -150,9 +151,9 @@ export function RetailLeakTiles({ onOpen, totals }: {
   if (tiles.length === 0) return null;
   return <section className="metric-section" aria-labelledby="retail-leak-heading" data-slot="rh-leak">
     <div className="sec-head"><h2 id="retail-leak-heading">Where sales leak</h2></div>
-    <div className="tiles">
+    <EvenGrid kind="tiles">
       {tiles.map((comparison) => <RetailTile comparison={comparison} key={comparison.metric} onOpen={onOpen} scope="page" />)}
-    </div>
+    </EvenGrid>
   </section>;
 }
 
@@ -176,7 +177,7 @@ export function RetailTileGroups({ absences, idPrefix, onOpen, returnReasons, sc
     const headingId = `${idPrefix}-${group.id}`;
     return <section className="metric-section" aria-labelledby={headingId} key={group.id}>
       <div className="sec-head"><h2 id={headingId}>{group.title}</h2></div>
-      <div className="tiles">
+      <EvenGrid kind="tiles">
         {tiles.map((comparison) => <RetailTile comparison={comparison} key={comparison.metric} onOpen={onOpen} scope={scope} />)}
         {absent.map((absence) => <AbsentTile
           key={absence.metric}
@@ -185,7 +186,7 @@ export function RetailTileGroups({ absences, idPrefix, onOpen, returnReasons, sc
           value="Not measured under this view"
         />)}
         {reasons === null ? null : <AbsentTile label="Return reasons" reason={reasons} value="Not available" />}
-      </div>
+      </EvenGrid>
     </section>;
   })}</>;
 }

@@ -62,9 +62,10 @@ test('every band renders its own served source, with the answer from served stri
       + 'Shipped retail sales rose 100.0% in Aug 13–19, 2026. Ad spend rose 11.1% in Sep 9–15, 2026.',
   );
   const tiles = container.querySelector('.ov-tiles') as HTMLElement;
-  assert.ok(within(tiles).getByText('1,000.00 USD'));
+  // S5: tile money totals read in whole units; the multiplier keeps its served places.
+  assert.ok(within(tiles).getByText('1,000 USD'));
   assert.ok(within(tiles).getByText('3.96×'));
-  assert.ok(within(tiles).getByText('30.00 USD'));
+  assert.ok(within(tiles).getByText('30 USD'));
   assert.ok(within(tiles).getByText('Ad spend as a share of shipped sales'));
   assert.ok(container.querySelector('[data-slot="ov-chart-spend"] svg'));
   assert.ok(container.querySelector('[data-slot="ov-chart-retail"] svg'));
@@ -97,7 +98,7 @@ test('each band shows its own absence when its source is rejected, and the other
     const { container, unmount } = view(sources);
     assert.ok(screen.getAllByText(text).length >= 1, key);
     // Every other band still shows its served figures.
-    if (key !== 'scorecard') assert.ok(within(container.querySelector('.ov-tiles') as HTMLElement).getByText('1,000.00 USD'), key);
+    if (key !== 'scorecard') assert.ok(within(container.querySelector('.ov-tiles') as HTMLElement).getByText('1,000 USD'), key);
     if (key !== 'retail') assert.ok(screen.getByText('Fictional Product FICTA changed by 10.00 USD.'), key);
     if (key !== 'newCustomers') assert.equal(container.querySelectorAll('.ov-ntb li').length, 4, key);
     if (key !== 'campaigns') assert.ok(container.querySelector('[data-slot="ov-chart-spend"] svg'), key);
