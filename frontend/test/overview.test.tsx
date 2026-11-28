@@ -2,11 +2,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, test } from 'vitest';
 
 import { VisibleTabsContext } from '@/components/NextStepContext';
 import { overviewRouteAdapter } from '@/components/OverviewRouteAdapter';
+import { PresentationV2RouteController } from '@/components/PresentationV2RouteController';
 import { OverviewView, sourceIssueText, type OverviewSources } from '@/components/OverviewView';
 import { bandWindowText, overviewAnswer, throughLines } from '@/lib/overview';
 import {
@@ -181,4 +182,72 @@ test('the adapter asks every source for 7 days and settles each on its own', asy
   // The assistant reads the Scorecard's served page context.
   assert.equal(overviewRouteAdapter.pageContext(parent, null)?.label, parent.scorecard.kind === 'served' && parent.scorecard.presentation.kind === 'parent' ? parent.scorecard.presentation.page_context.label : null);
   assert.equal(overviewRouteAdapter.renderTemporalControl, false);
+});
+/* ---------- Design §5.11, R2-2: each source renders as it settles ---------- */
+type Held = { resolve: (response: Response) => void };
+/** Hold each source's request until the test settles it; returns the four held responses. */
+function holdSources(): Map<string, Held & { session: string }> {
+  const held = new Map<string, Held & { session: string }>();
+  document.cookie = 'adl_csrf=csrf; path=/';
+  Object.defineProperty(globalThis, 'fetch', { configurable: true, value: (input: unknown, init?: RequestInit) => {
+    const id = new URL(String(input), 'http://localhost').pathname.split('/').filter(Boolean).pop() ?? '';
+    const session = String((JSON.parse(String(init?.body)) as Json).session_id);
+    return new Promise<Response>((resolve) => { held.set(id, { resolve, session }); });
+  } });
+  return held;
+}
+async function serve(held: Map<string, Held & { session: string }>, id: string) {
+  const request = held.get(id)!;
+  await act(async () => request.resolve(new Response(JSON.stringify({ ...fixture(BODIES[id]!), session_id: request.session }), { status: 200 })));
+}
+async function fail(held: Map<string, Held & { session: string }>, id: string) {
+  await act(async () => held.get(id)!.resolve(new Response('{}', { status: 503 })));
+}
+function page() {
+  return render(<VisibleTabsContext.Provider value={TABS}>
+    <PresentationV2RouteController adapter={overviewRouteAdapter} sessionId="conversation-fictional" />
+  </VisibleTabsContext.Provider>);
+}
+const busy = (container: HTMLElement, selector: string) => container.querySelector(selector)?.getAttribute('aria-busy') === 'true';
+test('Retail health settling first renders its band while the other three keep their busy skeletons', async () => {
+  const held = holdSources();
+  const { container } = page();
+  await waitFor(() => assert.equal(held.size, 4));
+  assert.equal(container.querySelector('[data-slot="ov-tile-retail"]') === null, true);
+  await serve(held, 'retail-health');
+  await waitFor(() => assert.ok(container.querySelector('[data-slot="ov-tile-retail"]') !== null));
+  assert.ok(container.querySelector('[data-slot="ov-chart-retail"] svg') !== null);
+  assert.equal(busy(container, '[data-slot="ov-chart-retail"]'), false);
+  // Scorecard (three tiles), Campaigns (the spend chart) and New customers keep their skeletons.
+  assert.equal(container.querySelectorAll('.ov-tiles > .tile[aria-busy="true"]').length, 3);
+  assert.equal(busy(container, '[data-slot="ov-chart-spend"]'), true);
+  assert.equal(container.querySelector('[data-slot="ov-chart-spend"] svg') === null, true);
+  const ntb = screen.getByRole('heading', { level: 2, name: 'New customers by channel' }).closest('section');
+  assert.equal(ntb?.getAttribute('aria-busy'), 'true');
+  // One rejection shows that band's part error; no page error.
+  await fail(held, 'campaigns');
+  await waitFor(() => assert.ok(screen.getByText(sourceIssueText('Campaigns'))));
+  assert.equal(busy(container, '[data-slot="ov-chart-spend"]'), false);
+  assert.equal(screen.queryByRole('alert') === null, true);
+  await serve(held, 'scorecard');
+  await serve(held, 'new-customers');
+  await waitFor(() => assert.equal(container.querySelectorAll('[aria-busy="true"]').length, 0));
+  assert.ok(within(container.querySelector('.ov-tiles') as HTMLElement).getByText('3.96×'));
+  assert.equal(container.querySelectorAll('.ov-ntb li').length, 4);
+});
+test('the page error shows only once all four sources are rejected', async () => {
+  const held = holdSources();
+  const { container } = page();
+  await waitFor(() => assert.equal(held.size, 4));
+  await fail(held, 'scorecard');
+  await fail(held, 'retail-health');
+  await fail(held, 'new-customers');
+  await waitFor(() => assert.ok(screen.getByText(sourceIssueText('New customers'))));
+  assert.equal(screen.queryByRole('alert') === null, true);
+  assert.equal(busy(container, '[data-slot="ov-chart-spend"]'), true);
+  await fail(held, 'campaigns');
+  const alert = await screen.findByRole('alert');
+  assert.equal(alert.querySelector('h2')?.textContent, "We couldn't load Growth check");
+  assert.equal(alert.querySelector('p')?.textContent, 'Try again in a moment.');
+  assert.equal(container.querySelector('.ov-tiles') === null, true);
 });

@@ -19,6 +19,7 @@ import { conversationSessionId } from "@/lib/presentation";
 import { beginLogin, fetchSession, SessionExpiredError } from "@/lib/session";
 import { AppShell } from "./AppShell";
 import { BrandMark } from "./BrandMark";
+import { Icon } from "./Icon";
 import { audiencesRouteAdapter } from "./AudiencesRouteAdapter";
 import { campaignRouteAdapter } from "./CampaignRouteAdapter";
 import { retailHealthRouteAdapter } from "./RetailHealthRouteAdapter";
@@ -48,7 +49,12 @@ function AuthBrand() {
     </h1>
   );
 }
-
+/** Design §6.12: the brand's one line on the sign-in card. */
+const AUTH_TAGLINE = "Retail-media analytics for your Amazon vendor business";
+/**
+ * The sign-in states (design §6.12): one centred 400 px card. Checking keeps its status text
+ * with a skeleton line; unavailable names no data-safety claim and offers Try again.
+ */
 function AuthenticationState({
   state,
   onRetry,
@@ -59,35 +65,40 @@ function AuthenticationState({
   if (state === "checking") {
     return (
       <main className="auth-state">
-        <AuthBrand />
-        <p role="status">Checking session…</p>
+        <div className="auth-card">
+          <AuthBrand />
+          <p role="status">Checking session…</p>
+          <span className="skel h-line short" aria-hidden="true" />
+        </div>
       </main>
     );
   }
   if (state === "unavailable") {
     return (
       <main className="auth-state">
-        <AuthBrand />
-        <p role="alert">
-          Session status is unavailable. Try again when the service recovers.
-        </p>
-        <button type="button" className="btn" onClick={onRetry}>
-          Try again
-        </button>
+        <div className="auth-card warn">
+          <span className="callout-ic" aria-hidden="true"><Icon name="warn" /></span>
+          <h1>We can&apos;t reach Adlytics AI right now</h1>
+          <p role="alert">Try again in a moment.</p>
+          <button type="button" className="btn primary" onClick={onRetry}>
+            Try again
+          </button>
+        </div>
       </main>
     );
   }
   return (
     <main className="auth-state">
-      <AuthBrand />
-      <p>Your session has ended.</p>
-      <button type="button" className="btn primary" onClick={beginLogin}>
-        Sign in
-      </button>
+      <div className="auth-card">
+        <AuthBrand />
+        <p>{AUTH_TAGLINE}</p>
+        <button type="button" className="btn primary" onClick={beginLogin}>
+          Sign in
+        </button>
+      </div>
     </main>
   );
 }
-
 export function ApplicationController({
   children,
 }: {

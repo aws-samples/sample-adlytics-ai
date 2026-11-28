@@ -79,15 +79,17 @@ test('the page: h1, one sentence, "Go to {root tab}" and the customer hubs only'
   const root = screen.getByRole('link', { name: 'Go to Growth check' });
   assert.equal(root.getAttribute('href'), '/');
   assert.equal(root.className, 'btn primary');
+  // Design §5.10: each hub is a link card in the even grid, with its first tab's question.
   const hubs = screen.getByRole('heading', { level: 2, name: 'Hubs' }).nextElementSibling as HTMLElement;
+  assert.equal(hubs.className, 'eg');
   assert.deepEqual(
-    within(hubs).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')]),
+    within(hubs).getAllByRole('link').map((link) => [link.querySelector('strong')?.textContent, link.querySelector('.lcard-s')?.textContent, link.getAttribute('href')]),
     [
-      ['Overview', '/'],
-      ['Performance', '/scorecard/'],
-      ['Reach and audiences', '/reach/'],
-      ['Customers', '/new-customers/'],
-      ['Retail health', '/retail-health/'],
+      ['Overview', 'Is your advertising growing your business?', '/'],
+      ['Performance', 'Is my ad spend paying back?', '/scorecard/'],
+      ['Reach and audiences', 'Who do my ads reach?', '/reach/'],
+      ['Customers', 'How many, at what cost?', '/new-customers/'],
+      ['Retail health', 'Are my products selling?', '/retail-health/'],
     ],
   );
   // The operator hub stays in the session's navigation, never in the page's hub list.
@@ -180,7 +182,9 @@ test('a manifest route still waits for the session and says when it has ended', 
   navigation.pathname = '/campaigns/';
   session.fetchSession.mockRejectedValue(new session.SessionExpiredError('expired'));
   render(<ApplicationController><p>Campaigns page</p></ApplicationController>);
-  await waitFor(() => assert.ok(screen.getByText('Your session has ended.')));
+  // Design §6.12: the sign-in card, with the brand's one line and Sign in.
+  await waitFor(() => assert.ok(screen.getByText('Retail-media analytics for your Amazon vendor business')));
+  assert.ok(screen.getByRole('button', { name: 'Sign in' }));
   assert.equal(screen.queryByText('Campaigns page'), null);
   assert.equal(screen.queryByRole('navigation', { name: 'Hubs' }), null);
 });

@@ -10,7 +10,7 @@ import { DataTable, DtBody, DtCell, DtColumn, DtHead, DtRow, DtRowHeader } from 
 import { Dialog } from './Dialog';
 import { useVisibleTabs } from './NextStepContext';
 import { useApplicationState } from './PresentationController';
-import { StateCallout } from './StatePanels';
+import { GoToRootLink, StateCallout } from './StatePanels';
 
 /**
  * The prompt-registry request-body ceiling, in UTF-8 bytes (ADR-078, path-scoped body-size
@@ -543,7 +543,8 @@ export function PromptAdminPage() {
   const confirmOrigin = useRef<HTMLButtonElement | null>(null);
 
   if (!canManagePrompts) {
-    return <StateCallout title="Not authorized" tone="bad">You do not have permission to manage governed prompts.</StateCallout>;
+    // Design §5.10: a neutral not-authorized state; the entitlement's name stays in configuration.
+    return <StateCallout title="You don't have access to Prompt administration" icon="lock" actions={<GoToRootLink primary />}>Ask your Adlytics administrator for prompt-management access.</StateCallout>;
   }
   if (state === 'calibration-required') {
     return <StateCallout title="Activation is not available" tone="warn" live="alert" actions={<button type="button" className="btn" onClick={() => void reload(selected)}>Reload prompt state</button>}>

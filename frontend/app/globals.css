@@ -327,9 +327,11 @@ button { font: inherit; }
    a control, so it shows no focus ring. */
 .hubhead h1:focus, .hubhead h1:focus-visible { outline: none; }
 /* not-found page (ADR-123 decision 2): the shell's main column with no hub header */
-.nf { max-width: 560px; padding: 48px 0; display: flex; flex-direction: column; gap: 14px; }
+.nf { max-width: 760px; margin: 0 auto; padding: 48px 0; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; }
 .nf h1:focus, .nf h1:focus-visible { outline: none; }
-.nf ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.nf p { margin: 0; color: var(--text-dim); }
+.nf h2 { font: var(--type-title-sm); margin-top: var(--space-4); }
+.nf > .eg { width: 100%; }
 /* Signed out the shell has no assistant column. */
 .app[data-assistant="absent"] { --asst-w: 0px; }
 .hub-eyebrow { font: var(--type-label); color: var(--text-dim); }
@@ -743,15 +745,23 @@ details.exact th { color: var(--text-faint); font-weight: 600; }
 .state-note strong { color: var(--text); }
 .state-note ul { margin: 0; padding-left: 18px; }
 .auth-state {
-  min-height: 100vh; display: grid; place-content: center; text-align: center; gap: 10px; padding: 24px; color: var(--text-dim);
+  min-height: 100vh; display: grid; place-items: center; padding: var(--space-6); background: var(--bg); color: var(--text-dim);
 }
-.auth-state h1 { font-size: var(--size-figure); }
+/* Design §6.12: one centred 400 px card for signed out, checking and unavailable. */
+.auth-card {
+  width: min(400px, 100%); display: grid; justify-items: center; gap: var(--space-3); text-align: center;
+  padding: var(--space-8) var(--space-6); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-xl); box-shadow: var(--elev-2);
+}
+.auth-card h1 { font: var(--type-title-lg); color: var(--text); }
+.auth-card p { margin: 0; }
+.auth-card .btn { width: 100%; }
+.auth-card .skel.h-line { width: 70%; }
 .auth-brand { display: inline-flex; gap: 10px; align-items: center; justify-content: center; }
 .auth-brand .logo { width: 32px; height: 32px; }
 .auth-state button, .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; font: inherit; font-size: var(--size-body-sm); font-weight: 600; border-radius: var(--radius-md); padding: 6px 14px; cursor: pointer; border: 1px solid var(--stroke-strong); background: var(--card); color: var(--text); text-decoration: none; }
 .btn:hover { background: var(--card-raise); }
-.btn.primary { background: var(--ai); border-color: var(--ai); color: var(--on-ai); }
-.btn.primary:hover { filter: brightness(1.08); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
 .btn.danger { color: var(--bad); }
 .btn.primary.danger { background: var(--bad); border-color: var(--bad); color: var(--on-accent); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -1015,6 +1025,23 @@ table.dt .row-pick button:hover { color: var(--accent); }
 .callout p { color: var(--text); font-size: var(--size-body-sm); }
 .callout.warn { border-color: color-mix(in srgb, var(--warn) 60%, var(--stroke-strong)); }
 .callout.bad { border-color: color-mix(in srgb, var(--bad) 60%, var(--stroke-strong)); }
+/* Design §5.10: the one empty-state layout. Neutral for empty, absent and not authorized; warn
+   for late, partial or failed loads; red only for a failure the user must act on. */
+.callout.empty-state { align-items: center; text-align: center; gap: var(--space-2); padding: var(--space-6) var(--space-4); border-color: var(--line); }
+.callout.empty-state p { color: var(--text-dim); max-width: 60ch; }
+.callout.empty-state h2, .callout.empty-state h3 { font: var(--type-title-sm); color: var(--text); }
+.callout.empty-state .acts { justify-content: center; margin-top: var(--space-1); }
+.callout-ic { width: 48px; height: 48px; border-radius: var(--radius-full); display: grid; place-items: center; background: var(--pill-soft); color: var(--text-dim); }
+.callout-ic .icon { width: 24px; height: 24px; }
+.callout.warn .callout-ic, .auth-card.warn .callout-ic { background: var(--warn-soft); color: var(--warn); }
+.callout.bad .callout-ic { background: var(--bad-soft); color: var(--bad); }
+/* A link card: a destination with its one-line description (not found hubs, design §5.10). */
+.lcard { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-lg); color: var(--text); text-decoration: none; text-align: left; min-width: 0; }
+.lcard:hover { background: var(--card-raise); border-color: var(--stroke-strong); }
+.lcard:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lcard-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.lcard-s { font-size: var(--size-body-sm); color: var(--text-dim); }
+.lcard .icon { color: var(--text-dim); }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 14px 16px; }
 .section { display: flex; flex-direction: column; gap: 10px; }
 .section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }

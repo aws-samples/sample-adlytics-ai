@@ -288,7 +288,9 @@ test('a served error shows the page error with Try again, and Try again asks onc
   });
   render(<PresentationV2RouteController adapter={newCustomersRouteAdapter} sessionId={session} />);
   const alert = await screen.findByRole('alert');
-  assert.ok(within(alert).getByText('This page cannot be shown safely right now.'));
+  // Design §5.12: the failure-scoped page error, with no claim about the data.
+  assert.ok(within(alert).getByText('Try again in a moment.'));
+  assert.equal(within(alert).queryByText(/safely/) === null, true);
   // No figure, scope bar or section renders beside the error.
   assert.equal(document.querySelector('.scope-bar') === null, true);
   assert.equal(document.querySelector('table'), null);

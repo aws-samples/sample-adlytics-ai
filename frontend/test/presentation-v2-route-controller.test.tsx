@@ -9,6 +9,7 @@ import {
   PresentationV2RouteController,
   type V2RouteAdapter,
 } from '@/components/PresentationV2RouteController';
+import { AssistantPagePublisher, type AssistantPage } from '@/components/AssistantPageContext';
 import { audiencesRouteAdapter } from '@/components/AudiencesRouteAdapter';
 import { campaignRouteAdapter } from '@/components/CampaignRouteAdapter';
 import { BuiltLine } from '@/components/EvidenceStatusSheet';
@@ -796,4 +797,76 @@ test('a domain refusal shows the server text it carries, never another refusal\'
   };
   render(<PresentationV2RouteController adapter={fallback} sessionId="session-a" />);
   assert.equal((await screen.findByRole('alert')).querySelector('p')?.textContent, PI_DOMAIN_FALLBACK);
+});
+/* ---------- R2-2: a progressive parent load ---------- */
+test('a progressive load renders its first emission, replaces on later ones and drops a late emission after a new load', async () => {
+  const publishers: Array<(value: Parent) => void> = [];
+  const signals: AbortSignal[] = [];
+  const loadParent = vi.fn(async () => parent('refreshed'));
+  const published: string[] = [];
+  const adapter: V2RouteAdapter<Parent> = {
+    ...band,
+    loadParent,
+    loadParentProgressively: (_session, _selection, signal, _intent, publish) => {
+      signals.push(signal);
+      publishers.push(publish);
+      return new Promise<void>(() => undefined);
+    },
+    pageContext: (value) => ({ expires_at: '2099-01-01T00:00:00Z', label: `Fictional ${value.id}`, reference: value.id, starter_questions: [] }),
+    pageIssueClass: () => 'invariant',
+    render: (state) => state.kind === 'parent_ready' ? <output aria-label="parent">{state.parent.id}</output> : null,
+    route: 'campaigns',
+    temporal: (value) => value.temporal,
+    windowUnavailable: unavailableParent,
+  };
+  const record = (page: AssistantPage | null) => { if (page?.kind === 'page') published.push(page.context.label); };
+  const tree = (session: string) => <AssistantPagePublisher.Provider value={record}>
+    <PresentationV2RouteController adapter={adapter} sessionId={session} />
+  </AssistantPagePublisher.Provider>;
+  const view = render(tree('session-a'));
+  await waitFor(() => assert.equal(publishers.length, 1));
+  assert.equal(screen.queryByLabelText('parent') === null, true);
+  await act(async () => publishers[0]!(parent('first')));
+  assert.equal(screen.getByLabelText('parent').textContent, 'first');
+  await act(async () => publishers[0]!(parent('second')));
+  assert.equal(screen.getByLabelText('parent').textContent, 'second');
+  // The assistant's page context followed each emission, with no network refresh.
+  assert.deepEqual(published, ['Fictional first', 'Fictional second']);
+  assert.equal(loadParent.mock.calls.length, 0);
+  // A new load aborts the old one; the old load's late emission is dropped.
+  view.rerender(tree('session-b'));
+  await waitFor(() => assert.equal(publishers.length, 2));
+  assert.equal(signals[0]?.aborted, true);
+  await act(async () => publishers[0]!(parent('stale')));
+  assert.equal(screen.getByLabelText('parent').textContent, 'second');
+  await act(async () => publishers[1]!(parent('fresh')));
+  assert.equal(screen.getByLabelText('parent').textContent, 'fresh');
+  await act(async () => publishers[0]!(parent('stale')));
+  assert.equal(screen.getByLabelText('parent').textContent, 'fresh');
+  assert.equal(loadParent.mock.calls.length, 0);
+});
+test('a progressive load that rejects is the page error, and the main region is busy only while loading', async () => {
+  const load = deferred<void>();
+  const main = document.createElement('main');
+  main.id = 'main-content';
+  document.body.append(main);
+  const adapter: V2RouteAdapter<Parent> = {
+    ...band,
+    loadParent: async () => parent('never'),
+    loadParentProgressively: () => load.promise,
+    pageIssueClass: () => 'invariant',
+    render: () => null,
+    route: 'campaigns',
+    temporal: (value) => value.temporal,
+    windowUnavailable: unavailableParent,
+  };
+  render(<PresentationV2RouteController adapter={adapter} sessionId="session-a" />);
+  assert.equal(main.getAttribute('aria-busy'), 'true');
+  await act(async () => load.reject(new Error('every fictional source failed')));
+  const alert = await screen.findByRole('alert');
+  assert.equal(alert.querySelector('h2')?.textContent?.startsWith("We couldn't load "), true);
+  assert.equal(alert.querySelector('p')?.textContent, 'Try again in a moment.');
+  assert.ok(screen.getByRole('button', { name: 'Try again' }).classList.contains('primary'));
+  assert.equal(main.hasAttribute('aria-busy'), false);
+  main.remove();
 });

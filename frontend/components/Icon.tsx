@@ -34,6 +34,13 @@ const PATHS = {
   open: <path d="M9 6l6 6-6 6" />,
   // An info pop-up's button (InfoTip).
   info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5.5M12 7.5v.01" /></>,
+  // State panels (design §5.10, §5.12): warning, not authorized, not found.
+  warn: <><path d="M12 3 2 20h20z" /><path d="M12 10v4.5M12 17.5v.01" /></>,
+  lock: <><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
+  map: <><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z" /><path d="M9 4v14M15 6v14" /></>,
+  // The assistant's starter questions and Send (design §5, W10).
+  ask: <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" />,
+  send: <path d="M4 12 20 4l-6 16-2.5-6.5z" />,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;

@@ -125,6 +125,19 @@ export interface V2RouteAdapter<
     signal: AbortSignal,
     intent: ParentIntent,
   ) => Promise<Parent>;
+  /**
+   * A composed parent that renders part by part (design §5.11, R2-2): `publish` hands over the
+   * parent as each part settles. The first emission renders the page and later ones replace it;
+   * the promise rejects only when no part could load, which is the page error. When present the
+   * page load uses it; the assistant's refresh still calls `loadParent`.
+   */
+  readonly loadParentProgressively?: (
+    sessionId: string,
+    selection: TemporalSelectionV1 | undefined,
+    signal: AbortSignal,
+    intent: ParentIntent,
+    publish: (parent: Parent) => void,
+  ) => Promise<void>;
   readonly pageIssueClass: (error: unknown) => PresentationErrorClass;
   /**
    * The served page context the assistant uses (ADR-120), or null for a page-level absence
@@ -183,7 +196,7 @@ function PageIssue({ issueClass, onRetry, serverMessage }: {
       ? 'This page request is no longer available. Refresh the page before selecting again.'
       : issueClass === 'domain'
         ? serverMessage ?? PI_DOMAIN_FALLBACK
-        : 'This page cannot be shown safely right now.';
+        : 'Try again in a moment.';
   return <PageError message={message} onRetry={onRetry} />;
 }
 
@@ -303,34 +316,53 @@ export function PresentationV2RouteController<
     invalidateChildren();
     const ticket = ++parentGeneration.current;
 
-    void adapter.loadParent(sessionId, selection, controller.signal, parentIntent)
-      .then((parent) => {
-        if (controller.signal.aborted || ticket !== parentGeneration.current) return;
-        const served = adapter.url?.served?.(parent, parentIntent) ?? parentIntent;
-        if (served !== parentIntent) {
-          adoptedIntent.current = served;
-          setParentIntent(served);
-        }
-        const reopen = reopenRef.current;
-        reopenRef.current = null;
-        setReopenChild(null);
-        if (adapter.windowUnavailable(parent)) {
-          setState(temporalUnavailable(parent));
+    const current = () => !controller.signal.aborted && ticket === parentGeneration.current;
+    const accept = (parent: Parent) => {
+      const served = adapter.url?.served?.(parent, parentIntent) ?? parentIntent;
+      if (served !== parentIntent) {
+        adoptedIntent.current = served;
+        setParentIntent(served);
+      }
+      const reopen = reopenRef.current;
+      reopenRef.current = null;
+      setReopenChild(null);
+      if (adapter.windowUnavailable(parent)) {
+        setState(temporalUnavailable(parent));
+        return;
+      }
+      const command = reopen === null ? null : adapter.child?.rematch(parent, reopen) ?? null;
+      if (command !== null) {
+        setState(childLoading(parent, command));
+        setChildRequest({ command, parent, sessionId });
+        return;
+      }
+      if (reopen !== null) setClosedChild(reopen);
+      setState(parentReady(parent));
+    };
+    const fail = (error: unknown) => {
+      if (!current()) return;
+      setState(pageIssue(adapter.pageIssueClass(error), domainMessage(error)));
+    };
+    const progressive = adapter.loadParentProgressively;
+    if (progressive === undefined) {
+      void adapter.loadParent(sessionId, selection, controller.signal, parentIntent)
+        .then((parent) => { if (current()) accept(parent); })
+        .catch(fail);
+    } else {
+      // R2-2: each emission of this load is accepted only while the load is current. The first
+      // renders the page; a later one replaces the parent on screen. Each accepted emission sets
+      // the state, so the assistant's page context below republishes from it with no request.
+      let first = true;
+      void progressive(sessionId, selection, controller.signal, parentIntent, (parent) => {
+        if (!current()) return;
+        if (first) {
+          first = false;
+          accept(parent);
           return;
         }
-        const command = reopen === null ? null : adapter.child?.rematch(parent, reopen) ?? null;
-        if (command !== null) {
-          setState(childLoading(parent, command));
-          setChildRequest({ command, parent, sessionId });
-          return;
-        }
-        if (reopen !== null) setClosedChild(reopen);
-        setState(parentReady(parent));
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted || ticket !== parentGeneration.current) return;
-        setState(pageIssue(adapter.pageIssueClass(error), domainMessage(error)));
-      });
+        setState((shown) => (shown.kind === 'parent_ready' ? parentReady(parent) : shown));
+      }).catch(fail);
+    }
 
     return () => {
       controller.abort();
@@ -480,6 +512,14 @@ export function PresentationV2RouteController<
   const temporal = parent === null ? retainedTemporal : adapter.temporal(parent);
   const generation = parent === null ? retainedGeneration : adapter.generation?.(parent);
   const loading = state.kind === 'parent_loading';
+  // Design §5.11: the main region is busy while the page loads; the skeleton's own status line
+  // announces "Loading {tab}" once. The shell owns `main`, so the flag is set on it here.
+  useEffect(() => {
+    if (!loading) return undefined;
+    const main = document.getElementById('main-content');
+    main?.setAttribute('aria-busy', 'true');
+    return () => main?.removeAttribute('aria-busy');
+  }, [loading]);
   const windowControls = temporal === null || adapter.renderTemporalControl === false || !('presets' in temporal) ? null : (
     <TemporalControl
       control={temporal}

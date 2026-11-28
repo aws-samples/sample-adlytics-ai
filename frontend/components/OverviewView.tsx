@@ -55,6 +55,15 @@ function BandAbsence({ children, link }: { readonly children: ReactNode; readonl
   return <div className="insight quiet ov-absence" role="status"><p>{children}</p>{link}</div>;
 }
 
+/** A source still loading keeps its band's skeleton, busy on its own (design §5.11). */
+function PendingTile() {
+  return <div className="tile static" aria-busy="true"><span className="skel h-label" aria-hidden="true" /><span className="skel h-value" aria-hidden="true" /><span className="skel h-line short" aria-hidden="true" /></div>;
+}
+
+function PendingLines() {
+  return <div className="ov-pending" aria-hidden="true"><span className="skel h-line" /><span className="skel h-line short" /></div>;
+}
+
 /** A link to a tab this session's manifest lists, with an optional query; never a dead link. */
 function TabLink({ children, query = '', tabId }: { readonly children: ReactNode; readonly query?: string; readonly tabId: string }) {
   const tab = useVisibleTabs().find((candidate) => candidate.tab_id === tabId);
@@ -79,14 +88,14 @@ function retailBody(source: OverviewSource<RetailHealthPresentation>): RetailHea
 }
 
 /** Why the Scorecard band is empty: the served window message, the served outcome, or ABS-OV-1. */
-function scorecardAbsence(source: OverviewSource<ScorecardPresentation>): string {
+function scorecardAbsence(source: Exclude<OverviewSource<ScorecardPresentation>, { readonly kind: 'pending' }>): string {
   if (source.kind === 'rejected') return sourceIssueText('the Scorecard');
   const presentation = source.presentation;
   if (presentation.kind === 'window_unavailable') return presentation.message;
   return presentation.artifact.outcome_text ?? presentation.artifact.not_available_text;
 }
 
-function retailAbsence(source: OverviewSource<RetailHealthPresentation>): string {
+function retailAbsence(source: Exclude<OverviewSource<RetailHealthPresentation>, { readonly kind: 'pending' }>): string {
   if (source.kind === 'rejected') return sourceIssueText('Retail health');
   const presentation: RetailHealthPresentation = source.presentation;
   if (presentation.kind === 'window_unavailable') return `${RETAIL_HEALTH_ABSENCE_TITLE}.`;
@@ -129,13 +138,13 @@ function Tiles({ retail, scorecard }: { readonly retail: OverviewSources['retail
   const model = card?.headline.models.find((entry) => entry.model === card.headline.default_model) ?? null;
   const tacos = sc === null || card === null ? null : sc.tacos.find((row) => row.card_id === card.card_id) ?? null;
   return <EvenGrid kind="tiles" className="ov-tiles">
-    {sc === null || card === null
+    {scorecard.kind === 'pending' ? [0, 1, 2].map((item) => <PendingTile key={item} />) : sc === null || card === null
       ? <BandAbsence link={<TabLink tabId="scorecard" query={PRESET_QUERY}>Open Scorecard ›</TabLink>}>{sc === null ? scorecardAbsence(scorecard) : sc.scope_text}</BandAbsence>
       : <CoverageProvider status={sc.evidence_status} subject="Scorecard">
         <ScorecardTile figure={card.spend} notAvailable={sc.not_available_text} slot={`spend:${card.card_id}`} />
         {model === null ? null : <ScorecardTile figure={model.figure} notAvailable={sc.not_available_text} slot={`headline:${card.card_id}`} />}
       </CoverageProvider>}
-    {rh === null
+    {retail.kind === 'pending' ? <PendingTile /> : rh === null
       ? <BandAbsence link={<TabLink tabId="retail-health">Open Retail health ›</TabLink>}>{retailAbsence(retail)}</BandAbsence>
       : <CoverageProvider status={rh.evidence_status} subject="Retail health"><RetailRevenueTile artifact={rh} labelled={sc?.period ?? null} /></CoverageProvider>}
     {sc === null || tacos === null ? null : <CoverageProvider status={sc.evidence_status} subject="Scorecard">
@@ -148,9 +157,9 @@ function SpendChart({ source }: { readonly source: OverviewSources['campaigns'] 
   const headingId = useId();
   const served = source.kind === 'served' && source.presentation.kind === 'parent' ? source.presentation.artifact : null;
   const trend = served?.trend ?? null;
-  return <section className="panel ov-chart" aria-labelledby={headingId} data-slot="ov-chart-spend">
+  return <section className="panel ov-chart" aria-labelledby={headingId} data-slot="ov-chart-spend" aria-busy={source.kind === 'pending' ? true : undefined}>
     <h3 id={headingId}>Daily ad spend</h3>
-    {trend === null
+    {source.kind === 'pending' ? <span className="skel h-chart" aria-hidden="true" /> : trend === null
       ? <p className="small dim">{source.kind === 'rejected'
         ? sourceIssueText('Campaigns')
         : served === null ? `${CAMPAIGN_ABSENCE_TITLE}.` : OVERVIEW_NO_SPEND_TREND}</p>
@@ -171,9 +180,9 @@ function SpendChart({ source }: { readonly source: OverviewSources['campaigns'] 
 function RetailChart({ source }: { readonly source: OverviewSources['retail'] }) {
   const headingId = useId();
   const rh = retailBody(source);
-  return <section className="panel ov-chart" aria-labelledby={headingId} data-slot="ov-chart-retail">
+  return <section className="panel ov-chart" aria-labelledby={headingId} data-slot="ov-chart-retail" aria-busy={source.kind === 'pending' ? true : undefined}>
     <h3 id={headingId}>Daily shipped sales</h3>
-    {rh === null || rh.trend.length === 0
+    {source.kind === 'pending' ? <span className="skel h-chart" aria-hidden="true" /> : rh === null || rh.trend.length === 0
       ? <p className="small dim">{retailAbsence(source)}</p>
       : <>
         <p className="footnote">{windowText(rh.period)} · prior {windowText(rh.prior_period)} dashed</p>
@@ -207,12 +216,13 @@ function NewCustomersBand({ labelled, source }: { readonly labelled: LabelledWin
   const served = source.kind === 'served' && source.presentation.kind === 'parent' ? source.presentation.artifact : null;
   const market = served !== null && served.outcome === 'complete' && served.markets.length === 1 ? served.markets[0] ?? null : null;
   let absence: string | null = null;
-  if (source.kind === 'rejected') absence = sourceIssueText('New customers');
+  if (source.kind === 'pending') absence = null;
+  else if (source.kind === 'rejected') absence = sourceIssueText('New customers');
   else if (source.presentation.kind === 'window_unavailable') absence = source.presentation.message;
   else if (market === null) absence = source.presentation.artifact.outcome_text ?? source.presentation.artifact.scope_text;
-  return <section className="card section" aria-labelledby={headingId}>
+  return <section className="card section" aria-labelledby={headingId} aria-busy={source.kind === 'pending' ? true : undefined}>
     <h2 id={headingId}>New customers by channel</h2>
-    {market === null
+    {source.kind === 'pending' ? <PendingLines /> : market === null
       ? <p className="small dim" role="status">{absence}</p>
       : <>
         {served === null ? null : <OwnWindow period={served.period} labelled={labelled} slot="ov-ntb-window" />}
@@ -243,9 +253,11 @@ function WhatChanged({ retail, scorecard }: { readonly retail: OverviewSources['
   // T2L-4: one card per source, as the mockup draws it: the Scorecard's first served finding.
   const cards = (sc?.insight_cards ?? []).slice(0, 1);
   const movers = rh?.insights.find((slot) => slot.id === 'retail-movers' && slot.state === 'filled') ?? null;
-  if (cards.length === 0 && movers === null) return null;
-  return <section className="card section" aria-labelledby={headingId}>
+  const pending = scorecard.kind === 'pending' || retail.kind === 'pending';
+  if (cards.length === 0 && movers === null && !pending) return null;
+  return <section className="card section" aria-labelledby={headingId} aria-busy={pending ? true : undefined}>
     <h2 id={headingId}>What changed</h2>
+    {cards.length === 0 && movers === null ? <PendingLines /> : null}
     <EvenGrid kind="cards" className="insights">
       {cards.map((card) => <article key={`${card.finding_id}:${card.channel}`} className="insight" data-slot="ov-changed">
         <span className="kind">{card.kind_label} · Scorecard</span>
@@ -276,7 +288,8 @@ function Trust({ sources }: { readonly sources: OverviewSources }) {
   ]);
   const reconciliation = rh?.artifact.reconciliation ?? null;
   const boundary = [...(sc?.artifact.boundary ?? []), ...(rh === null ? [] : [rh.artifact.boundary])];
-  return <section className="card section" aria-labelledby={headingId}>
+  const pending = Object.values(sources).some((source) => source.kind === 'pending');
+  return <section className="card section" aria-labelledby={headingId} aria-busy={pending ? true : undefined}>
     <h2 id={headingId}>Can you rely on these?</h2>
     <ul className="ov-trust">
       {reconciliation === null ? null : <li className={reconciliation.outcome === 'reconciled' ? 'ok' : undefined} data-slot="ov-trust-reconciled">{reconciliation.outcome === 'reconciled'
@@ -311,13 +324,16 @@ export function OverviewView({ sources }: { readonly sources: OverviewSources })
   const answerHeadingId = useId();
   const sc = scorecardBody(sources.scorecard);
   const rh = retailBody(sources.retail);
+  // The answer names the Scorecard and Retail health figures, so it waits for both to settle.
+  const answerPending = sources.scorecard.kind === 'pending' || sources.retail.kind === 'pending';
   return <div className="scorecard overview">
-    {/* UI refresh 3.8: the tab's question leads the page from navigation, so the band doesn't repeat it. */}
-    <section className="card section" aria-labelledby={answerHeadingId}>
+    {/* UI refresh 3.8: the tab's question leads the page from navigation, so the band doesn't repeat it.
+        F-17: the answer, tiles and charts sit on the page grid, with no card around them. */}
+    <section className="section ov-answer" aria-labelledby={answerHeadingId}>
       {/* F-21: the band's charts are card titles (h3) under a section title (h2), visually hidden
           because the tab's question already leads the page. */}
       <h2 className="sr-only" id={answerHeadingId}>Answer</h2>
-      <AnswerSentence answer={overviewAnswer(sc, rh)} />
+      {answerPending ? <div aria-busy="true"><PendingLines /></div> : <AnswerSentence answer={overviewAnswer(sc, rh)} />}
       {/* Readout A.1 ov-basis: the headline return's served basis, under the answer. */}
       {headlineBasis(sc) === null ? null : <p className="answer-basis" data-slot="ov-basis">{headlineBasis(sc)}</p>}
       <Tiles retail={sources.retail} scorecard={sources.scorecard} />
@@ -344,12 +360,12 @@ export function overviewScope(scorecard: ServedScorecard | null): ScopeParts | n
 }
 
 export function OverviewSkeleton() {
-  return <div role="status" aria-label="Loading Overview">
-    <div className="card section" aria-hidden="true">
+  return <div role="status" aria-label="Loading Growth check">
+    <div className="section" aria-hidden="true">
       <span className="skel h-label" />
       <EvenGrid kind="tiles">{[0, 1, 2, 3].map((item) => <div className="tile static" key={item}><span className="skel h-label" /><span className="skel h-value" /></div>)}</EvenGrid>
-      <span className="skel h-chart" />
+      <div className="panel"><span className="skel h-label" /><span className="skel h-chart" /></div>
     </div>
-    <p className="loading-note"><span className="spin" aria-hidden="true" />Loading Overview…</p>
+    <p className="loading-note"><span className="spin" aria-hidden="true" />Loading Growth check…</p>
   </div>;
 }

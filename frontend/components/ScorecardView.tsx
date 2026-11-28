@@ -211,7 +211,7 @@ export function channelNewCustomers(
   artifact: NetworkScorecardArtifact,
   source: OverviewSource<NewCustomersPresentation> | null,
 ): ChannelNewCustomers {
-  if (source === null || source.kind === 'rejected') return { kind: 'absent', text: CHANNEL_NEW_CUSTOMERS_ABSENT };
+  if (source === null || source.kind !== 'served') return { kind: 'absent', text: CHANNEL_NEW_CUSTOMERS_ABSENT };
   const presentation = source.presentation;
   if (presentation.kind === 'window_unavailable') return { kind: 'absent', text: presentation.message };
   const body = presentation.artifact;

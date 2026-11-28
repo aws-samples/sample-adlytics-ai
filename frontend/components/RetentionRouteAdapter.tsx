@@ -6,6 +6,7 @@ import { PresentationRequestError, PresentationResponseError, type PresentationE
 import { fetchRetentionPresentationV2, type RetentionPresentation } from '@/lib/presentation-v2';
 import { RetentionView } from './RetentionView';
 import type { V2RouteAdapter, V2RouteUrlState } from './PresentationV2RouteController';
+import { TemplateSkeleton } from './StatePanels';
 
 type RetentionIntent = string | null;
 /** Retention serves only its latest vintage and rejects every query string before any fetch. */
@@ -34,7 +35,7 @@ export const retentionRouteAdapter: V2RouteAdapter<RetentionPresentation, never,
     if (state.kind !== 'parent_ready' || state.parent.kind !== 'parent') return null;
     return <RetentionView artifact={state.parent.artifact} />;
   },
-  renderLoading: () => <div className="retention-view" role="status" aria-label="Loading Retention"><div className="section"><span className="skel h-chart" /></div></div>,
+  renderLoading: () => <TemplateSkeleton className="retention-view" tab="Retention" tiles={0} />,
   route: 'retention',
   // The served vintage label is the scope bar's text (controlScope); no pills or filters.
   scope: () => null,

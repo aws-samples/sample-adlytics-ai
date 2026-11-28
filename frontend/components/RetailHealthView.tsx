@@ -113,7 +113,7 @@ export function AdsBesideRetail({ ads }: { readonly ads: OverviewSource<Scorecar
   const tacos = body === null || card === null ? null : body.tacos.find((row) => row.card_id === card.card_id) ?? null;
   let line: string | null = null;
   if (ads === null) line = ADS_BESIDE_RETAIL_COPY.sevenDaysOnly;
-  else if (ads.kind === 'rejected') line = sourceIssueText('the Scorecard');
+  else if (ads.kind !== 'served') line = sourceIssueText('the Scorecard');
   else if (ads.presentation.kind === 'window_unavailable') line = ads.presentation.message;
   else if (card === null) line = ads.presentation.artifact.outcome_text ?? ads.presentation.artifact.scope_text;
   // R2-6: an h2 with the served window as its caption, the tiles on the page grid (no wrapping

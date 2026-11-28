@@ -7,6 +7,7 @@ import { fetchAudiencesPresentationV2, type AudiencesPresentation } from '@/lib/
 import { clearAudiencesResume } from './AudiencesParts';
 import { AudiencesView, audiencesScope } from './AudiencesView';
 import type { V2RouteAdapter, V2RouteUrlState } from './PresentationV2RouteController';
+import { TemplateSkeleton } from './StatePanels';
 
 type AudiencesIntent = string | null;
 
@@ -39,7 +40,7 @@ export const audiencesRouteAdapter: V2RouteAdapter<AudiencesPresentation, never,
     // A part from a newer publication reloads the parent once (design 01 §7).
     return <AudiencesView artifact={state.parent.artifact} reload={() => replaceParentIntent(null)} session={sessionId} />;
   },
-  renderLoading: () => <div className="audiences-view" role="status" aria-label="Loading Audiences"><div className="skel card" /><div className="skel card" /></div>,
+  renderLoading: () => <TemplateSkeleton className="audiences-view" tab="Audiences" tiles={0} />,
   renderTemporalControl: false,
   route: 'audiences',
   scope: (state) => state.kind === 'parent_ready' && state.parent.kind === 'parent' ? audiencesScope(state.parent.artifact) : null,

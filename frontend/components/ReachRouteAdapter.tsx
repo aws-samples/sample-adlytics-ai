@@ -8,6 +8,7 @@ import { PresentationRequestError, PresentationResponseError, type PresentationE
 import { fetchReachPresentationV2, type ReachPresentation } from '@/lib/presentation-v2';
 import { ReachAndFunnelView } from './ReachAndFunnelView';
 import type { V2RouteAdapter, V2RouteUrlState } from './PresentationV2RouteController';
+import { TemplateSkeleton } from './StatePanels';
 
 const policy = bindingByRoute.reach.temporal_policy;
 type ReachParentIntent = string | null;
@@ -59,16 +60,6 @@ function ReachControlsSkeleton() {
   </div>;
 }
 
-/** Reserve the three major analytical regions while the first calendar body resolves. */
-function ReachSkeleton() {
-  return <div className="reach-view" aria-hidden="true">
-    {[0, 1, 2].map((section) => <div className="section reach-section" key={section}>
-      <span className="skel h-label" />
-      <span className="skel h-chart" />
-    </div>)}
-  </div>;
-}
-
 /** The parent a page-level absence carries (ADR-139). */
 type ReachAbsence = Extract<ReachPresentation, { readonly kind: 'window_unavailable' }>;
 export const reachRouteAdapter: V2RouteAdapter<ReachPresentation, never, never, ReachParentIntent, ReachAbsence> = {
@@ -90,7 +81,8 @@ export const reachRouteAdapter: V2RouteAdapter<ReachPresentation, never, never, 
       priorPeriodLabel={comparison.policy === 'prior_calendar_period' ? comparison.prior_period_label : null}
     />;
   },
-  renderLoading: () => <ReachSkeleton />,
+  // The template while the first calendar body resolves (design §5.11).
+  renderLoading: () => <TemplateSkeleton className="reach-view" tab="Reach and funnel" tiles={3} />,
   renderLoadingControls: () => <ReachControlsSkeleton />,
   route: 'reach',
   // The scope bar reads the control's resolved window (controlScope); no pills or filters.
