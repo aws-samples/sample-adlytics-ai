@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Type** | Shared UI visual language |
-| **Status** | Phase 1 of the SaaS redesign. The owner approved the approach and authorized the build on 2026-11-28; decisions S1 to S5, S10, S11 and S13 are recorded as the review's recommended options, and its 16 open findings R2-1 to R2-16 bind as acceptance criteria. Implemented in `frontend/` and locally gated 2026-11-28; dev conformance ([ADR-118](../decisions/adr-118-render-every-page-from-one-set-of-shared-patterns-and-extended-tokens.md) decision 10) pending |
+| **Status** | Phase 1 of the SaaS redesign. The owner approved the approach and authorized the build on 2026-11-28; decisions S1 to S5, S10, S11 and S13 are recorded as the review's recommended options, and its 16 open findings R2-1 to R2-16 bind as acceptance criteria. Implemented in `frontend/` and locally gated 2026-11-28. Dev conformance ([ADR-118](../decisions/adr-118-render-every-page-from-one-set-of-shared-patterns-and-extended-tokens.md) decision 10) passed on 2026-11-28 for branch head `8304487b`, deployed to dev with synthetic data: every page at 1440 and 390 px in light and dark hydrated under the site's CSP, with 0 axe violations, 0 orphan grid rows and 0 sideways scroll |
 | **Owns** | The one visual language for every page: tokens, the even-grid rule, the shell and page template, the shared component rules, headline money places and the 390 px gate. It wins where a page package's mockup styling differs |
 | **Parent** | [Decision Workspace UI](README.md) |
 

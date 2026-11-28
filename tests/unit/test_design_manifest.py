@@ -3,12 +3,14 @@
 
 from __future__ import annotations
 
+import hashlib
 import pathlib
 from typing import cast
 
 import pytest
 
 from adapters.jobs.design_manifest.__main__ import (
+    DIGEST_PREFIX_CHARS,
     MANIFEST_OUTPUT_PATH,
     ManifestError,
     generated_document,
@@ -72,8 +74,10 @@ def test_manifest_projection_records_digests_for_the_declared_closure(
     assert len(members) == 2
     first_member = members[0]
     assert first_member["path"] == "docs/ui/page/README.md"
-    sha256 = cast("str", first_member["sha256"])
-    assert len(sha256) == 64
+    digest = cast("str", first_member["sha256_prefix"])
+    expected = hashlib.sha256((tmp_path / "docs/ui/page/README.md").read_bytes()).hexdigest()
+    assert digest == expected[:DIGEST_PREFIX_CHARS]
+    assert len(digest) == 8
 
 
 def test_manifest_rejects_a_mockup_revision_that_does_not_match_its_readme(

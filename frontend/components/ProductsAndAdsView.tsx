@@ -124,7 +124,8 @@ export function ProductsAndAdsView({ artifact, productAds }: {
             ? <DtCell className="num pa-absent" label="Ad-credited purchases"><span className="reason">{PRODUCTS_AND_ADS_COPY.notCreditedLabel}</span>
               <InfoTip title={PRODUCTS_AND_ADS_COPY.notCreditedLabel} label={`Why purchases of ${shown.name ?? row.title} are not credited`}>{cell.text}</InfoTip></DtCell>
             : <DtCell className="num" label="Ad-credited purchases">{adValueText(cell.row.purchases)}</DtCell>}
-          <DtCell className="num" label="First-time purchases"><span className="reason">{PRODUCTS_AND_ADS_COPY.notMeasured}</span></DtCell>
+          <DtCell className="num pa-absent" label="First-time purchases"><span className="reason">{PRODUCTS_AND_ADS_COPY.notMeasured}</span>
+            <InfoTip title={PRODUCTS_AND_ADS_COPY.notMeasured} label={`Why first-time purchases of ${shown.name ?? row.title} are not measured`}>{PRODUCTS_AND_ADS_COPY.notMeasuredReason}</InfoTip></DtCell>
         </DtRow>;
       })}</DtBody>
     </DataTable>
@@ -133,6 +134,8 @@ export function ProductsAndAdsView({ artifact, productAds }: {
     {artifact.rows.some((row) => productName(row.title, row.child_asin).unnamed) ? <p className="footnote name-note" data-slot="pa-name-note">{PRODUCT_NAME_PENDING} <ProductNameTip /></p> : null}
     <RowPager label={PRODUCTS_AND_ADS_LINES.tableTitle} pager={pager} />
     {shared === null ? null : <p className="footnote" data-slot="pa-shared-reason">{PRODUCTS_AND_ADS_COPY.notCreditedLabel}: {shared}</p>}
+    {/* Every row shares this absence, so it is stated once under the table (design-system §5.5). */}
+    <p className="footnote" data-slot="pa-ntb-reason">{PRODUCTS_AND_ADS_COPY.notMeasured}: {PRODUCTS_AND_ADS_COPY.notMeasuredReason}</p>
     <p className="footnote" data-slot="pa-no-roas">{PRODUCTS_AND_ADS_LINES.noProductReturn}</p>
     {retailTab === undefined ? null : <p className="pointer"><a href={retailTab.route}>{PRODUCTS_AND_ADS_LINES.retailLink}</a></p>}
   </div></CoverageProvider>;

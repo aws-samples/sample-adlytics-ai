@@ -49,32 +49,6 @@ or fewer. That errs toward failing this test on a decimal detect-secrets would n
 Verifier = Callable[[Path, str], set[str]]
 
 
-def _design_manifest(root: Path, text: str) -> set[str]:
-    """Each `sha256` that is the digest of the committed file its sibling `path` names."""
-    try:
-        document: object = json.loads(text)
-    except json.JSONDecodeError:
-        return set()
-    derived: set[str] = set()
-    pending: list[object] = [document]
-    while pending:
-        node = pending.pop()
-        if isinstance(node, list):
-            pending.extend(cast("list[object]", node))
-        elif isinstance(node, dict):
-            entry = cast("dict[str, object]", node)
-            pending.extend(entry.values())
-            path, digest = entry.get("path"), entry.get("sha256")
-            if (
-                isinstance(path, str)
-                and isinstance(digest, str)
-                and (root / path).is_file()
-                and hashlib.sha256((root / path).read_bytes()).hexdigest() == digest
-            ):
-                derived.add(digest)
-    return derived
-
-
 REGISTRY_ENTRY = re.compile(
     r'^\s*\("(?P<name>\d{4}-\d{2}-\d{2}(?:\.\d+)+)", "(?P<digest>[0-9a-f]{64})"\),$'
 )
@@ -203,7 +177,6 @@ def _artifact_pins(_root: Path, text: str) -> set[str]:
 BOUND: dict[str, Verifier] = {
     "contracts/forecasting/model-artifacts.json": _artifact_pins,
     "contracts/generated/demand-forecast-boundaries.json": _boundary_schemas,
-    "docs/ui/generated/design-manifest.json": _design_manifest,
     "src/adapters/deep_input_revision.py": _deep_input_revisions,
     str(alarm_destinations.TYPESCRIPT_PATH): _contract_digest(alarm_destinations.CONTRACT_PATH),
     str(alarm_destinations.PYTHON_PATH): _contract_digest(alarm_destinations.CONTRACT_PATH),

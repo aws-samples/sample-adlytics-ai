@@ -52,6 +52,8 @@ export const PRODUCTS_AND_ADS_COPY = {
   /** The short label an absent ad cell shows; its served reason is in the cell's info pop-up. */
   notCreditedLabel: 'Not credited',
   notMeasured: 'Not measured yet',
+  /** Why every First-time purchases cell reads `notMeasured`: nothing serves it at product grain. */
+  notMeasuredReason: "First-time purchases aren't measured per product yet.",
 } as const;
 
 /** One row's ad cell: the served absence, the chosen channel's credit, or no credit for it. */

@@ -91,6 +91,25 @@ test('each row shows its served sales beside the chosen channel credit; another 
   view.unmount();
 });
 
+test('every First-time purchases cell explains its absence in a pop-up, and one line under the table states it once', async () => {
+  const user = userEvent.setup();
+  const served = tab();
+  const view = render(<ProductsAndAdsView artifact={served.artifact} productAds={served.product_ads} />);
+  const table = screen.getByRole('region', { name: new RegExp(PRODUCTS_AND_ADS_LINES.tableTitle) });
+  const rows = within(table).getAllByRole('row').slice(1);
+  const tips = within(table).getAllByRole('button', { name: /^Why first-time purchases of .+ are not measured$/ });
+  assert.equal(tips.length, rows.length);
+  await user.click(tips[0]!);
+  const panel = document.getElementById(tips[0]!.getAttribute('aria-controls')!);
+  assert.equal(panel?.hidden, false);
+  assert.match(panel?.textContent ?? '', new RegExp(PRODUCTS_AND_ADS_COPY.notMeasuredReason));
+  const note = view.container.querySelector('[data-slot="pa-ntb-reason"]');
+  assert.equal(note?.textContent, `${PRODUCTS_AND_ADS_COPY.notMeasured}: ${PRODUCTS_AND_ADS_COPY.notMeasuredReason}`);
+  assert.equal(table.contains(note), false);
+  assert.equal(/\d/.test(note?.textContent ?? ''), false);
+  view.unmount();
+});
+
 test('the answer names the served count and the first served row; an empty body reads its fallback', () => {
   const served = tab();
   const answer = productsAndAdsAnswer(served.artifact, 'absent');

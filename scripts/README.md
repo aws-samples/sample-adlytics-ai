@@ -14,7 +14,7 @@ because it parses YAML.
 
 Generates the committed Decision Workspace manifest from `docs/ui/design-manifest.yaml` and
 validates its README/mockup/gallery revision alignment, parent disposition, shared-owner
-closure, and SHA-256 digests. `make check-design-manifest` verifies the committed projection;
+closure, and each member's SHA-256 prefix (8 hex characters, enough to detect drift). `make check-design-manifest` verifies the committed projection;
 `make require-approved-design-manifest` additionally refuses to authorize implementation until
 the declared parent disposition is `approved_for_implementation`.
 

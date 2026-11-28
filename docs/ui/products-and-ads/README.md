@@ -71,5 +71,7 @@ add up or divide into each other."; "There's no return on ad spend per product, 
 recorded per product."; a row with no credit for the channel reads "Not credited" in both ad cells,
 with a pop-up holding the row's served ad `reason` as served, or "No credit served for this channel."
 when none is served; when every row shares one reason, one line under the table reads "Not credited:
-{reason}" (2026-11-28). A part that fails to load or decode fails the whole tab
+{reason}" (2026-11-28). Every First-time purchases cell reads "Not measured yet" with a pop-up
+reading "First-time purchases aren't measured per product yet.", and one line under the table reads
+"Not measured yet: First-time purchases aren't measured per product yet." (2026-11-28). A part that fails to load or decode fails the whole tab
 with its page issue, as any page request does; there is no per-row failure state.

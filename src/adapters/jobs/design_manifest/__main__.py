@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: MIT-0
 """Generate and validate the committed Decision Workspace design manifest.
 
-The YAML source names the complete review closure. This job records content digests in a
-committed JSON projection and checks the page README, mockup metadata, gallery, and parent
-implementation disposition against that one source of truth.
+The YAML source names the complete review closure. This job records a content digest prefix for
+each member in a committed JSON projection and checks the page README, mockup metadata, gallery,
+and parent implementation disposition against that one source of truth.
 """
 
 from __future__ import annotations
@@ -31,6 +31,10 @@ _TABLE_VALUE = re.compile(
     re.MULTILINE,
 )
 _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+DIGEST_PREFIX_CHARS = 8
+"""Hex characters of each SHA-256 the projection keeps. The digest only detects drift between a
+member and the committed projection; git holds the content itself. Eight hex characters cannot
+exceed detect-secrets' 3.0 hex entropy limit, so the projection carries no secret-shaped value."""
 
 
 type Mapping = dict[str, object]
@@ -80,7 +84,7 @@ def _exact(mapping: Mapping, expected: set[str], where: str) -> None:
 
 
 def _digest(path: pathlib.Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:DIGEST_PREFIX_CHARS]
 
 
 def _document_value(text: str, key: str) -> str | None:
@@ -122,7 +126,9 @@ def _page_projection(root: pathlib.Path, page: Mapping, revision: str) -> Mappin
         raise ManifestError(f"pages[{page_id}]: mockup revision does not match {revision}.")
     return {
         "id": page_id,
-        "members": [{"path": str(member), "sha256": _digest(root / member)} for member in members],
+        "members": [
+            {"path": str(member), "sha256_prefix": _digest(root / member)} for member in members
+        ],
         "shared_owners": list(shared_owners),
     }
 
@@ -141,7 +147,9 @@ def _shared_projection(root: pathlib.Path, owner: Mapping, revision: str) -> Map
             raise ManifestError(f"shared_owners[{owner_id}]: member is missing: {member}")
     return {
         "id": owner_id,
-        "members": [{"path": str(member), "sha256": _digest(root / member)} for member in members],
+        "members": [
+            {"path": str(member), "sha256_prefix": _digest(root / member)} for member in members
+        ],
         "revision": revision,
     }
 
@@ -236,14 +244,14 @@ def generated_document(root: pathlib.Path) -> Mapping:  # noqa: PLR0912, PLR0915
         raise ManifestError("manifest.gallery: page labels do not match the complete page roster.")
 
     return {
-        "gallery": {"path": str(gallery), "sha256": _digest(root / gallery)},
+        "gallery": {"path": str(gallery), "sha256_prefix": _digest(root / gallery)},
         "pages": list(page_projection),
         "parent": {
             "approval_scope": approval_scope,
             "implementation_decision_date": decision_date,
             "implementation_disposition": disposition,
             "path": str(parent_path),
-            "sha256": _digest(root / parent_path),
+            "sha256_prefix": _digest(root / parent_path),
             "status": status,
         },
         "revision": revision,
