@@ -6,7 +6,8 @@ import { test } from 'vitest';
 
 import { CoverageProvider, TileAbsence, TileChange } from '../components/Coverage';
 import { VisibleTabsContext } from '../components/NextStepContext';
-import { ADS_BESIDE_RETAIL_COPY, RETAIL_FRESHNESS_CHIP, RetailHealthBandTitle, RetailHealthView } from '../components/RetailHealthView';
+import { ADS_BESIDE_RETAIL_COPY, RETAIL_FRESHNESS_CHIP, RetailHealthView, retailHealthScope } from '../components/RetailHealthView';
+import { ScopeBar } from '../components/ScopeBar';
 import { sourceIssueText, type OverviewSource } from '../lib/overview';
 import { parsePresentationResultCalendarV2, scorecardPresentationV2, type ScorecardPresentation } from '../lib/presentation-v2';
 import scorecard7d from './fixtures/scorecard-7d-v2.json';
@@ -103,7 +104,10 @@ test('Retail insight cards render in their own Insights section, never inside a 
 test('The distributor view and provenance render in customer words, never as wire values', () => {
   // Page chrome maps server enums to words; the browser probe no longer scans rendered text (ADR-082),
   // so the mapping is asserted here.
-  const view = render(<><RetailHealthBandTitle artifact={completeArtifact()} /><RetailHealthView artifact={completeArtifact()} /></>);
+  const scope = retailHealthScope(completeArtifact());
+  // R2-3: the scope bar names the served prior window the page compares with.
+  assert.deepEqual(scope.prior, completeArtifact().prior_period);
+  const view = render(<><ScopeBar freshness={scope.freshness} pills={scope.pills} windowText={null} /><RetailHealthView artifact={completeArtifact()} /></>);
   assert.ok(screen.getByText('Ordered and shipped figures'));
   assert.equal(/\bMANUFACTURING\b|\bSOURCING\b/.test(view.container.textContent ?? ''), false);
   for (const stamp of ['deterministic-gate1', 'deterministic-v1', 'not-generated']) {

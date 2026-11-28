@@ -6,7 +6,7 @@ import { useEffect } from 'react';
 import { useOpenEntity } from './AppShell';
 import { PAGE_HEADING_ID } from './Dialog';
 import { Icon } from './Icon';
-import { RetailHealthBandTitle, RetailHealthBandTitleSkeleton, RetailHealthSkeleton, RetailHealthView } from './RetailHealthView';
+import { RetailHealthSkeleton, RetailHealthView, retailHealthScope, retailHealthScopeLoading } from './RetailHealthView';
 import { RetailProductDetailView, type ProductNeighbours } from './RetailProductDetailView';
 import { PageError } from './StatePanels';
 import { PresentationRequestError, PresentationResponseError } from '@/lib/presentation';
@@ -175,11 +175,11 @@ export const retailHealthRouteAdapter: V2RouteAdapter<
     message: anyPresetAvailable(parent.temporal) ? RETAIL_HEALTH_ABSENCE_OTHER_PERIODS : RETAIL_HEALTH_ABSENCE_NO_PERIOD,
     title: RETAIL_HEALTH_ABSENCE_TITLE,
   }),
-  bandTitle: (state) => <RetailHealthBandTitle
-    artifact={'parent' in state && state.parent.kind === 'parent' ? state.parent.artifact : null}
-    product={state.kind === 'child_ready' ? state.child.artifact.product.title : null}
-  />,
-  bandTitleLoading: () => <RetailHealthBandTitleSkeleton />,
+  scope: (state) => retailHealthScope(
+    'parent' in state && state.parent.kind === 'parent' ? state.parent.artifact : null,
+    state.kind === 'child_ready' ? state.child.artifact.product.title : null,
+  ),
+  scopeLoading: retailHealthScopeLoading,
   child: {
     historyMarker: true,
     load: async (parent, command, sessionId, signal) => {

@@ -6,12 +6,10 @@ import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react';
 import { formatIsoDate, formatIsoDateRange, formatIsoDateRangeShort } from '@/lib/exact-format';
 import { isCalendarPreset, type TemporalPresetId } from '@/lib/page-bindings';
 import type {
-  AnyTemporalControl,
   TemporalControlV1,
   TemporalControlV2,
   TemporalPresetV2,
   TemporalSelectionV1,
-  VintageControlV2,
 } from '@/lib/presentation-v2';
 
 const DAY = 86_400_000;
@@ -20,7 +18,8 @@ function dayIndex(date: string): number {
   return Date.parse(`${date}T00:00:00Z`) / DAY;
 }
 
-function dayCount(start: string, end: string): number {
+/** Inclusive days between two served ISO dates (the scope bar's "{n} days", R2-3). */
+export function dayCount(start: string, end: string): number {
   return dayIndex(end) - dayIndex(start) + 1;
 }
 
@@ -34,13 +33,6 @@ function validCustomSelection(start: string, end: string, bounds: NonNullable<Te
   return Number.isSafeInteger(duration) && duration >= bounds.min_duration_days && duration <= bounds.max_duration_days;
 }
 
-/**
- * The page's one freshness line: the window's end. The generation's build time reads in the
- * Coverage sheet (T1L-8), from the controller's `PageGenerationContext`.
- */
-function throughCopy(control: TemporalControlV1): string {
-  return `Data through ${formatIsoDate(control.resolved.window.end)}.`;
-}
 /**
  * UX sweep fix 9: a v1 rolling preset reads as its days ("7 days"), as the v2 control's served
  * labels do; the served "7D" is the same preset, relabelled only for display.
@@ -161,13 +153,12 @@ export function DateControlV2({ control, defaultPreset, onFocusRestored, onSelec
   </div>;
 }
 
-/** Retention's latest vintage: the server's static label, never a selector. */
-export function VintageControl({ control }: { readonly control: VintageControlV2 }) {
-  if (control.resolved === null) return null;
-  return <div className="controls"><p className="scope-band">{control.resolved.label_text}</p></div>;
-}
+/**
+ * The window control in the page's scope bar. Retention's fixed vintage has no control: its
+ * served label is the scope bar's window text (`controlScope` in ScopeBar.tsx).
+ */
 export function TemporalControl({ control, defaultPreset, onFocusRestored, onSelect, pending = false, refusal, restoreFocus = false }: {
-  readonly control: AnyTemporalControl;
+  readonly control: TemporalControlV1 | TemporalControlV2;
   /** The page's declared default; a version-2 preset control marks it when omitted. */
   readonly defaultPreset?: TemporalPresetId | undefined;
   readonly onFocusRestored?: () => void;
@@ -176,7 +167,6 @@ export function TemporalControl({ control, defaultPreset, onFocusRestored, onSel
   readonly refusal?: { readonly reason: string; readonly recovery: string } | null;
   readonly restoreFocus?: boolean;
 }) {
-  if (!('presets' in control)) return <VintageControl control={control} />;
   if (control.version === 2) {
     if (defaultPreset === undefined) throw new TypeError('A version-2 date control needs its default preset.');
     return <DateControlV2
@@ -249,8 +239,11 @@ function TemporalControlV1View({ control, onFocusRestored, onSelect, pending = f
   const bounds = custom.availability === 'available' ? custom.bounds : null;
   const placement = bounds === null ? null : railPlacement(control.resolved.window, bounds);
 
-  return <>
-    <div className="windows" role="radiogroup" aria-label="Available reporting periods" aria-busy={pending}>
+  // One segmented control (design-system §5.4): the label, then the served window under the
+  // selected option and "Not available yet" under an unavailable one, as text. With the served
+  // default (`selection.kind === 'default'`) no option is checked; the scope bar names the period.
+  return <div className="win-ctl">
+    <div className="seg win-seg" role="radiogroup" aria-label="Available reporting periods" aria-busy={pending}>
       {control.presets.map((preset) => {
         const checked = selection.kind === 'preset' && selection.preset_id === preset.id;
         const unavailable = preset.availability === 'unavailable';
@@ -258,7 +251,7 @@ function TemporalControlV1View({ control, onFocusRestored, onSelect, pending = f
           key={preset.id}
           ref={(element) => { if (element === null) presetControls.current.delete(preset.id); else presetControls.current.set(preset.id, element); }}
           type="button"
-          className="win-card"
+          className="seg-opt"
           role="radio"
           aria-label={v1PresetLabel(preset.label)}
           aria-checked={checked}
@@ -266,38 +259,36 @@ function TemporalControlV1View({ control, onFocusRestored, onSelect, pending = f
           disabled={pending || unavailable}
           onClick={() => onSelect({ kind: 'preset', preset_id: preset.id })}
         >
-          <span className="w">{v1PresetLabel(preset.label)}</span>
-          {checked ? <span className="s">{range(control)}</span> : unavailable ? <span className="s">{PRESET_NOT_AVAILABLE_YET}</span> : null}
+          <span className="l">{v1PresetLabel(preset.label)}</span>
+          {checked ? <span className="d">{range(control)}</span> : unavailable ? <span className="reason">{PRESET_NOT_AVAILABLE_YET}</span> : null}
         </button>;
       })}
-      {bounds !== null && placement !== null ? <button
-        ref={customControl}
-        type="button"
-        className="win-slider"
-        disabled={pending}
-        aria-label="Custom period"
-        aria-expanded={customOpen}
-        data-selected={customSelected}
-        onClick={() => setCustomOpen((open) => !open)}
-      >
-        <span className="s"><span className="w">Custom</span><span>{customSelected ? `${range(control)} · ${resolvedDays} days` : 'Choose dates'}</span></span>
-        <span className="rail" aria-hidden="true">
-          <span className="range" style={{ left: `${placement.left}%`, right: `${100 - placement.right}%` }} />
-          <span className="knob a" style={{ left: `${placement.left}%` }} />
-          <span className="knob b" style={{ left: `${placement.right}%` }} />
-        </span>
-        <span className="s"><span>{formatIsoDate(bounds.earliest_start)}</span><span>{formatIsoDate(bounds.latest_end)}</span></span>
-      </button> : null}
-      {bounds !== null && customOpen ? <form onSubmit={submitCustom} className="win-custom" aria-label="Custom reporting period">
-        <label>Start<input type="date" min={bounds.earliest_start} max={bounds.latest_end} value={start} onChange={(event) => setCustomDraft({ ...draft, start: event.currentTarget.value })} /></label>
-        <label>End<input type="date" min={bounds.earliest_start} max={bounds.latest_end} value={end} onChange={(event) => setCustomDraft({ ...draft, end: event.currentTarget.value })} /></label>
-        <button className="btn" type="submit" disabled={pending}>Apply</button>
-        {invalid ? <span role="alert">Choose an ordered date range within the published bounds and allowed duration.</span> : null}
-      </form> : null}
     </div>
-    {/* Text diet (UI refresh 1.4, D5): one line names the window and how far the data runs. */}
-    <p className="footnote win-note" data-slot="pg-through">{range(control)} · {resolvedDays} {resolvedDays === 1 ? 'day' : 'days'} · {throughCopy(control)}</p>
+    {bounds !== null && placement !== null ? <button
+      ref={customControl}
+      type="button"
+      className="win-slider"
+      disabled={pending}
+      aria-label="Custom period"
+      aria-expanded={customOpen}
+      data-selected={customSelected}
+      onClick={() => setCustomOpen((open) => !open)}
+    >
+      <span className="s"><span className="w">Custom</span><span>{customSelected ? `${range(control)} · ${resolvedDays} days` : 'Choose dates'}</span></span>
+      <span className="rail" aria-hidden="true">
+        <span className="range" style={{ left: `${placement.left}%`, right: `${100 - placement.right}%` }} />
+        <span className="knob a" style={{ left: `${placement.left}%` }} />
+        <span className="knob b" style={{ left: `${placement.right}%` }} />
+      </span>
+      <span className="s"><span>{formatIsoDate(bounds.earliest_start)}</span><span>{formatIsoDate(bounds.latest_end)}</span></span>
+    </button> : null}
+    {bounds !== null && customOpen ? <form onSubmit={submitCustom} className="win-custom" aria-label="Custom reporting period">
+      <label>Start<input type="date" min={bounds.earliest_start} max={bounds.latest_end} value={start} onChange={(event) => setCustomDraft({ ...draft, start: event.currentTarget.value })} /></label>
+      <label>End<input type="date" min={bounds.earliest_start} max={bounds.latest_end} value={end} onChange={(event) => setCustomDraft({ ...draft, end: event.currentTarget.value })} /></label>
+      <button className="btn" type="submit" disabled={pending}>Apply</button>
+      {invalid ? <span role="alert">Choose an ordered date range within the published bounds and allowed duration.</span> : null}
+    </form> : null}
     {control.presets.filter((preset) => preset.availability === 'unavailable').map((preset) => <p key={preset.id} id={`period-status-${preset.id}`} className="sr-only">{unavailablePresetCopy(v1PresetLabel(preset.label))}</p>)}
-    {refusal ? <p role="status" aria-live="polite" className="state-note bad win-note"><span className="badge">Comparison unavailable</span>This reporting window cannot be compared safely. {refusal.recovery}</p> : null}
-  </>;
+    {refusal ? <p role="status" aria-live="polite" className="state-note bad win-refusal"><span className="badge">Comparison unavailable</span>This reporting window cannot be compared safely. {refusal.recovery}</p> : null}
+  </div>;
 }

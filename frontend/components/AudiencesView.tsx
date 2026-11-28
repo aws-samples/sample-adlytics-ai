@@ -12,6 +12,7 @@ import type { AudienceShare, AudienceCampaignPage, AudienceProfilePage, Audience
 import type { AudienceDelivery, AudienceMarket, AudienceProfileArtifact, AudienceSegmentNames, AudienceView, AudienceViewId } from '@/lib/audiences';
 import type { AudiencesResume, PartContext } from './AudiencesParts';
 import { DataTable, DtBody, DtCell, DtColumn, DtHead, DtRow, DtRowHeader } from './DataTable';
+import type { ScopeParts } from './ScopeBar';
 
 /** UI refresh 3.4 (readout A.6): who acts on a segment, in the mockup's words. */
 export const AUDIENCES_ACTIVATE_LINE = "You can build a similar audience in your own tools. Adlytics doesn't create or activate audiences.";
@@ -267,8 +268,14 @@ function Evidence({ artifact }: { readonly artifact: AudienceProfileArtifact }) 
   return <section className="section audience-evidence" aria-labelledby="audience-evidence-heading"><h2 id="audience-evidence-heading">Evidence status</h2>{artifact.evidence_status.slots.map((slot) => <article key={slot.slot_label}><h3>{slot.slot_label}</h3><p>{slot.role_label}</p><p>{slot.reason_text}</p>{slot.recovery_text === null ? null : <p>{slot.recovery_text}</p>}</article>)}</section>;
 }
 
-function MonthScope({ artifact }: { readonly artifact: AudienceProfileArtifact }) {
-  return <p className="scope-band">Showing {artifact.month.label} (Latest measured month).</p>;
+/**
+ * The scope bar names the one served month (R2-3). A profile absence with no campaign evidence
+ * shows only its callout, so it names no month.
+ */
+export function audiencesScope(artifact: AudienceProfileArtifact): ScopeParts | null {
+  const campaigns = artifact.markets[0].campaign_audiences;
+  if (artifact.markets[0].outcome !== 'complete' && campaigns.campaign_count === 0 && campaigns.refused_text === null) return null;
+  return { label: 'Latest measured month', windowText: artifact.month.label };
 }
 
 function Outcome({ artifact, parts, resume, carried, announce, onChoose }: {
@@ -287,10 +294,9 @@ function Outcome({ artifact, parts, resume, carried, announce, onChoose }: {
   if (market.outcome !== 'complete') {
     const absence = market.views.flatMap((view) => view.deliveries).flatMap((delivery) => [delivery.period_text, delivery.total_text, delivery.insights[0]?.absence_reason]).find((value): value is string => value !== null && value !== undefined);
     // Campaign evidence is published on its own: a profile absence never hides campaign rows.
-    return <><section className="callout" role="status"><h2>Audiences</h2><p>{absence}</p></section>{campaigns.campaign_count === 0 && campaigns.refused_text === null ? null : <><MonthScope artifact={artifact} />{campaignSection}</>}</>;
+    return <><section className="callout" role="status"><h2>Audiences</h2><p>{absence}</p></section>{campaigns.campaign_count === 0 && campaigns.refused_text === null ? null : campaignSection}</>;
   }
   return <>
-    <MonthScope artifact={artifact} />
     <AnswerSentence answer={audiencesAnswer(artifact)} />
     <p className="callout au-activate" data-slot="au-activate">{AUDIENCES_ACTIVATE_LINE}</p>
     <ProfileSection announce={announce} market={market} parts={parts} resume={resume} />

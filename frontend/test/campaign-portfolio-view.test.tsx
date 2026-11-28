@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { test } from 'vitest';
 
-import { CampaignPortfolioV2View, DetailBandTitle } from '../components/CampaignPortfolioV2View';
+import { CampaignPortfolioV2View, DetailScopeLead, detailScope } from '../components/CampaignPortfolioV2View';
 import { PageAbsence } from '@/components/PageAbsence';
+import { scopeWindowText } from '@/components/ScopeBar';
 import { campaignRouteAdapter } from '../components/CampaignRouteAdapter';
 import {
   campaignDeliverySlots,
@@ -837,8 +838,7 @@ test('The campaign switcher swaps in-segment neighbors without a segment request
   const opened: string[] = [];
   const segments: number[] = [];
   render(
-    <DetailBandTitle
-      detail={commandCenterDetail()}
+    <DetailScopeLead
       switcher={{
         command: parent.rows[1]!.capability,
         onSegment: (_sort, segment) => { segments.push(segment); },
@@ -864,8 +864,7 @@ test('A switcher boundary crossing fetches the sibling segment, then opens the t
   const parent = pagedArtifact(50, 0);
   const segments: number[] = [];
   const view = render(
-    <DetailBandTitle
-      detail={commandCenterDetail()}
+    <DetailScopeLead
       switcher={{
         command: parent.rows[49]!.capability,
         onSegment: (_sort, segment) => { segments.push(segment); },
@@ -900,8 +899,7 @@ test('The switcher jump field lands on a roster match in the canonical ordering'
   const opened: string[] = [];
   const segments: number[] = [];
   render(
-    <DetailBandTitle
-      detail={commandCenterDetail()}
+    <DetailScopeLead
       switcher={{
         command: parent.rows[0]!.capability,
         onSegment: (_sort, segment) => { segments.push(segment); },
@@ -941,13 +939,21 @@ test('An insight card opens the insight dialog; Escape returns focus to the open
   assert.equal(document.activeElement, opener);
 });
 
-test('The detail title band with the switcher mounted is axe-clean', async () => {
+test('An open campaign\'s scope bar reads its served window and prior and its identity pills', () => {
+  const detail = commandCenterDetail();
+  const scope = detailScope(detail);
+  assert.equal(scope.windowText, scopeWindowText(detail.period, detail.prior_period));
+  const view = render(<>{scope.pills}</>);
+  assert.deepEqual([...view.container.querySelectorAll('.pill')].map((pill) => pill.textContent), [
+    detail.selection.platform, detail.selection.marketplace, detail.selection.channel,
+  ]);
+});
+test('The detail scope lead with the switcher mounted is axe-clean', async () => {
   const axe = await import('axe-core');
   const parent = pagedArtifact(3, 0);
   const view = render(
-    <div className="band-title">
-      <DetailBandTitle
-        detail={commandCenterDetail()}
+    <div>
+      <DetailScopeLead
         switcher={{
           command: parent.rows[1]!.capability,
           onSegment: () => undefined,

@@ -10,6 +10,7 @@
  * every section repeats once per marketplace, never one table across two.
  */
 import { newCustomersAnswer } from '@/lib/new-customers';
+import type { ScopeParts } from './ScopeBar';
 import { AnswerSentence } from './AnswerSentence';
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
 
@@ -337,6 +338,13 @@ function InsightCards({ artifact, onRead }: {
   </div>;
 }
 
+/**
+ * The scope bar's text: the served scope line of a complete body, read as served and announced
+ * when a window change replaces it; any other body shows the window control alone.
+ */
+export function newCustomersScope(artifact: NewCustomersArtifact | null): ScopeParts {
+  return artifact !== null && artifact.outcome === 'complete' ? { live: true, windowText: artifact.scope_text } : { windowText: null };
+}
 export function NewCustomersView({ artifact }: { readonly artifact: NewCustomersArtifact }) {
   const [insight, setInsight] = useState<string | null>(null);
   const insightOrigin = useRef<HTMLButtonElement | null>(null);
@@ -384,7 +392,6 @@ export function NewCustomersView({ artifact }: { readonly artifact: NewCustomers
   };
   return <CoverageProvider status={artifact.evidence_status} subject={bindingByRoute['new-customers'].display_name}>
     <div className="new-customers">
-      <p className="scope-band" aria-live="polite">{artifact.scope_text}</p>
       <AnswerSentence answer={newCustomersAnswer(artifact)} />
       <section className="section" aria-labelledby={stepOneHeading}>
         <h2 id={stepOneHeading}>{artifact.markets[0]?.new_to_brand.heading}</h2>
@@ -442,7 +449,6 @@ export function NewCustomersControlsSkeleton() {
 export function NewCustomersSkeleton() {
   // The page's own layout, so the skeleton sections keep the gaps the loaded sections have.
   return <div className="new-customers" role="status" aria-label="Loading New customers">
-    <p className="scope-band scope-skel" aria-hidden="true"><span className="skel h-line" /></p>
     <div className="section" aria-hidden="true"><span className="skel h-label" /><span className="skel h-chart" /></div>
     <div className="section" aria-hidden="true">
       <span className="skel h-label" />

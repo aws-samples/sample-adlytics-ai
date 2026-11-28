@@ -7,6 +7,7 @@
  * which served headline shows, with no request; nothing here adds, ranks or converts a figure.
  * Attributed returns appear only on a channel row of one network card (ia §8.5).
  */
+import type { ScopeParts } from './ScopeBar';
 import { AnswerSentence } from './AnswerSentence';
 import { metricLabel } from '@/lib/glossary';
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
@@ -443,6 +444,13 @@ function useSectionArrival(ready: boolean) {
   }, [ready]);
 }
 
+/**
+ * The scope bar's text: the served scope line of a complete body, read as served and announced
+ * when a window change replaces it; any other body shows the window control alone.
+ */
+export function scorecardScope(artifact: NetworkScorecardArtifact | null): ScopeParts {
+  return artifact !== null && artifact.outcome === 'complete' ? { live: true, windowText: artifact.scope_text } : { windowText: null };
+}
 export function ScorecardView({ artifact, highlight = null, newCustomers = null, preset = null }: {
   readonly artifact: NetworkScorecardArtifact;
   /** The channel a campaign's step asks to outline; only a served channel is honoured. */
@@ -525,7 +533,6 @@ export function ScorecardView({ artifact, highlight = null, newCustomers = null,
   };
   return <CoverageProvider status={artifact.evidence_status} subject="Scorecard">
     <div className="scorecard">
-      <p className="scope-band" aria-live="polite">{artifact.scope_text}</p>
       {artifact.cards.map((card) => <NetworkCardSection key={card.card_id} artifact={artifact} card={card} highlight={highlightFor(card)} notAvailable={notAvailable} several={several} />)}
       {several ? <section className="section" aria-labelledby={insightsHeading}>
         <h2 id={insightsHeading}>{artifact.insights_heading}</h2>
@@ -604,7 +611,6 @@ export function ScorecardControlsSkeleton() {
 /** The Scorecard's loading skeleton: its scope line and sections in order, and a status. */
 export function ScorecardSkeleton() {
   return <div role="status" aria-label="Loading Scorecard">
-    <p className="scope-band scope-skel" aria-hidden="true"><span className="skel h-line" /></p>
     <div className="card section" aria-hidden="true">
       <span className="skel h-label" />
       <div className="tiles three">

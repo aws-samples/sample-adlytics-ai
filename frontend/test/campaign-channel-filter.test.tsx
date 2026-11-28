@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { test } from 'vitest';
 
-import { CAMPAIGNS_PICK_CHANNEL, CampaignPortfolioV2View, PortfolioBandTitle } from '../components/CampaignPortfolioV2View';
+import { CAMPAIGNS_PICK_CHANNEL, CampaignPortfolioV2View, ChannelFilterControl } from '../components/CampaignPortfolioV2View';
 import { campaignUrlState } from '../components/CampaignRouteAdapter';
 import { CampaignAttributionContractError, parseCampaignPortfolioArtifact } from '../lib/campaign-attribution';
 import { PresentationResponseError } from '../lib/presentation';
@@ -165,16 +165,28 @@ test('Under All channels a query with no match names no channel', async () => {
   fireEvent.change(input, { target: { value: 'zzz' } });
   await waitFor(() => assert.match(screen.getByRole('status').textContent ?? '', /^No campaign matches “zzz”\.$/));
 });
-test('The Channel control is a labelled select at four or more options and applies the chosen id', () => {
+test('The Channel control renders a segmented control and a select at five options and applies the chosen id', () => {
   const chosen: string[] = [];
   const page = parent(everything);
-  render(<PortfolioBandTitle artifact={page.artifact} onFilter={(filterId) => { chosen.push(filterId); }} />);
+  const filter = page.artifact.channel_filter!;
+  const view = render(<ChannelFilterControl filter={filter} onChange={(filterId) => { chosen.push(filterId); }} />);
   const select = screen.getByRole('combobox', { name: 'Channel' }) as HTMLSelectElement;
-  assert.deepEqual([...select.options].map((option) => option.textContent), [
-    'All channels', 'Sponsored ads (all sponsored channels)', 'Amazon DSP', 'Sponsored Products', 'Sponsored Brands',
-  ]);
+  const labels = ['All channels', 'Sponsored ads (all sponsored channels)', 'Amazon DSP', 'Sponsored Products', 'Sponsored Brands'];
+  assert.deepEqual([...select.options].map((option) => option.textContent), labels);
+  // Both render; a container query shows the segmented control at 1,000 px and the select below.
+  const group = screen.getByRole('group', { name: 'Channel' });
+  assert.equal(group.classList.contains('wide-only'), true);
+  assert.equal(select.closest('label')?.classList.contains('narrow-only'), true);
+  assert.deepEqual(within(group).getAllByRole('button').map((button) => button.textContent), labels);
   fireEvent.change(select, { target: { value: 'amazon_dsp' } });
-  assert.deepEqual(chosen, ['amazon_dsp']);
+  fireEvent.click(within(group).getByRole('button', { name: 'Sponsored Brands' }));
+  assert.deepEqual(chosen, ['amazon_dsp', 'amazon_sponsored_brands']);
+  view.unmount();
+  // Control: six options read as the select alone.
+  const six = { ...filter, options: [...filter.options, { ...filter.options[0]!, filter_id: 'extra', label: 'Extra' }] };
+  render(<ChannelFilterControl filter={six} onChange={() => undefined} />);
+  assert.equal(screen.queryByRole('group', { name: 'Channel' }), null);
+  assert.equal(screen.getByRole('combobox', { name: 'Channel' }).closest('label')?.classList.contains('narrow-only'), false);
 });
 
 test('The URL holds governed preset and channel ids and never writes a default', () => {

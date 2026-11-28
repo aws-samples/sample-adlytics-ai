@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, test } from 'vitest';
 
 import { AUD_CAMPAIGN_GONE, AUD_PAGE_FETCH_FAILED, AUD_PAGE_REVISION_CHANGED, clearAudiencesResume } from '@/components/AudiencesParts';
-import { AUDIENCES_ACTIVATE_LINE, AUDIENCES_CAMPAIGNS_SUMMARY, AudiencesView } from '@/components/AudiencesView';
+import { AUDIENCES_ACTIVATE_LINE, AUDIENCES_CAMPAIGNS_SUMMARY, AudiencesView, audiencesScope } from '@/components/AudiencesView';
 import { parseAudienceProfileArtifact, parseAudiencesPart } from '@/lib/audiences';
 import fixture from './fixtures/audiences-complete-v2.json';
 import campaignPage from './fixtures/audiences-campaign-page-v1.json';
@@ -80,7 +80,8 @@ function assertUnavailableRow(row: HTMLElement, reason: string) {
 test('renders DSP profile, campaign figures and server text without browser formatting', async () => {
   const calls = serveParts(() => page());
   const { container } = view();
-  assert.ok(screen.getByText('Showing September 2026 (Latest measured month).'));
+  // The one served month is the scope bar's text (R2-3).
+  assert.deepEqual(audiencesScope(parseAudienceProfileArtifact(fixture)), { label: 'Latest measured month', windowText: 'September 2026' });
   const profile = screen.getByRole('region', { name: /Segments your buyers belong to.*DSP-exposed buyers only/ });
   assert.ok(within(profile).getByText('40.0%'));
   // Plan D4: the segment index reads as a governed multiplier.
@@ -383,21 +384,25 @@ function insufficientProfile(campaigns: (value: Json) => void): Json {
 }
 test('an insufficient profile keeps its callout, month scope and campaign selector in order', async () => {
   serveParts(() => page({ parent_revision: inRosterUnavailableFixture.revision }));
-  const rendered = view(insufficientProfile(() => undefined));
-  const scope = screen.getByText('Showing September 2026 (Latest measured month).');
+  const insufficient = insufficientProfile(() => undefined);
+  const rendered = view(insufficient);
+  // The month reads in the scope bar above the page while campaign evidence is shown.
+  assert.equal(audiencesScope(parseAudienceProfileArtifact(insufficient))?.windowText, 'September 2026');
   const campaigns = screen.getByRole('heading', { name: 'DSP campaigns by segment' }).closest('section')!;
-  assert.ok(screen.getByRole('heading', { level: 2, name: 'Audiences' }));
-  assert.ok(scope.compareDocumentPosition(campaigns) & Node.DOCUMENT_POSITION_FOLLOWING);
+  const callout = screen.getByRole('heading', { level: 2, name: 'Audiences' });
+  assert.ok(callout.compareDocumentPosition(campaigns) & Node.DOCUMENT_POSITION_FOLLOWING);
   chooseCampaign('Fall prospecting');
   assert.ok(await screen.findByRole('region', { name: /Fall prospecting, by segment/ }));
   assert.equal(screen.queryByRole('heading', { name: 'Segment profile' }), null);
   rendered.unmount();
   // Control: with the campaigns pending, only the profile callout renders.
-  view(insufficientProfile((campaigns) => {
+  const pendingCampaigns = insufficientProfile((campaigns) => {
     campaigns.index = [];
     campaigns.campaign_count = 0;
     campaigns.pending_text = "DSP campaigns by segment for September 2026 haven't arrived yet.";
-  }));
+  });
+  view(pendingCampaigns);
+  assert.equal(audiencesScope(parseAudienceProfileArtifact(pendingCampaigns)), null);
   assert.ok(screen.getByRole('heading', { level: 2, name: 'Audiences' }));
   assert.equal(screen.queryByRole('heading', { name: 'DSP campaigns by segment' }), null);
 });

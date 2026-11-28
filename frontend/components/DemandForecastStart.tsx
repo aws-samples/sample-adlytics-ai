@@ -15,6 +15,7 @@ import {
 } from '@/lib/demand-forecast';
 import { DataTable, DtBody, DtCell, DtColumn, DtHead, DtRow, DtRowHeader } from './DataTable';
 import { InfoTip } from './InfoTip';
+import { ScopeBar } from './ScopeBar';
 
 /**
  * The Demand forecast opening view (hybrid design H1, H5, H6): "Check these first", the one search
@@ -191,10 +192,11 @@ function ReasonsLine({ list, onReason }: { readonly list: DemandForecastList; re
 export function StartSkeleton({ outcome, search }: { readonly outcome: ReactNode; readonly search: ReactNode }) {
   return (<>
     <section className="df-skeleton" aria-busy="true" aria-label="Loading the forecast">
-      <div className="band df-scope">
-        <div className="df-pills"><span className="skel h-label"/><span className="skel h-label"/><span className="skel h-label"/></div>
-        <span className="skel df-skel-seg"/>
-      </div>
+      <ScopeBar
+        ariaLabel="Forecast scope"
+        control={<span className="skel df-skel-seg"/>}
+        pills={<><span className="skel h-label"/><span className="skel h-label"/><span className="skel h-label"/></>}
+      />
       <span className="skel h-line"/>
     </section>
     <StartCard basis={<span className="skel h-line" aria-hidden="true"/>} outcome={outcome} search={search}>

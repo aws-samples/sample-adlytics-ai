@@ -14,6 +14,7 @@ import {
   type Provenance,
 } from '@/lib/demand-forecast';
 import { InfoTip } from './InfoTip';
+import { ScopeBar } from './ScopeBar';
 import { StateCallout } from './StatePanels';
 
 /**
@@ -36,8 +37,32 @@ export function noForecastYetText(next: string | null): string {
 
 export type Loaded<T> = { readonly state: 'loading' } | { readonly state: 'ready'; readonly value: T } | { readonly state: 'failed' };
 
-export function ScopeCard({ children }: { readonly children: ReactNode }) {
-  return <section className="band df-scope" aria-label="Forecast scope">{children}</section>;
+/**
+ * The forecast's scope bar (R2-4): "Forecast" and the served horizon as its window text, the
+ * scope and freshness pills, then the week control and the measure switch.
+ */
+export function ScopeCard({ control, filters, freshness, pills, windowText }: {
+  readonly control?: ReactNode;
+  readonly filters?: ReactNode;
+  readonly freshness?: ReactNode;
+  readonly pills?: ReactNode;
+  /** The served horizon (`weekWindowText`), or null where no forecast is shown. */
+  readonly windowText: string | null;
+}) {
+  return <ScopeBar
+    ariaLabel="Forecast scope"
+    control={control}
+    filters={filters}
+    freshness={freshness}
+    label={windowText === null ? undefined : 'Forecast'}
+    pills={pills}
+    windowText={windowText}
+  />;
+}
+/** The served window the week control shows (L-WINDOW), or null before a horizon has a week. */
+export function weekWindowText(horizon: Horizon, viewWeeks: number): string | null {
+  const first = horizon.weeks[0];
+  return first === undefined ? null : `${viewWeeks} weeks starting ${formatIsoDate(first)} · ${weekStartCopy[horizon.week_starts_on]}`;
 }
 
 /** The status the schedule lines read: null while it is loading or failed. */
@@ -73,13 +98,12 @@ export function FreshnessPill({ freshness, onRetryStatus, provenance, status }: 
   );
 }
 
-/** The week control (L-WEEKS) and the served window it shows (L-WINDOW). */
+/** The week control (L-WEEKS); the served window it selects reads in the scope bar (L-WINDOW). */
 export function WeekControl({ horizon, onViewWeeks, viewWeeks }: {
   readonly horizon: Horizon;
   readonly onViewWeeks: (weeks: number) => void;
   readonly viewWeeks: number;
 }) {
-  const first = horizon.weeks[0];
   return (
     <div className="df-weeks">
       <div className="seg" role="group" aria-label="Weeks to show">
@@ -87,9 +111,6 @@ export function WeekControl({ horizon, onViewWeeks, viewWeeks }: {
           <button key={view} type="button" aria-pressed={view === viewWeeks} onClick={() => onViewWeeks(view)}>{view} weeks</button>
         ))}
       </div>
-      {first === undefined ? null : (
-        <span className="df-window">{viewWeeks} weeks starting {formatIsoDate(first)} · {weekStartCopy[horizon.week_starts_on]}</span>
-      )}
     </div>
   );
 }

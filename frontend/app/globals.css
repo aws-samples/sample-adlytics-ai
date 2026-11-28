@@ -57,7 +57,6 @@
   --glass-chrome: light-dark(rgba(255, 255, 255, 0.60), rgba(12, 18, 32, 0.62));
   --glass-topbar: light-dark(rgba(255, 255, 255, 0.55), rgba(12, 18, 32, 0.55));
   --glass-agent: light-dark(rgba(255, 255, 255, 0.66), rgba(12, 18, 32, 0.66));
-  --glass-band: linear-gradient(180deg, light-dark(rgba(255, 255, 255, 0.78), rgba(27, 39, 64, 0.72)), light-dark(rgba(255, 255, 255, 0.62), rgba(20, 29, 48, 0.60)));
   --glass-card: light-dark(rgba(255, 255, 255, 0.62), rgba(20, 29, 48, 0.62));
   --glass-dialog: light-dark(rgba(255, 255, 255, 0.92), rgba(20, 29, 48, 0.88));
   --glass-blur: blur(18px) saturate(1.4);
@@ -367,33 +366,47 @@ button { font: inherit; }
 .theme-choice legend { display: flex; gap: 6px; align-items: center; font-size: var(--size-caption); color: var(--text-dim); margin-bottom: 6px; padding: 0; }
 .theme-choice label { display: inline-flex; gap: 6px; align-items: center; min-height: 44px; font-size: var(--size-body); }
 
-/* ---------- header band + temporal controls ---------- */
-.band {
-  background: linear-gradient(180deg, var(--card-raise), var(--card)); border: 1px solid var(--line);
-  border-radius: var(--radius-xl); padding: 18px 20px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between;
+/* ---------- scope bar + window control (design-system §4.2 item 3, §5.4; R2-3, R2-4) ---------- */
+.scope-bar {
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--elev-1);
+  padding: var(--space-3) var(--space-4); display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-4);
+  align-items: center; justify-content: space-between; min-width: 0;
 }
-.band-title { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-/* A page whose header names no scope (the Scorecard) draws the window control alone, unboxed. */
-.band.band-bare { background: none; border: 0; padding: 0; box-shadow: none; backdrop-filter: none; justify-content: flex-start; }
-.band-title .scopes { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
-/* Campaign switcher row: the heading, roster hops, and the jump field share one line. */
-.band-title .title-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.band-title .title-row h1 { font-size: var(--size-title-lg); }
-.windows { display: flex; gap: 8px; flex-wrap: wrap; align-items: stretch; }
-.win-card {
-  border: 1px solid var(--line); background: var(--card); border-radius: var(--radius-lg); padding: 8px 14px; text-align: center; min-width: 66px;
-  color: var(--text); cursor: pointer; font: inherit;
+.scope-left { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; flex: 1 1 280px; }
+.scope-win { margin: 0; font: var(--type-title-sm); overflow-wrap: anywhere; }
+.scope-label { font: var(--type-label); color: var(--text-dim); margin-right: var(--space-2); }
+.scope-pills { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.scope-right { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: flex-start; min-width: 0; max-width: 100%; }
+.scope-note { flex-basis: 100%; margin: 0; font: var(--type-caption); color: var(--text-dim); }
+.scope-lead { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; margin-bottom: var(--space-3); }
+.scope-lead .title-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.scope-skel { min-height: 20px; display: flex; align-items: center; }
+.scope-skel .skel.h-line { width: 55%; margin: 0; }
+@container main (max-width: 719px) { .scope-right { flex-basis: 100%; } }
+@container main (max-width: 559px) {
+  .scope-bar { flex-direction: column; align-items: stretch; }
+  .scope-right { flex-direction: column; align-items: stretch; }
+  .scope-bar .pill { white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
 }
-.win-card .w { font-size: var(--size-body); font-weight: 700; display: block; }
-.win-card .s { font-size: var(--size-caption); color: var(--text-faint); display: block; white-space: nowrap; }
-.win-card[aria-checked="true"], .win-card[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent) inset; }
-.win-card:disabled { opacity: 0.45; cursor: not-allowed; }
-.win-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.win-slider { border: 1px solid var(--line); background: var(--card); border-radius: var(--radius-lg); padding: 8px 16px 10px; min-width: 240px; color: var(--text); cursor: pointer; font: inherit; text-align: left; display: block; }
+/* One segmented control (§5.4): a radio group or a pressed-button group. The selected option has
+   a fill, a 2 px accent bottom border and weight 600, never colour alone; an unavailable option
+   keeps its label at --text-dim with its served reason under it as text, never opacity (F-23). */
+.seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; border: 1px solid var(--stroke-strong); border-radius: var(--radius-md); background: var(--card); overflow: hidden; }
+.seg button { font: inherit; font-size: var(--size-body-sm); min-height: 36px; padding: 6px 12px; background: none; border: 0; border-right: 1px solid var(--line); color: var(--text); cursor: pointer; text-align: left; }
+.seg button:last-child { border-right: 0; }
+.seg button:hover:not(:disabled) { background: var(--card-raise); }
+.seg button[aria-pressed="true"], .seg button[aria-checked="true"] { background: var(--accent-soft); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
+.seg button[aria-checked="true"] .l { font-weight: 700; }
+.seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.win-ctl { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); align-items: stretch; min-width: 0; }
+.win-seg .seg-opt { min-width: 72px; }
+.win-seg button.seg-opt:disabled { cursor: not-allowed; color: var(--text-dim); }
+.win-seg button.seg-opt:disabled .l { color: var(--text-dim); }
+.win-slider { border: 1px solid var(--stroke-strong); background: var(--card); border-radius: var(--radius-md); padding: 6px 14px 8px; min-width: 240px; color: var(--text); cursor: pointer; font: inherit; text-align: left; display: block; }
 .win-slider[aria-expanded="true"] { border-color: var(--accent); }
-.win-slider[data-selected="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent) inset; }
-.win-slider .s { font-size: var(--size-caption); color: var(--text-faint); display: flex; justify-content: space-between; gap: 10px; }
-.win-slider .s .w { color: var(--text); font-weight: 700; font-size: var(--size-caption); }
+.win-slider[data-selected="true"] { background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); }
+.win-slider .s { font-size: var(--size-caption); color: var(--text-dim); display: flex; justify-content: space-between; gap: 10px; }
+.win-slider .s .w { color: var(--text); font-weight: 600; font-size: var(--size-caption); }
 .rail { display: block; position: relative; height: 4px; background: var(--line); border-radius: var(--radius-sm); margin: 10px 2px 4px; }
 .rail .range { position: absolute; top: 0; bottom: 0; background: var(--accent); border-radius: var(--radius-sm); }
 .rail .knob { position: absolute; top: 50%; width: 14px; height: 14px; border-radius: 50%; background: var(--text); border: 3px solid var(--accent); transform: translate(-50%, -50%); }
@@ -405,7 +418,7 @@ button { font: inherit; }
 .win-custom input { font: inherit; font-size: var(--size-body-sm); color: var(--text); background: var(--bg-raise); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 6px 10px; color-scheme: inherit; }
 .win-custom input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .win-custom [role="alert"] { flex-basis: 100%; font-size: var(--size-caption); color: var(--bad); }
-.win-note { flex-basis: 100%; margin: 0; }
+.win-refusal { flex-basis: 100%; margin: 0; }
 
 /* ---------- even grids (owner rule 2026-11-27; design-system §3.7, R2-13) ---------- */
 /* Every tile and card grid is even where possible: no orphan row such as 3 above 1. At each
@@ -528,11 +541,6 @@ table.dt thead th .basis { display: block; white-space: normal; font-weight: 400
 .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-xl); padding: 16px 18px; margin-top: 14px; }
 .panel-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
 .panel-head .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; }
-.seg button { font: inherit; font-size: var(--size-caption); padding: 5px 12px; background: none; border: 0; color: var(--text-dim); cursor: pointer; }
-.seg button:hover { color: var(--text); }
-.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--text); font-weight: 600; }
-.seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .legend { display: flex; gap: 14px; font-size: var(--size-caption); color: var(--text-dim); margin-top: 6px; flex-wrap: wrap; }
 .legend i { display: inline-block; width: 18px; height: 0; border-top: 2.5px solid var(--accent); vertical-align: middle; margin-right: 6px; }
 .legend i.prior { border-top-style: dashed; border-top-color: var(--chart-prior-strong); }
@@ -1066,15 +1074,14 @@ textarea.prompt-text:focus-visible { outline: 2px solid var(--ai); outline-offse
 }
 
 /* ---------- card elevation: a --line border with --elev-1 ---------- */
-.band, .panel, .tile, .narr-card, .win-card, .win-slider, .win-custom, .state-note, .card, .callout {
+.panel, .tile, .narr-card, .win-slider, .win-custom, .state-note, .card, .callout {
   box-shadow: var(--elev-1);
 }
 .tile:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
-.win-card[aria-checked="true"], .win-card[aria-pressed="true"] { box-shadow: 0 0 0 1px var(--accent) inset; }
 .assistant-markdown__link-host { color: var(--text-dim); font-size: var(--size-caption); overflow-wrap: anywhere; }
 
 /* Campaigns channel filter (ADR-127): the control, multi-channel tiles and tables, Find a campaign. */
-.channel-control { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
+.channel-control { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
 .channel-select { display: inline-flex; align-items: center; gap: 8px; font-size: var(--size-body-sm); color: var(--text-dim); }
 .channel-select select {
   font: inherit; font-size: var(--size-body-sm); color: var(--text); background: var(--card);
@@ -1083,11 +1090,12 @@ textarea.prompt-text:focus-visible { outline: 2px solid var(--ai); outline-offse
 .channel-select select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .channel-seg { flex-wrap: wrap; border-color: var(--stroke-strong); }
 .channel-select.narrow-only { display: none; }
-@container main (max-width: 559px) {
+/* §5.4: the segmented control from a 1,000 px content container, the select below it. */
+@container main (max-width: 999px) {
   .channel-seg.wide-only { display: none; }
   .channel-select.narrow-only { display: inline-flex; }
-  .channel-select, .channel-select select { width: 100%; }
 }
+@container main (max-width: 559px) { .channel-control, .channel-select, .channel-select select { width: 100%; } }
 .tile.not-added .v.na { font-size: var(--size-title); font-weight: 600; color: var(--text-dim); }
 .section-label { font-size: var(--size-body); font-weight: 600; margin: 0 0 4px; }
 .section-line { font-size: var(--size-body-sm); color: var(--text-dim); margin: 4px 4px 8px; }
@@ -1114,18 +1122,16 @@ textarea.prompt-text:focus-visible { outline: 2px solid var(--ai); outline-offse
 /* ---------- date control on time contract v2 (ia §8.1; Scorecard mockup) ---------- */
 /* M6-8: controls are top-aligned, so every label and legend in the row starts on one line. */
 .controls { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-start; margin-top: 2px; }
-/* UX sweep fix 4 (T1L-5): the served scope reads as one plain line, not a box. */
-.scope-band { font-size: var(--size-caption); color: var(--text-dim); margin: 6px 0 0; }
-.scope-band .fallback { display: block; color: var(--warn); margin-top: 2px; }
 .datectl { border: 0; margin: 0; padding: 0; min-width: 0; }
 .datectl legend { font-size: var(--size-caption); color: var(--text-dim); margin-bottom: 4px; padding: 0; }
-.datectl .seg { display: inline-flex; flex-wrap: wrap; gap: 0; border: 1px solid var(--stroke-strong); border-radius: var(--radius-lg); overflow: hidden; background: var(--card); }
+.datectl .seg { gap: 0; }
 .seg-opt { position: relative; display: flex; flex-direction: column; justify-content: center; min-height: 44px; padding: 4px 12px; cursor: pointer; border-right: 1px solid var(--line); min-width: 84px; }
 .seg-opt:last-child { border-right: 0; }
 .seg-opt input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
 .seg-opt .l { font-weight: 600; font-size: var(--size-body-sm); }
 .seg-opt .d { font-size: var(--size-caption); color: var(--text-dim); white-space: nowrap; }
 .seg-opt:has(input:checked) { background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); }
+.seg-opt:has(input:checked) .l { font-weight: 700; }
 .seg-opt:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; z-index: 1; }
 .seg-opt:has(input:disabled) { cursor: not-allowed; }
 .seg-opt:has(input:disabled) .l { color: var(--text-dim); }
@@ -1161,8 +1167,6 @@ textarea.prompt-text:focus-visible { outline: 2px solid var(--ai); outline-offse
 .controls-skel .seg-opt .skel.h-line { margin: 0; width: 70%; }
 .controls-skel .legend-skel { width: 52px; margin-bottom: 6px; }
 .controls-skel .select-skel { height: 40px; width: 100%; border-radius: var(--radius-md); }
-.scope-skel { min-height: 36px; display: flex; align-items: center; }
-.scope-skel .skel.h-line { width: 55%; margin: 0; }
 :is(.scorecard, .new-customers) .view-details { all: unset; cursor: pointer; font-size: var(--size-caption); font-weight: 600; color: var(--accent); border-radius: var(--radius-sm); }
 :is(.scorecard, .new-customers) .view-details:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .scorecard .rank-block { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
@@ -1324,10 +1328,9 @@ textarea.prompt-text:focus-visible { outline: 2px solid var(--ai); outline-offse
 /* ---------- Retention (Customers › Retention) ---------- */
 .retention-view { display: flex; flex-direction: column; gap: 20px; margin-top: 10px; background: var(--bg); }
 .retention-market { display: flex; flex-direction: column; gap: 16px; }
-.retention-switch, .retention-groups { border: 0; padding: 0; margin: 0; }
-.retention-switch { display: flex; flex-wrap: wrap; gap: 10px; }
-.retention-switch legend, .retention-groups legend { margin-bottom: 7px; color: var(--text-dim); font-size: var(--size-caption); font-weight: 600; }
-.retention-switch label { display: inline-flex; align-items: center; gap: 6px; }
+.retention-path, .retention-groups { border: 0; padding: 0; margin: 0; }
+.retention-path legend, .retention-groups legend { margin-bottom: 7px; color: var(--text-dim); font-size: var(--size-caption); font-weight: 600; }
+.retention-view .market-scope { font: var(--type-caption); color: var(--text-dim); margin: 0; }
 .retention-triangle { max-width: 100%; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--card); }
 .retention-triangle:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .retention-heat { width: 100%; min-width: 720px; border-collapse: collapse; font-size: var(--size-caption); }
@@ -1456,11 +1459,8 @@ textarea.prompt-text:focus-visible { outline: 2px solid var(--ai); outline-offse
 .demand-forecast { container: demand-forecast / inline-size; }
 /* The list and product views. */
 .demand-forecast .df-line { display: block; }
-.demand-forecast .df-scope { flex-direction: column; align-items: stretch; gap: 12px; margin-top: 4px; }
-.demand-forecast .df-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .demand-forecast .df-fresh { display: inline-flex; align-items: center; gap: 2px; }
 .demand-forecast .df-weeks { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
-.demand-forecast .df-window { font-size: var(--size-body-sm); color: var(--df-muted); }
 .demand-forecast .answer-sentence { margin: 16px 0 0; overflow-wrap: anywhere; }
 .demand-forecast .df-ask { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .demand-forecast .df-tools { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: flex-end; justify-content: space-between; margin-top: 16px; }

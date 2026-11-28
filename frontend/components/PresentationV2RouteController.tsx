@@ -24,6 +24,7 @@ import { PresetStepContext, type PresetStep } from './NextStepContext';
 import { PageGenerationContext } from './EvidenceStatusSheet';
 import { PageAbsence } from './PageAbsence';
 import { PageError } from './StatePanels';
+import { controlScope, ScopeBar, type ScopeParts } from './ScopeBar';
 import { TemporalControl } from './TemporalControl';
 
 export interface V2ChildRouteAdapter<Parent, Child, Command> {
@@ -103,17 +104,17 @@ export interface V2RouteAdapter<
   /** The tab's URL state; a tab without one keeps its state out of the URL. */
   readonly url?: V2RouteUrlState<ParentIntent>;
   /**
-   * Title-band content (eyebrow, heading, scope pills) rendered beside the window
-   * controls. Receives the same child/intent actions as render, so a band can carry
-   * in-place navigation (the campaign switcher) without a second action channel.
+   * The page's scope-bar parts (pills, freshness, filters, a served window text or comparison
+   * window), or null for none. Receives the same child/intent actions as render, so the bar can
+   * carry in-place navigation (the campaign switcher) without a second action channel.
    */
-  readonly bandTitle: (
+  readonly scope: (
     state: PresentationRouteState<Parent, Child, Command>,
     requestChild: (command: Command) => void,
     replaceParentIntent: (intent: ParentIntent) => void,
-  ) => ReactNode;
-  /** Title-band skeleton reserving the heading position while the parent resolves. */
-  readonly bandTitleLoading: () => ReactNode;
+  ) => ScopeParts | null;
+  /** The scope bar's loading parts, reserving their place while the parent resolves. */
+  readonly scopeLoading: () => ScopeParts | null;
   readonly child?: V2ChildRouteAdapter<Parent, Child, Command>;
   readonly initialParentIntent?: ParentIntent;
   /** Clears module state a previous visit to this tab left; runs before the first parent load. */
@@ -142,10 +143,10 @@ export interface V2RouteAdapter<
   readonly renderLoading?: () => ReactNode;
   /**
    * The window control's loading shape before the first response supplies a control, so the
-   * band keeps its place instead of shifting when the control arrives (mockup-loading.html).
+   * scope bar keeps its place instead of shifting when the control arrives (mockup-loading.html).
    */
   readonly renderLoadingControls?: () => ReactNode;
-  /** False for a single-preset page whose scope band owns the served month. */
+  /** False for a single-preset page whose scope bar names the served window as text. */
   readonly renderTemporalControl?: boolean;
   readonly route: RouteName;
   /** The parent's served generation, printed in the as-of footnote (S6 §2.9). */
@@ -479,7 +480,7 @@ export function PresentationV2RouteController<
   const temporal = parent === null ? retainedTemporal : adapter.temporal(parent);
   const generation = parent === null ? retainedGeneration : adapter.generation?.(parent);
   const loading = state.kind === 'parent_loading';
-  const windowControls = temporal === null || adapter.renderTemporalControl === false ? null : (
+  const windowControls = temporal === null || adapter.renderTemporalControl === false || !('presets' in temporal) ? null : (
     <TemporalControl
       control={temporal}
       defaultPreset={bindingByRoute[adapter.route].temporal_policy?.default_preset}
@@ -534,7 +535,22 @@ export function PresentationV2RouteController<
       replaceParent({ kind: 'preset', preset_id: preset.id }, true);
     };
   };
-  const bandTitle = loading ? adapter.bandTitleLoading() : adapter.bandTitle(state, requestChild, replaceParentIntent);
+  const scope = loading ? adapter.scopeLoading() : adapter.scope(state, requestChild, replaceParentIntent);
+  const control = windowControls ?? (loading ? adapter.renderLoadingControls?.() ?? null : null);
+  // R2-3: the adapter's served text wins; otherwise the control's label and resolved window, or,
+  // before any control arrives, the window text's skeleton.
+  const fromControl = temporal === null || adapter.renderTemporalControl === false ? null : controlScope(temporal, scope?.prior ?? null);
+  const windowText = scope?.windowText !== undefined ? scope.windowText : fromControl === null ? (loading ? undefined : null) : fromControl.windowText;
+  const scopeLabel = scope?.label ?? (scope?.windowText !== undefined ? undefined : fromControl?.label);
+  const scopeBar = scope === null && control === null && (windowText === null || windowText === undefined) ? null : <ScopeBar
+    control={control}
+    filters={scope?.filters}
+    freshness={scope?.freshness}
+    label={scopeLabel}
+    live={scope?.live ?? false}
+    pills={scope?.pills}
+    windowText={windowText}
+  />;
   let content: ReactNode;
   if (loading) {
     content = adapter.renderLoading?.() ?? <p role="status" className="loading-note"><span className="spin" aria-hidden="true" />Resolving the latest available reporting window…</p>;
@@ -558,10 +574,8 @@ export function PresentationV2RouteController<
       {status}
       <PageGenerationContext.Provider value={generation}>
       <PresetStepContext.Provider value={presetStep}>
-        <div className={bandTitle === null ? 'band band-bare' : 'band'}>
-          {bandTitle === null ? null : <div className="band-title">{bandTitle}</div>}
-          {windowControls ?? (loading ? adapter.renderLoadingControls?.() ?? null : null)}
-        </div>
+        {scope?.lead ?? null}
+        {scopeBar}
         {content}
       </PresetStepContext.Provider>
       </PageGenerationContext.Provider>

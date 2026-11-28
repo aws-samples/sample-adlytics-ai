@@ -6,7 +6,7 @@
  * The window is fixed (the one preset all three window-bound sources declare), so the tab shows
  * no date control and keeps nothing in its URL.
  */
-import { OverviewBandTitle, OverviewSkeleton, OverviewView, type OverviewSources } from './OverviewView';
+import { OverviewSkeleton, OverviewView, overviewScope, type OverviewSources } from './OverviewView';
 import { OVERVIEW_PRESET, type OverviewSource } from '@/lib/overview';
 import { PresentationRequestError, PresentationResponseError, type PresentationErrorClass } from '@/lib/presentation';
 import {
@@ -45,14 +45,6 @@ function neverAbsent(parent: OverviewSources): parent is never {
 export const overviewRouteAdapter: V2RouteAdapter<OverviewSources, never, never, undefined, never> = {
   // Never called: `neverAbsent` never admits a page-level absence.
   absence: () => ({ message: '', title: 'Overview' }),
-  bandTitle: (state) => {
-    const parent = 'parent' in state ? state.parent : null;
-    const scorecard = parent?.scorecard.kind === 'served' && parent.scorecard.presentation.kind === 'parent'
-      ? parent.scorecard.presentation
-      : null;
-    return <OverviewBandTitle scorecard={scorecard} />;
-  },
-  bandTitleLoading: () => null,
   loadParent: async (session, _selection, signal) => {
     const [scorecard, retail, newCustomers, campaigns] = await Promise.allSettled([
       fetchScorecardPresentationV2(session, PRESET, signal),
@@ -82,6 +74,14 @@ export const overviewRouteAdapter: V2RouteAdapter<OverviewSources, never, never,
   // The Scorecard is the tab's headline source; the route only names the binding the controller
   // reads for a date control and URL writes, and this tab has neither.
   route: 'scorecard',
+  scope: (state) => {
+    const parent = 'parent' in state ? state.parent : null;
+    const scorecard = parent?.scorecard.kind === 'served' && parent.scorecard.presentation.kind === 'parent'
+      ? parent.scorecard.presentation
+      : null;
+    return overviewScope(scorecard);
+  },
+  scopeLoading: () => null,
   temporal: () => NO_CONTROL,
   windowUnavailable: neverAbsent,
 };

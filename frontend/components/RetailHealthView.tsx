@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT-0
 'use client';
 
+import type { ScopeParts } from './ScopeBar';
 import { RETAIL_HEALTH_EMPTY_TEXT, RETAIL_HEALTH_EMPTY_TITLE, RETAIL_HEALTH_INSUFFICIENT_TEXT, RETAIL_HEALTH_INSUFFICIENT_TITLE } from './RetailHealthRouteAdapter';
 import { retailHealthAnswer } from '@/lib/retail-health';
 import { AnswerSentence } from './AnswerSentence';
@@ -124,35 +125,35 @@ export function AdsBesideRetail({ ads }: { readonly ads: OverviewSource<Scorecar
   </section>;
 }
 
-/* ---------- title band ---------- */
-
-export function RetailHealthBandTitle({ artifact, product = null }: {
-  readonly artifact: RetailHealthArtifact | null;
-  /** The product open in place; detail shares the parent's window and freshness (ADR-125). */
-  readonly product?: string | null;
-}) {
-  return <>
-    <div className="scopes">
-      {product === null ? null : <span className="pill accent wrap">{product}</span>}
-      {artifact === null || artifact.outcome !== 'complete'
-        ? <>
-          <span className="pill">Retail actuals · shipped basis</span>
-          <span className="pill">Reporting window unavailable</span>
-        </>
-        : <>
-          <span className="pill">{artifact.total_count} {artifact.total_count === 1 ? 'product' : 'products'}</span>
-          <span className="pill">Retail actuals · shipped basis</span>
-          <span className="pill">{artifact.distributor_view === 'MANUFACTURING' ? 'Ordered and shipped figures' : 'Shipped figures only'}</span>
-          {artifact.reconciliation === null ? null : artifact.reconciliation.outcome === 'reconciled'
-            ? <span className="pill good">Matches Vendor Central totals · loaded {formatIsoDate(artifact.reconciliation.as_of)}</span>
-            : <span className="pill warn">Totals differ from reported · loaded {formatIsoDate(artifact.reconciliation.as_of)}</span>}
-        </>}
-    </div>
-  </>;
+/* ---------- scope bar ---------- */
+/**
+ * Retail health's scope-bar parts (R2-3): the served comparison window, the scope pills and the
+ * reconciliation as freshness. An open product shares the parent's window and freshness (ADR-125).
+ */
+export function retailHealthScope(artifact: RetailHealthArtifact | null, product: string | null = null): ScopeParts {
+  const productPill = product === null ? null : <span className="pill accent wrap">{product}</span>;
+  if (artifact === null || artifact.outcome !== 'complete') {
+    return {
+      pills: <>{productPill}<span className="pill">Retail actuals · shipped basis</span><span className="pill">Reporting window unavailable</span></>,
+      windowText: null,
+    };
+  }
+  return {
+    freshness: artifact.reconciliation === null ? null : artifact.reconciliation.outcome === 'reconciled'
+      ? <span className="pill good">Matches Vendor Central totals · loaded {formatIsoDate(artifact.reconciliation.as_of)}</span>
+      : <span className="pill warn">Totals differ from reported · loaded {formatIsoDate(artifact.reconciliation.as_of)}</span>,
+    pills: <>
+      {productPill}
+      <span className="pill">{artifact.total_count} {artifact.total_count === 1 ? 'product' : 'products'}</span>
+      <span className="pill">Retail actuals · shipped basis</span>
+      <span className="pill">{artifact.distributor_view === 'MANUFACTURING' ? 'Ordered and shipped figures' : 'Shipped figures only'}</span>
+    </>,
+    prior: artifact.prior_period,
+  };
 }
-
-export function RetailHealthBandTitleSkeleton() {
-  return <span className="skel h-line short" />;
+/** The scope bar's loading parts: one pill-row skeleton beside the control's own. */
+export function retailHealthScopeLoading(): ScopeParts {
+  return { pills: <span className="skel h-line short" /> };
 }
 
 /** The page's skeleton; a loading product names itself, as its h1 and crumb already do. */

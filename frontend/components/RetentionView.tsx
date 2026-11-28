@@ -124,17 +124,18 @@ function Market({ market }: { readonly market: RetentionMarket }) {
   const selected = grids[selectedIndex]!;
   return <div className="retention-market">
     {heading}
-    {/* UX sweep fix 7 (T1L-5): the served scope and grain note read as plain lines, not boxes. */}
-    <p className="scope-band">{market.scope_band}{market.grain_note === null ? null : <> {market.grain_note}</>}</p>
+    {/* UX sweep fix 7 (T1L-5): the market's served scope and grain note read as one caption; the
+        page's vintage reads in the scope bar. */}
+    <p className="market-scope">{market.scope_band}{market.grain_note === null ? null : <> {market.grain_note}</>}</p>
     {/* The cumulative curve leads (readout A.8); the grid below is each period on its own. */}
     <Curve labelledBy={named(`curve-${market.marketplace_key}`)} market={market} />
     <section className="section" aria-labelledby={named(`triangle-${market.marketplace_key}`)}>
       <h2 id={`triangle-${market.marketplace_key}`}>{RETENTION_GRID_HEADING}</h2>
       <p className="footnote">{shownPath === 'standard' ? RETENTION_GRID_NOTE : RETENTION_PAID_GRID_NOTE}</p>
-      {market.path.paid.state === 'observed' ? <fieldset className="retention-switch"><legend>Purchase path</legend>
-        <label><input type="radio" name={`path-${market.marketplace_key}`} checked={shownPath === 'standard'} onChange={() => setPath('standard')} />Repeat after an ad</label>
-        <label><input type="radio" name={`path-${market.marketplace_key}`} checked={shownPath === 'paid'} onChange={() => setPath('paid')} />Any repeat purchase</label>
-      </fieldset> : null}
+      {market.path.paid.state === 'observed' ? <fieldset className="datectl retention-path"><legend>Purchase path</legend><div className="seg compact">
+        <label className="seg-opt"><input type="radio" name={`path-${market.marketplace_key}`} checked={shownPath === 'standard'} onChange={() => setPath('standard')} /><span className="l">Repeat after an ad</span></label>
+        <label className="seg-opt"><input type="radio" name={`path-${market.marketplace_key}`} checked={shownPath === 'paid'} onChange={() => setPath('paid')} /><span className="l">Any repeat purchase</span></label>
+      </div></fieldset> : null}
       <fieldset className="datectl retention-groups"><legend>Acquired through</legend><div className="seg compact">
         {GROUPS.map((id, index) => {
           const label = market.triangle.standard[index]!.label;

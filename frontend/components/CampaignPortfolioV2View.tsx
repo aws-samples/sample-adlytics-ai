@@ -41,6 +41,7 @@ import {
 } from '@/lib/presentation-v2';
 import { useOpenEntity } from './AppShell';
 import { DataTable, DtBody, DtCell, DtColumn, DtHead, DtRow, DtRowHeader } from './DataTable';
+import { scopeWindowText, type ScopeParts } from './ScopeBar';
 import { PAGE_HEADING_ID } from './Dialog';
 import { ChangeChip, ChartLegend, displayValueText, numberText, SeriesChart, type ValueKind } from './ChartPrimitives';
 import { seedAssistantQuestion } from './ChatPanel';
@@ -880,19 +881,25 @@ function ReturnLists({ lists }: { readonly lists: CampaignReturnLists | null }) 
  * labelled "Channel" select at four or more; below a 560 px container it's always the select.
  * A change keeps focus on the control and replaces the history entry (ia §8.1).
  */
+/**
+ * The Channel filter (ADR-127, design-system §5.4): a segmented control on a content container
+ * 1,000 px or wider when the server offers 5 options or fewer, a themed select otherwise. Both
+ * render and a container query shows one, so nothing is measured in script.
+ */
 export function ChannelFilterControl({ filter, onChange }: {
   readonly filter: CampaignChannelFilter;
   readonly onChange: (filterId: string) => void;
 }) {
   if (filter.options.length < 2) return null;
-  const select = <label className={filter.options.length <= 3 ? 'channel-select narrow-only' : 'channel-select'}>
+  const segmented = filter.options.length <= CHANNEL_SEGMENT_MAX;
+  const select = <label className={segmented ? 'channel-select narrow-only' : 'channel-select'}>
     <span className="channel-label">Channel</span>
     <select value={filter.selected} onChange={(event) => onChange(event.target.value)}>
       {filter.options.map((option) => <option key={option.filter_id} value={option.filter_id}>{option.label}</option>)}
     </select>
   </label>;
-  if (filter.options.length > 3) return select;
-  return <>
+  if (!segmented) return <div className="channel-control">{select}</div>;
+  return <div className="channel-control">
     <div className="seg channel-seg wide-only" role="group" aria-label="Channel">
       {filter.options.map((option) => <button
         aria-pressed={filter.selected === option.filter_id}
@@ -902,8 +909,10 @@ export function ChannelFilterControl({ filter, onChange }: {
       >{option.label}</button>)}
     </div>
     {select}
-  </>;
+  </div>;
 }
+/** The most channel options the segmented control shows; more read as a select (§5.4). */
+const CHANNEL_SEGMENT_MAX = 5;
 
 function ChannelCell({ comparison, figure, roles, slot }: {
   readonly comparison: CampaignPortfolioComparison<'spend' | 'impressions' | 'clicks' | 'ctr' | 'cpc' | 'cpm' | 'viewable_rate'>;
@@ -1256,7 +1265,7 @@ function useCampaignDetailFocus(key: string): void {
 
 function CampaignDetail({ detail, focusSelectionReference, focusSessionId, onClear, scorecardStep }: { readonly detail: CampaignAttributionDetailV2; readonly focusSelectionReference: string | null; readonly focusSessionId: string; readonly onClear: () => void; readonly scorecardStep: InsightNextStep | null }) {
   const name = detail.selection.effective_name ?? 'Name unavailable';
-  // Back to campaigns sits above the h1, before the scope band (campaign-detail.html).
+  // Back to campaigns sits above the h1, before the scope bar (campaign-detail.html).
   useOpenEntity(name, onClear, 'Back to campaigns');
   useCampaignDetailFocus(rowKey(detail.selection));
   const window = formatIsoDateRange(detail.period.start, detail.period.end);
@@ -1282,7 +1291,7 @@ function CampaignDetail({ detail, focusSelectionReference, focusSessionId, onCle
   </section>;
 }
 
-/* ---------- band title + skeletons ---------- */
+/* ---------- scope bar + skeletons ---------- */
 
 function sortKeyOf(sort: CampaignPortfolioSort): string {
   return `${sort.field}:${sort.direction}`;
@@ -1386,53 +1395,50 @@ function detailRowName(parent: CampaignPortfolioArtifact, index: number): string
   return row === undefined ? 'Name unavailable' : campaignName(row);
 }
 
-/** Title band for an open campaign: the detail fills the surface, so the band carries its identity. */
-export function DetailBandTitle({ detail, switcher }: {
-  readonly detail: CampaignAttributionDetailV2;
-  readonly switcher?: CampaignSwitcherActions | undefined;
-}) {
-  const window = formatIsoDateRange(detail.period.start, detail.period.end);
+/**
+ * The open campaign's identity above its scope bar: the position readout and the switcher. The
+ * campaign name is the shell's h1 (ia §3.5).
+ */
+export function DetailScopeLead({ switcher }: { readonly switcher?: CampaignSwitcherActions | undefined }) {
   const index = switcher === undefined ? null : rosterIndex(switcher.parent, switcher.command);
   const readout = switcher === undefined || index === null
     ? ''
     : ` · ${(switcher.parent.pagination === null ? 0 : switcher.parent.pagination.segment_index * switcher.parent.pagination.segment_size) + index + 1} of ${formatCount(String(switcher.parent.pagination?.total_count ?? switcher.parent.rows.length))} by ${orderingWord(switcher.parent.sort)}`;
-  return <>
+  return <div className="scope-lead">
     <p className="eyebrow">Campaign command center{readout}</p>
-    {/* The campaign name is the shell's h1 (ia §3.5); the band keeps the switcher. */}
     {switcher === undefined ? null : <div className="title-row"><CampaignSwitcher {...switcher} /></div>}
-    <div className="scopes">
+  </div>;
+}
+/** An open campaign's scope bar (R2-3): its served window and prior, and its identity pills. */
+export function detailScope(detail: CampaignAttributionDetailV2, switcher?: CampaignSwitcherActions): ScopeParts {
+  return {
+    lead: <DetailScopeLead switcher={switcher} />,
+    pills: <>
       <span className="pill">{detail.selection.platform}</span>
       <span className="pill">{detail.selection.marketplace}</span>
       <span className="pill">{detail.selection.channel}</span>
-      <span className="pill good">{window}</span>
-    </div>
-  </>;
+    </>,
+    windowText: scopeWindowText(detail.period, detail.prior_period),
+  };
 }
-
-export function PortfolioBandTitle({ artifact, onFilter }: {
-  readonly artifact: CampaignPortfolioArtifact | null;
-  readonly onFilter?: (filterId: string) => void;
-}) {
-  const filter = artifact?.channel_filter ?? null;
-  return <>
-    {filter === null || onFilter === undefined ? null : <div className="channel-control">
-      <ChannelFilterControl filter={filter} onChange={onFilter} />
-    </div>}
-    <div className="scopes">
-      {artifact === null
-        ? <span className="pill">Reporting window unavailable</span>
-        : <>
-          {/* Text diet (D5): the channel select already names the option; readiness shows only when absent. */}
-          <span className="pill">{formatCount(String(artifact.total_count))} {artifact.total_count === 1 ? 'campaign' : 'campaigns'}</span>
-          <span className="pill">Ad-attributed</span>
-          {artifact.outcome === 'complete' ? null : <span className="pill warn">{portfolioOutcomeCopy(artifact.outcome).status}</span>}
-        </>}
-    </div>
-  </>;
+/** The portfolio's scope bar (R2-3): the served prior window, the count pills and the channel filter. */
+export function portfolioScope(artifact: CampaignPortfolioArtifact | null, onFilter?: (filterId: string) => void): ScopeParts {
+  if (artifact === null) return { pills: <span className="pill">Reporting window unavailable</span>, windowText: null };
+  const filter = artifact.channel_filter;
+  return {
+    filters: filter === null || onFilter === undefined ? null : <ChannelFilterControl filter={filter} onChange={onFilter} />,
+    pills: <>
+      {/* Text diet (D5): the channel control already names the option; readiness shows only when absent. */}
+      <span className="pill">{formatCount(String(artifact.total_count))} {artifact.total_count === 1 ? 'campaign' : 'campaigns'}</span>
+      <span className="pill">Ad-attributed</span>
+      {artifact.outcome === 'complete' ? null : <span className="pill warn">{portfolioOutcomeCopy(artifact.outcome).status}</span>}
+    </>,
+    prior: artifact.prior_period,
+  };
 }
-
-export function PortfolioBandTitleSkeleton() {
-  return <span className="skel h-line short" />;
+/** The portfolio scope bar's loading parts. */
+export function portfolioScopeLoading(): ScopeParts {
+  return { pills: <span className="skel h-line short" /> };
 }
 
 export function CampaignCommandCenterSkeleton() {

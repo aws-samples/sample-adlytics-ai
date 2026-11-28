@@ -12,7 +12,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { test, vi } from 'vitest';
 import { newCustomersRouteAdapter } from '@/components/NewCustomersRouteAdapter';
-import { NewCustomersSkeleton, NewCustomersView, newCustomersFigureText } from '@/components/NewCustomersView';
+import { NewCustomersSkeleton, NewCustomersView, newCustomersFigureText, newCustomersScope } from '@/components/NewCustomersView';
 import { PresetStepContext, VisibleTabsContext } from '@/components/NextStepContext';
 import { PageAbsence } from '@/components/PageAbsence';
 import { PresentationV2RouteController } from '@/components/PresentationV2RouteController';
@@ -62,14 +62,13 @@ function rowHeaders(region: HTMLElement): string[] {
   return within(region).getAllByRole('rowheader').map((cell) => cell.firstChild?.textContent ?? '');
 }
 
-test('the sections render in the LLD order with the server scope band and texts', () => {
+test('the sections render in the LLD order with the server scope text and texts', () => {
   const artifact = artifactOf(rolling);
   const view = render(<NewCustomersView artifact={artifact} />);
   const headings = within(view.container).getAllByRole('heading', { level: 2 }).map((node) => node.textContent);
   assert.deepEqual(headings, ['New-to-brand purchases', 'Insights', 'New buyers', 'Gateway products']);
-  const scope = view.container.querySelector('.scope-band');
-  assert.equal(scope?.textContent, artifact.scope_text);
-  assert.equal(scope?.getAttribute('aria-live'), 'polite');
+  // The served scope line is the scope bar's text, announced when a window change replaces it.
+  assert.deepEqual(newCustomersScope(artifact), { live: true, windowText: artifact.scope_text });
   // UI refresh 3.5: the one disclosure of the served boundary is "How we count".
   assert.ok(screen.getByText('How we count'));
   // The step-1 table's columns are the served ones, change in share included on a rolling preset.
@@ -284,8 +283,8 @@ test('a served error shows the page error with Try again, and Try again asks onc
   render(<PresentationV2RouteController adapter={newCustomersRouteAdapter} sessionId={session} />);
   const alert = await screen.findByRole('alert');
   assert.ok(within(alert).getByText('This page cannot be shown safely right now.'));
-  // No figure, scope band or section renders beside the error.
-  assert.equal(document.querySelector('.scope-band'), null);
+  // No figure, scope bar or section renders beside the error.
+  assert.equal(document.querySelector('.scope-bar') === null, true);
   assert.equal(document.querySelector('table'), null);
   assert.deepEqual(paths, ['/api/presentation/new-customers']);
   // Paired: once the source answers, Try again renders the page from the served body.
@@ -316,7 +315,7 @@ test('the insight card opens its dialog with the served provenance and returns f
   assert.equal(within(quiet.container).queryByRole('button', { name: /^Read more/ }), null);
   // T1L-5: its served reason already reads in the scope line, so no Insights section repeats it.
   assert.equal(within(quiet.container).queryByRole('heading', { name: 'Insights' }), null);
-  assert.equal(quiet.container.querySelector('.scope-band')?.textContent?.includes(artifactOf(week).insights.absence_reason ?? '-'), true);
+  assert.equal(newCustomersScope(artifactOf(week)).windowText?.includes(artifactOf(week).insights.absence_reason ?? '-'), true);
 });
 
 test('"Show Latest measured week" selects that preset through the date control path', async () => {
@@ -362,9 +361,10 @@ test('a load that fails after "Show Latest measured week" drops the arrival focu
 test('a calendar preset\'s quiet insight says nothing was compared; a quiet rolling one names its threshold', () => {
   for (const fixture of [week, month]) {
     const view = render(<NewCustomersView artifact={artifactOf(fixture)} />);
-    // T1L-5: the calendar reason reads once, in the scope line, not again as a quiet card.
-    assert.equal(view.container.querySelector('.insight.quiet'), null);
-    assert.equal(view.container.textContent?.split('No comparison for calendar periods.').length, 2);
+    // T1L-5: the calendar reason reads once, in the scope bar's served text, not again as a quiet card.
+    assert.equal(view.container.querySelector('.insight.quiet') === null, true);
+    assert.equal(view.container.textContent?.includes('No comparison for calendar periods.'), false);
+    assert.equal(newCustomersScope(artifactOf(fixture)).windowText?.split('No comparison for calendar periods.').length, 2);
     assert.equal(view.container.textContent?.includes('equal prior window'), false);
     view.unmount();
   }
@@ -414,7 +414,7 @@ test('the empty body and the page-level window states show the server text and n
     // ADR-139: the controller renders the adapter's absence through PageAbsence.
     const shown = render(<PageAbsence {...newCustomersRouteAdapter.absence(presentation)} />);
     assert.ok(within(shown.container).getByText(presentation.message));
-    assert.equal(shown.container.querySelector('.scope-band'), null);
+    assert.equal(shown.container.querySelector('.scope-bar') === null, true);
     shown.unmount();
   }
 });

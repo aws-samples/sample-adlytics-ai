@@ -8,6 +8,7 @@
  */
 import { useId, type ReactNode } from 'react';
 
+import { SCOPE_CURRENT_PERIOD, scopeWindowText, type ScopeParts } from './ScopeBar';
 import { AnswerSentence } from './AnswerSentence';
 import { ChangeChip, ChartLegend, SeriesChart } from './ChartPrimitives';
 import { CoverageProvider, TileAbsence, TileChange } from './Coverage';
@@ -331,13 +332,10 @@ export function OverviewView({ sources }: { readonly sources: OverviewSources })
   </div>;
 }
 
-/** The fixed window label beside the h1: the Scorecard's served window and prior, or nothing. */
-export function OverviewBandTitle({ scorecard }: { readonly scorecard: ServedScorecard | null }) {
+/** The scope bar's fixed window: the Scorecard's served window and prior (R2-3), or none. */
+export function overviewScope(scorecard: ServedScorecard | null): ScopeParts | null {
   if (scorecard === null) return null;
-  const prior = scorecard.artifact.prior_period;
-  return <div className="scopes">
-    <span className="pill" data-slot="ov-scope">7 days · {windowText(scorecard.artifact.period)}{prior === null ? '' : ` vs ${windowText(prior)}`}</span>
-  </div>;
+  return { label: SCOPE_CURRENT_PERIOD, windowText: scopeWindowText(scorecard.artifact.period, scorecard.artifact.prior_period) };
 }
 
 export function OverviewSkeleton() {

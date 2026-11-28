@@ -15,7 +15,8 @@ import { InsightFocusDialog, type InsightDialogSlot, type InsightFocusSurface } 
 import { VisibleTabsContext } from '@/components/NextStepContext';
 import { PageAbsence } from '@/components/PageAbsence';
 import { scorecardRouteAdapter } from '@/components/ScorecardRouteAdapter';
-import { CHANNEL_NEW_CUSTOMERS_ABSENT, SCORECARD_CARD_COPY, ScorecardControlsSkeleton, ScorecardSkeleton, ScorecardView, whatChangedCards } from '@/components/ScorecardView';
+import { ScopeBar } from '@/components/ScopeBar';
+import { CHANNEL_NEW_CUSTOMERS_ABSENT, SCORECARD_CARD_COPY, ScorecardControlsSkeleton, ScorecardSkeleton, ScorecardView, scorecardScope, whatChangedCards } from '@/components/ScorecardView';
 import { newCustomersPresentationV2, type NewCustomersPresentation } from '@/lib/presentation-v2';
 import newCustomers7d from './fixtures/new-customers-7d-v2.json';
 import { formatCurrency, formatRatio } from '@/lib/exact-format';
@@ -82,7 +83,7 @@ test('what changed keeps served order: other findings first, then the first spen
   assert.equal(whatChangedCards([card('a', '1'), card('b', '2'), card('c', '3'), card(share, 'd')]).length, 3);
 });
 
-test('the sections render in the tab order with the server scope band and texts', () => {
+test('the sections render in the tab order with the server scope text and texts', () => {
   const artifact = artifactOf(weekly);
   const view = render(<ScorecardView artifact={artifact} />);
   const headings = within(view.container).getAllByRole('heading', { level: 2 }).map((node) => node.textContent);
@@ -92,8 +93,8 @@ test('the sections render in the tab order with the server scope band and texts'
     // UI refresh 3.1 (readout A.2): what changed follows the cards; the retail tiles sit in the card.
     'What changed',
   ]);
-  assert.equal(view.container.querySelector('.scope-band')?.textContent, artifact.scope_text);
-  assert.equal(view.container.querySelector('.scope-band')?.getAttribute('aria-live'), 'polite');
+  // The served scope line is the scope bar's text, announced when a window change replaces it.
+  assert.deepEqual(scorecardScope(artifact), { live: true, windowText: artifact.scope_text });
   assert.ok(screen.getByText('Sponsored Products leads under all three models.'));
   // T2L-3: with one card the table's foot no longer repeats the cards' "why" line.
   assert.equal(screen.queryByText(/Attributed sales aren't added across channels/), null);
@@ -189,7 +190,7 @@ test('a calendar month shows no change chips and names its period', () => {
   const artifact = artifactOf(monthly);
   const view = render(<ScorecardView artifact={artifact} />);
   assert.equal(view.container.querySelectorAll('.chg').length, 0);
-  assert.match(view.container.querySelector('.scope-band')?.textContent ?? '', /No comparison for calendar periods/);
+  assert.match(scorecardScope(artifact).windowText ?? '', /No comparison for calendar periods/);
   // Paired: the 7-day body shows its served change chips.
   view.unmount();
   const rolling = render(<ScorecardView artifact={artifactOf(weekly)} />);
@@ -215,11 +216,11 @@ test('the served empty body shows its server outcome text and no figures', () =>
   const status = within(view.container).getByRole('status');
   assert.equal(status.querySelector('p')?.textContent, artifact.outcome_text);
   assert.equal(view.container.querySelector('table'), null);
-  assert.equal(view.container.querySelector('.scope-band'), null);
+  assert.deepEqual(scorecardScope(artifact), { windowText: null });
   view.unmount();
-  // Paired: the complete body shows its scope band and tables, and no outcome callout.
+  // Paired: the complete body has its scope text and tables, and no outcome callout.
   const complete = render(<ScorecardView artifact={artifactOf(weekly)} />);
-  assert.ok(complete.container.querySelector('.scope-band'));
+  assert.equal(scorecardScope(artifactOf(weekly)).windowText, artifactOf(weekly).scope_text);
   assert.ok(complete.container.querySelector('table'));
   assert.equal(complete.container.querySelector('.callout'), null);
 });
@@ -612,7 +613,8 @@ test('an Also changed dialog claims no card basis, and every dialog keeps the se
 });
 
 test('the loading state keeps the window control and scope line in place, as shapes only', () => {
-  const view = render(<><ScorecardControlsSkeleton /><ScorecardSkeleton /></>);
+  // The controller draws the control's shapes inside the scope bar, whose text is a skeleton line.
+  const view = render(<><ScopeBar control={<ScorecardControlsSkeleton />} /><ScorecardSkeleton /></>);
   // One shape per declared preset, the divider before the first calendar preset, no text.
   const options = view.container.querySelectorAll('.controls-skel .dc-wide .seg-opt');
   assert.equal(options.length, 4);

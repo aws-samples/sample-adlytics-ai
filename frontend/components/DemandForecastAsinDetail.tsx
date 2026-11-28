@@ -41,6 +41,7 @@ import {
   ScopeCard,
   StaleBanner,
   WeekControl,
+  weekWindowText,
   type Loaded,
 } from './DemandForecastScope';
 import { InfoTip } from './InfoTip';
@@ -96,12 +97,9 @@ export function DemandForecastAsinDetail({ detail, itemCount, onBack, onRetrySta
   return (
     <div className="df-product">
       <p className="df-asin">ASIN {detail.asin}{detail.title_truncated ? <span className="sr-only">, name shortened</span> : null}</p>
-      <ScopeCard>
-        <div className="df-pills">
-          <FreshnessPill freshness={detail.freshness} provenance={provenance} status={status} onRetryStatus={onRetryStatus}/>
-        </div>
-        {forecast ? <WeekControl horizon={horizon} viewWeeks={viewWeeks} onViewWeeks={onViewWeeks}/> : null}
-        {recent === null ? null : (
+      <ScopeCard
+        control={forecast ? <WeekControl horizon={horizon} viewWeeks={viewWeeks} onViewWeeks={onViewWeeks}/> : null}
+        filters={recent === null ? null : (
           <div className="df-measures">
             <div className="seg" role="group" aria-label="Measure">
               {displayTargets.map((target) => (
@@ -111,7 +109,9 @@ export function DemandForecastAsinDetail({ detail, itemCount, onBack, onRetrySta
             <InfoTip title={INFO.measures.title}>{INFO.measures.text}</InfoTip>
           </div>
         )}
-      </ScopeCard>
+        freshness={<FreshnessPill freshness={detail.freshness} provenance={provenance} status={status} onRetryStatus={onRetryStatus}/>}
+        windowText={forecast ? weekWindowText(horizon, viewWeeks) : null}
+      />
       {detail.freshness.state === 'stale' ? <StaleBanner freshness={detail.freshness} provenance={provenance} status={readyStatus(status)}/> : null}
       {forecast
         ? <Forecast detail={detail} horizon={horizon} measure={measure} row={row} viewWeeks={viewWeeks}/>

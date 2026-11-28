@@ -85,9 +85,9 @@ afterEach(() => cleanup());
 
 const band = {
   absence: () => ({ message: 'A fictional absence message.', title: 'Fictional page' }),
-  bandTitle: () => null,
-  bandTitleLoading: () => null,
   pageContext: () => null,
+  scope: () => null,
+  scopeLoading: () => null,
 } as const;
 
 /** The fixtures' one state predicate, written as the type guard the adapter contract requires. */
@@ -738,11 +738,12 @@ test('a window_unavailable parent never renders an empty main region, for every 
   for (const { adapter, message } of adapters) {
     const { container, unmount } = renderAbsence(adapter, absentParent(message));
     await screen.findByText(message);
-    const band_ = container.querySelector('.band');
-    let main = band_?.nextElementSibling ?? null;
+    // The page's content follows the status region and the scope bar, when the page has one.
+    const scopeBar = container.querySelector('.scope-bar');
+    let main = (scopeBar ?? container.querySelector(STATUS_REGION))?.nextElementSibling ?? null;
     const texts: string[] = [];
     for (; main !== null; main = main.nextElementSibling) texts.push(main.textContent?.trim() ?? '');
-    assert.ok(texts.some((text) => text.length > 0), 'the main region below the band is blank');
+    assert.ok(texts.some((text) => text.length > 0), 'the main region below the scope bar is blank');
     assert.ok(texts.join(' ').includes(message));
     unmount();
   }

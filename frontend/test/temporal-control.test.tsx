@@ -6,7 +6,7 @@ import { test } from 'vitest';
 
 import { BuiltLine, PageGenerationContext } from '@/components/EvidenceStatusSheet';
 import { TemporalControl } from '@/components/TemporalControl';
-import type { TemporalControlV1, VintageControlV2 } from '@/lib/presentation-v2';
+import type { TemporalControlV1 } from '@/lib/presentation-v2';
 
 const control: TemporalControlV1 = {
   comparison: { policy: 'required_equal_prior', reason_code: null, status: 'available' },
@@ -21,21 +21,6 @@ const control: TemporalControlV1 = {
   resolved: { display_grain: 'period', reporting_window_status: 'preferred_default', selection: { kind: 'default', preset_id: null }, window: { end: '2026-08-21', start: '2026-08-15' } },
   version: 1,
 };
-
-test('a vintage control renders the server static label and no selector', () => {
-  const vintage: VintageControlV2 = {
-    mode: 'fixed',
-    resolved: { as_of_month: '2026-09', label_text: 'Cohorts through September 2026', period_label: 'September 2026', window: { end: '2026-09-30', start: '2025-09-01' } },
-    version: 2,
-  };
-  const view = render(<TemporalControl control={vintage} onSelect={() => undefined} />);
-  assert.ok(screen.getByText('Cohorts through September 2026'));
-  assert.equal(screen.queryByRole('combobox'), null);
-  view.unmount();
-  // Control: an unavailable vintage renders nothing.
-  const empty = render(<TemporalControl control={{ ...vintage, resolved: null }} onSelect={() => undefined} />);
-  assert.equal(empty.container.textContent, '');
-});
 
 test('returned temporal control submits only returned preset and Custom intent without exposing reason codes', async () => {
   const selections: unknown[] = []; const user = userEvent.setup();
@@ -94,16 +79,21 @@ test('fixed returned controls offer a plain-language unavailable state without a
   assert.ok(screen.getAllByRole('radio').every((radio) => radio.hasAttribute('disabled')));
 });
 
-function footnote(view: ReturnType<typeof render>): string {
-  return view.container.querySelector('.footnote.win-note')?.textContent ?? '';
-}
-
-test('the as-of footnote prints the window end only; the build time reads in the Coverage sheet (T1L-8)', () => {
+test('a served default checks no option; the window and its dates read in the scope bar (R2-3)', () => {
   const view = render(<TemporalControl control={control} onSelect={() => undefined} />);
-  assert.match(footnote(view), /^Aug 15–21, 2026 · 7 days · Data through Aug 21, 2026\.$/);
-  assert.doesNotMatch(footnote(view), /built/);
-  assert.equal(view.container.textContent?.includes('latest published coverage'), false);
+  assert.ok(screen.getAllByRole('radio').every((radio) => radio.getAttribute('aria-checked') === 'false'));
+  // The retired footnote and its "Data through" line are gone; the build time stays in the sheet.
+  assert.equal(view.container.querySelector('.win-note'), null);
+  assert.doesNotMatch(view.container.textContent ?? '', /Data through|built|latest published coverage/);
+  // The unavailable option says so as text in its segment (F-23).
+  assert.match(screen.getByRole('radio', { name: '14 days' }).textContent ?? '', /Not available yet/);
   view.unmount();
+  // Paired: a selected preset is checked and shows its served dates on its second line.
+  const selected: TemporalControlV1 = { ...control, resolved: { ...control.resolved, selection: { kind: 'preset', preset_id: '7d' } } };
+  render(<TemporalControl control={selected} onSelect={() => undefined} />);
+  const seven = screen.getByRole('radio', { name: '7 days' });
+  assert.equal(seven.getAttribute('aria-checked'), 'true');
+  assert.equal(seven.querySelector('.d')?.textContent, 'Aug 15–21, 2026');
 });
 test('the Coverage sheet prints the served build time from the page generation, in each form', () => {
   for (const [generation, text] of [

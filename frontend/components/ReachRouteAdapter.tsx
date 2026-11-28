@@ -72,10 +72,8 @@ function ReachSkeleton() {
 /** The parent a page-level absence carries (ADR-139). */
 type ReachAbsence = Extract<ReachPresentation, { readonly kind: 'window_unavailable' }>;
 export const reachRouteAdapter: V2RouteAdapter<ReachPresentation, never, never, ReachParentIntent, ReachAbsence> = {
-  // ia §8.1 page-level absence: no scope band; the server's text (temporal contract rule 3).
+  // ia §8.1 page-level absence: no scope text; the server's text (temporal contract rule 3).
   absence: (parent) => ({ message: parent.message, title: bindingByRoute.reach.display_name }),
-  bandTitle: () => null,
-  bandTitleLoading: () => null,
   initialParentIntent: null,
   loadParent: (session, selection, signal, invalidPreset) => invalidPreset === null
     ? fetchReachPresentationV2(session, selection, signal)
@@ -95,6 +93,9 @@ export const reachRouteAdapter: V2RouteAdapter<ReachPresentation, never, never, 
   renderLoading: () => <ReachSkeleton />,
   renderLoadingControls: () => <ReachControlsSkeleton />,
   route: 'reach',
+  // The scope bar reads the control's resolved window (controlScope); no pills or filters.
+  scope: () => null,
+  scopeLoading: () => null,
   temporal: (parent) => parent.temporal,
   url: reachUrlState,
   windowUnavailable: (parent): parent is ReachAbsence => parent.kind === 'window_unavailable',
