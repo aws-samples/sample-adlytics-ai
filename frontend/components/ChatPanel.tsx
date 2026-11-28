@@ -260,7 +260,8 @@ type RefreshState = 'idle' | 'refreshing' | 'failed';
 
 const REFRESHING_TEXT = 'Refreshing page context…';
 const REFRESH_FAILED_TEXT = 'Page context expired · Reload the page to use it';
-const usingPageText = (context: PageContextV1): string => `Using this page: ${context.label}`;
+/** F-16: what the answers draw on, true on every page; the label is the server's. */
+const usingPageText = (context: PageContextV1): string => `Answers use: ${context.label}`;
 
 /**
  * The context chip (ia §8.8). Every word is the server's `page_context_label` or fixed product

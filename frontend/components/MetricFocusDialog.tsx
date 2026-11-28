@@ -13,7 +13,7 @@
 import type { ReactNode, RefObject } from 'react';
 import { useEffect, useState } from 'react';
 
-import { formatCurrency, formatIsoDate, formatIsoDateRange } from '@/lib/exact-format';
+import { formatCurrency, formatIsoDate, formatIsoDateRange, formatIsoDatesInText } from '@/lib/exact-format';
 import type { InsightNextStepHandlers } from '@/lib/insight-next-step';
 import type { MetricFocusDriverEntry, MetricFocusV4, MetricFocusValue } from '@/lib/metric-focus';
 import { provenanceLine } from '@/lib/provenance';
@@ -134,7 +134,8 @@ function FocusFacts({ focus }: { readonly focus: MetricFocusV4 }) {
   return <div className="facts" aria-label="Server-computed facts about this metric in this window">
     {focus.facts.map((fact) => <span className="fact" key={fact.id}>
       <span className="f-k">{fact.label}</span>
-      <span className="f-v">{fact.value}{fact.qualifier === null ? null : <> <span className="sub-note">{fact.qualifier}</span></>}</span>
+      {/* F-11: a served ISO date reads in the page's date style; the rest of the text as served. */}
+      <span className="f-v">{formatIsoDatesInText(fact.value)}{fact.qualifier === null ? null : <> <span className="sub-note">{formatIsoDatesInText(fact.qualifier)}</span></>}</span>
     </span>)}
   </div>;
 }

@@ -502,3 +502,17 @@ test('Ads beside retail points to Products and ads when the session lists it (re
   const section = view.container.querySelector('[data-slot="rh-ads"]') as HTMLElement;
   assert.equal(within(section).getByRole('link', { name: ADS_BESIDE_RETAIL_COPY.products }).getAttribute('href'), '/products-and-ads/');
 });
+test('a product whose served title is its ASIN shows the ASIN once, upper case, with one pop-up (F-04 P1)', () => {
+  const payload = completePayload() as { rows: Record<string, unknown>[] };
+  const row = payload.rows[0]!;
+  payload.rows = [{ ...row, title: String(row.child_asin).toLowerCase() }, ...payload.rows.slice(1)];
+  const view = render(<RetailHealthView artifact={parseRetailHealthArtifact(payload)} />);
+  const header = view.container.querySelector('table th[scope="row"]') as HTMLElement;
+  assert.equal(header.querySelector('strong, .link-text')?.textContent, String(row.child_asin).toUpperCase());
+  assert.equal(header.querySelector('.sub')?.textContent, 'Name not in retail data yet');
+  assert.equal(screen.getAllByRole('button', { name: 'About name not in retail data yet' }).length, 1);
+  view.unmount();
+  // Paired: served names keep their ASIN caption and show no pop-up.
+  render(<RetailHealthView artifact={completeArtifact()} />);
+  assert.equal(screen.queryByRole('button', { name: 'About name not in retail data yet' }) === null, true);
+});

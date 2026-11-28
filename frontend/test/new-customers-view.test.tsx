@@ -6,7 +6,7 @@
  * insight dialog, the "Show Latest measured week" action, loading, absence states, the copy walk
  * and axe. Each passing case sits beside its failing control.
  */
-import { newCustomersAnswer } from '../lib/new-customers';
+import { formatBasisOperands, newCustomersAnswer } from '../lib/new-customers';
 import assert from 'node:assert/strict';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -106,7 +106,8 @@ test('a calendar preset draws no change column and shows the tiles with their ba
   assert.equal(within(step).queryByRole('columnheader', { name: /Change in share/ }), null);
   const tiles = artifact.markets[0]?.new_buyers;
   assert.ok(screen.getByText(formatCount(tiles?.new_buyers?.value ?? '')));
-  assert.ok(screen.getByText(tiles?.cost_basis ?? ''));
+  // F-11: the served operands read in the figures' own format.
+  assert.ok(screen.getByText(formatBasisOperands(tiles?.cost_basis ?? '')));
   // Paired control: the rolling preset draws the column.
   const view = render(<NewCustomersView artifact={artifactOf(rolling)} />);
   assert.ok(within(view.container).getAllByRole('columnheader', { name: /Change in share/ }).length > 0);
@@ -123,6 +124,9 @@ test('the tiles read the ratified no-new-buyers copy: 0 new buyers and the cost 
   assert.ok(screen.getByRole('region', { name: 'New buyers per channel' }));
   // Paired control: returned new buyers show a figure for the cost.
   const returned = render(<NewCustomersView artifact={artifactOf(week)} />);
+  // F-11: the basis operands read in the figures' own format.
+  const costBasis = returned.container.querySelectorAll('.eg-grid.tiles .tile')[1]?.querySelector('.basis')?.textContent ?? '';
+  assert.match(costBasis, /· [0-9]{1,3}(,[0-9]{3})*\.[0-9]{2} USD ÷ [0-9]{1,3}(,[0-9]{3})*$/);
   assert.notEqual(returned.container.querySelectorAll('.eg-grid.tiles .tile')[1]?.querySelector('.reason'), undefined);
   assert.equal(returned.container.querySelectorAll('.eg-grid.tiles .tile')[1]?.querySelector('.reason') === null, true);
 });
@@ -442,6 +446,9 @@ function servedFigures(artifact: NewCustomersArtifact | null): Set<string> {
     for (const row of market.new_to_brand.rows) [row.ntb_purchases, row.ntb_revenue, row.ntb_revenue_share, row.cost_per_ntb_purchase].forEach(add);
     add(market.new_buyers.new_buyers);
     add(market.new_buyers.cost_per_new_buyer);
+    // F-11: a served basis line with its operands regrouped, as the tile shows it.
+    if (market.new_buyers.cost_basis !== null) shown.add(formatBasisOperands(market.new_buyers.cost_basis));
+    if (market.new_buyers.per_channel?.cost_basis != null) shown.add(formatBasisOperands(market.new_buyers.per_channel.cost_basis));
     for (const row of market.new_buyers.per_channel?.rows ?? []) [row.new_buyers, row.cost_per_new_buyer].forEach(add);
     for (const entry of market.gateway) for (const row of entry.rows) shown.add(formatCount(String(row.ntb_purchases)));
   }

@@ -134,6 +134,20 @@ export function formatIsoDate(value: string): string {
   const parts = dateParts(value);
   return `${parts.monthLabel} ${parts.displayDay}, ${parts.year}`;
 }
+/**
+ * Show every ISO calendar date inside a served text in the page's date style ("2026-11-12 ·
+ * 41,951.79 USD" reads "Nov 12, 2026 · 41,951.79 USD", F-11). Only the date's format changes; a
+ * string that isn't a valid date stays as served.
+ */
+export function formatIsoDatesInText(text: string): string {
+  return text.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (match) => {
+    try {
+      return formatIsoDate(match);
+    } catch {
+      return match;
+    }
+  });
+}
 
 function instantParts(value: string): { readonly date: DateParts; readonly hours: string; readonly minutes: string; readonly seconds: string } {
   const match = ISO_INSTANT.exec(value);

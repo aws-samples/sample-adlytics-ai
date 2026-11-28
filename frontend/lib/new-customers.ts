@@ -10,7 +10,7 @@
  * total or subtotal row, because new-to-brand figures are never added across channels (ADR-106).
  */
 import { type Answer, windowText } from './answer';
-import { formatCount, formatCurrency } from './exact-format';
+import { formatCanonicalDecimal, formatCount, formatCurrency } from './exact-format';
 import { parseChange, type Change } from './change';
 import { isDisplayValue } from './display-value';
 import { parseEvidenceStatus, type EvidenceStatusV2 } from './evidence-status';
@@ -612,6 +612,18 @@ export function parseNewCustomersArtifact(value: unknown): NewCustomersArtifact 
  * buyer; otherwise the served per-channel or callout line, then each channel's served first-time
  * purchases, listed and never summed.
  */
+const BASIS_OPERANDS = /(\d+(?:\.\d+)?) ([A-Z]{3}) ÷ (\d+)$/;
+/**
+ * A served basis line with its closing operands in the figures' own format (F-11): "… · 267260.53
+ * USD ÷ 12135" reads "… · 267,260.53 USD ÷ 12,135". Only digit grouping changes; any other line
+ * stays as served.
+ */
+export function formatBasisOperands(basis: string): string;
+export function formatBasisOperands(basis: string | null): string | null;
+export function formatBasisOperands(basis: string | null): string | null {
+  if (basis === null) return null;
+  return basis.replace(BASIS_OPERANDS, (_match, money: string, code: string, count: string) => `${formatCanonicalDecimal(money)} ${code} ÷ ${formatCount(count)}`);
+}
 export function newCustomersAnswer(artifact: NewCustomersArtifact): Answer | null {
   const market = artifact.markets[0];
   if (market === undefined) return artifact.outcome_text === null ? null : { kind: 'fallback', text: artifact.outcome_text };

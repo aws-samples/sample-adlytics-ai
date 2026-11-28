@@ -14,7 +14,8 @@ import { formatCount, formatCurrency, formatIsoDate, formatIsoDateRange } from '
 import type { MetricFocusV4 } from '@/lib/metric-focus';
 import { fetchRetailProductMetricFocus, type TemporalSelectionV1 } from '@/lib/presentation-v2';
 import type { Metric } from '@/lib/retail-health';
-import type { RetailAdValue, RetailDailyPoint, RetailProductDetailArtifact } from '@/lib/retail-health-product';
+import { PRODUCT_NAME_PENDING, productName, type RetailAdValue, type RetailDailyPoint, type RetailProductDetailArtifact } from '@/lib/retail-health-product';
+import { ProductNameTip } from './ProductNameTip';
 import { ChangeChip, ChartLegend, numberText, SeriesChart } from './ChartPrimitives';
 import { CoverageProvider } from './Coverage';
 import { DataTable, DtBody, DtCell, DtColumn, DtHead, DtRow, DtRowHeader } from './DataTable';
@@ -100,7 +101,9 @@ export function RetailProductDetailView({ artifact, neighbours, onBack, selectio
   const [focusInsight, setFocusInsight] = useState<string | null>(null);
   const origin = useRef<HTMLButtonElement | null>(null);
   const insightOrigin = useRef<HTMLButtonElement | null>(null);
-  const title = artifact.product.title;
+  const shown = productName(artifact.product.title, artifact.product.child_asin);
+  // F-04 P1: an unnamed product is its ASIN, upper case, everywhere on the page.
+  const title = shown.name ?? artifact.product.title;
   const windowText = formatIsoDateRange(artifact.period.start, artifact.period.end);
   const priorText = formatIsoDateRange(artifact.prior_period.start, artifact.prior_period.end);
   const neighbors = artifact.totals.map((comparison) => comparison.metric);
@@ -131,7 +134,9 @@ export function RetailProductDetailView({ artifact, neighbours, onBack, selectio
   return <CoverageProvider status={artifact.evidence_status} subject={title}><div className="retail-product">
     <div className="detail-nav">
       <button type="button" className="btn link" onClick={onBack}><Icon name="back" small />Back to Retail health</button>
-      <span className="pill">{artifact.product.child_asin}</span>
+      {shown.unnamed
+        ? <span className="pill">{PRODUCT_NAME_PENDING} <ProductNameTip /></span>
+        : <span className="pill">{artifact.product.child_asin}</span>}
       {neighbours === null ? null : <>
         <span className="pill">{neighbours.index + 1} of {neighbours.total} products</span>
         <button type="button" className="btn" disabled={neighbours.previous === null} onClick={() => neighbours.previous?.()} aria-label="Previous product">‹ Previous</button>

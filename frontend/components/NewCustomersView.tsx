@@ -9,7 +9,7 @@
  * purchase or shopper can be credited to more than one channel (ADR-106). With two marketplaces
  * every section repeats once per marketplace, never one table across two.
  */
-import { newCustomersAnswer } from '@/lib/new-customers';
+import { formatBasisOperands, newCustomersAnswer } from '@/lib/new-customers';
 import { EvenGrid } from './EvenGrid';
 import type { ScopeParts } from './ScopeBar';
 import { StatTile } from './StatTile';
@@ -176,7 +176,7 @@ function NewBuyersSection({ market, status, text }: {
       <StatTile
         absent={newCustomersFigureText(cost) === null ? cost.absence?.text ?? '' : null}
         absentValue={text.not_available_text}
-        basis={section.cost_basis}
+        basis={formatBasisOperands(section.cost_basis)}
         label={text.cost_per_new_buyer_label}
         value={newCustomersFigureText(cost)}
       />
@@ -210,7 +210,7 @@ function PerChannelTable({ leadId, table, text, why }: {
         <DtRow>
           <DtColumn className="l">{text.channel_header}</DtColumn>
           <DtColumn>{text.new_buyers_label}</DtColumn>
-          <DtColumn basis={table.cost_basis}>{table.cost_header}</DtColumn>
+          <DtColumn basis={formatBasisOperands(table.cost_basis)}>{table.cost_header}</DtColumn>
         </DtRow>
       </DtHead>
       <DtBody>

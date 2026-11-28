@@ -18,7 +18,8 @@ import { retailValue } from './RetailTiles';
 import { windowText } from '@/lib/answer';
 import { adChannelOptions, adValueText, productAdCell, productsAndAdsAnswer, PRODUCTS_AND_ADS_COPY } from '@/lib/products-and-ads';
 import type { RetailHealthArtifact } from '@/lib/retail-health';
-import type { RetailProductAdsArtifact, RetailProductAdsRow } from '@/lib/retail-health-product';
+import { PRODUCT_NAME_PENDING, productName, type RetailProductAdsArtifact, type RetailProductAdsRow } from '@/lib/retail-health-product';
+import { ProductNameTip } from './ProductNameTip';
 
 /** The tab's browser-owned framing lines (`docs/ui/products-and-ads/README.md` "Copy"). */
 export const PRODUCTS_AND_ADS_LINES = {
@@ -78,7 +79,11 @@ export function ProductsAndAdsView({ artifact, productAds }: {
     <DataTable
       className="camp-table pa-table"
       title={PRODUCTS_AND_ADS_LINES.tableTitle}
-      note={`${PRODUCTS_AND_ADS_LINES.retailBasis} · ${windowText(artifact.period)} compared with ${windowText(artifact.prior_period)}${adBasis === null ? '' : ` | ${adBasis}`}`}
+      note={<>
+        {`${PRODUCTS_AND_ADS_LINES.retailBasis} · ${windowText(artifact.period)} compared with ${windowText(artifact.prior_period)}${adBasis === null ? '' : ` | ${adBasis}`}`}
+        {/* F-04 P1: one pop-up explains the unnamed products' caption. */}
+        {artifact.rows.some((row) => productName(row.title, row.child_asin).unnamed) ? <> · {PRODUCT_NAME_PENDING} <ProductNameTip /></> : null}
+      </>}
     >
       <DtHead><DtRow>
         <DtColumn>Product</DtColumn>
@@ -94,10 +99,11 @@ export function ProductsAndAdsView({ artifact, productAds }: {
         const ads = productAds?.rows[index];
         const cell = ads === undefined ? { kind: 'absent' as const, text: PRODUCTS_AND_ADS_COPY.notCredited } : productAdCell(ads, channel?.channel ?? null);
         const revenue = row.comparisons.find((entry) => entry.metric === 'retail_revenue_shipped') ?? null;
+        const shown = productName(row.title, row.child_asin);
         return <DtRow key={row.child_asin} data-slot={`pa-${row.child_asin}`}>
-          <DtRowHeader className="name"><strong>{row.title}</strong><span className="sub">{row.child_asin}</span></DtRowHeader>
+          <DtRowHeader className="name"><strong>{shown.name}</strong><span className="sub">{shown.caption}</span></DtRowHeader>
           <DtCell className="num" label="Shipped sales"><strong>{rowValue(row, 'retail_revenue_shipped')}</strong></DtCell>
-          <DtCell className="num" label="Change"><FigureChange change={revenue?.change ?? null} figure={`Shipped sales, ${row.title}`} slot="retail_revenue_shipped" /></DtCell>
+          <DtCell className="num" label="Change"><FigureChange change={revenue?.change ?? null} figure={`Shipped sales, ${shown.name ?? row.title}`} slot="retail_revenue_shipped" /></DtCell>
           <DtCell className="num" label="Product page views">{rowValue(row, 'glance_views')}</DtCell>
           {showConversion ? <DtCell className="num" label="Units per 1,000 page views">{conversion(ads) ?? 'Not available'}</DtCell> : null}
           {cell.kind === 'absent'

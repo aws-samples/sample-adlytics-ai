@@ -859,7 +859,8 @@ function PortfolioTable({ artifact, onFilter, onSegment, onSegmentApproach, onSe
 export const RETURN_LISTS_COPY = {
   high: 'Highest return',
   low: 'Lowest return',
-  order: 'Attributed ROAS · in the order the server returns',
+  // F-10, R2-5: the caption names the columns and the order, so the list needs no header row.
+  order: 'Return on ad spend, then ad spend · ranked by attributed return on ad spend',
 } as const;
 
 /**
@@ -874,7 +875,7 @@ function ReturnLists({ lists }: { readonly lists: CampaignReturnLists | null }) 
     <h2 id={`${slot}-heading`}>{title}</h2>
     <p className="footnote">{RETURN_LISTS_COPY.order}</p>
     <ol>{entries.map((entry, index) => <li key={index}>
-      <span className="name">{campaignName(entry)}<span className="sub">{entry.signature.channel}</span></span>
+      <span className="name"><span className={entry.signature.effective_name === null ? 'nm unnamed' : 'nm'}>{campaignName(entry)}</span><span className="sub">{entry.signature.channel}</span></span>
       <span className="num"><strong><PortfolioValue metric="attributed_roas" value={entry.attributed_roas} /></strong></span>
       <span className="num"><PortfolioValue metric="spend" value={entry.spend} /></span>
     </li>)}</ol>
@@ -888,14 +889,10 @@ function ReturnLists({ lists }: { readonly lists: CampaignReturnLists | null }) 
 /* ---------- channel filter (ADR-127) ---------- */
 
 /**
- * The server-declared channel filter: a segmented control at two or three options and a
- * labelled "Channel" select at four or more; below a 560 px container it's always the select.
- * A change keeps focus on the control and replaces the history entry (ia §8.1).
- */
-/**
  * The Channel filter (ADR-127, design-system §5.4): a segmented control on a content container
  * 1,000 px or wider when the server offers 5 options or fewer, a themed select otherwise. Both
- * render and a container query shows one, so nothing is measured in script.
+ * render and a container query shows one, so nothing is measured in script. A change keeps
+ * focus on the control and replaces the history entry (ia §8.1).
  */
 export function ChannelFilterControl({ filter, onChange }: {
   readonly filter: CampaignChannelFilter;

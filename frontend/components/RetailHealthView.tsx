@@ -23,6 +23,8 @@ import { useVisibleTabs } from './NextStepContext';
 import { RetailLeakTiles, RetailTileGroups, retailMetricLabel, retailValue } from './RetailTiles';
 import { ScorecardTile } from './ScorecardView';
 import { EvenGrid } from './EvenGrid';
+import { ProductNameTip } from './ProductNameTip';
+import { PRODUCT_NAME_PENDING, productName } from '@/lib/retail-health-product';
 import { windowText } from '@/lib/answer';
 import { sourceIssueText, type OverviewSource } from '@/lib/overview';
 import type { ScorecardPresentation } from '@/lib/presentation-v2';
@@ -276,7 +278,11 @@ function ProductTable({ artifact, loadingReference, onOpenProduct }: {
     <DataTable
       className="camp-table retail-products"
       title="Shipped revenue per product"
-      note={`Vendor Central · shipped revenue · ${windowText} compared with ${priorText}`}
+      note={<>
+        {`Vendor Central · shipped revenue · ${windowText} compared with ${priorText}`}
+        {/* F-04 P1: one pop-up explains the unnamed products' caption. */}
+        {artifact.rows.some((row) => productName(row.title, row.child_asin).unnamed) ? <> · {PRODUCT_NAME_PENDING} <ProductNameTip /></> : null}
+      </>}
     >
       <DtHead>
         <DtRow>
@@ -291,10 +297,11 @@ function ProductTable({ artifact, loadingReference, onOpenProduct }: {
         {artifact.rows.map((row) => {
           const revenue = rowComparison(row, 'retail_revenue_shipped');
           const reference = row.selection_reference;
+          const shown = productName(row.title, row.child_asin);
           return <DtRow key={row.child_asin}>
             <DtRowHeader className="name">
               {reference === null || onOpenProduct === undefined
-                ? <><strong>{row.title}</strong><span className="sub">{row.child_asin}</span></>
+                ? <><strong>{shown.name}</strong><span className="sub">{shown.caption}</span></>
                 : <button
                   type="button"
                   data-product-row={row.child_asin}
@@ -302,12 +309,12 @@ function ProductTable({ artifact, loadingReference, onOpenProduct }: {
                   disabled={loadingReference !== null}
                   onClick={() => onOpenProduct(row)}
                 >
-                  <span className="link-text">{row.title}</span>
-                  <span className="sub">{row.child_asin}</span>
+                  <span className="link-text">{shown.name}</span>
+                  <span className="sub">{shown.caption}</span>
                 </button>}
             </DtRowHeader>
             <DtCell className="num" label="Shipped revenue" basis={cellBasis('retail_revenue_shipped')}><strong>{revenue === null ? 'Not available' : retailValue('retail_revenue_shipped', revenue.current)}</strong></DtCell>
-            <DtCell className="num" label="Change"><FigureChange change={revenue?.change ?? null} figure={`Shipped revenue, ${row.title}`} slot="retail_revenue_shipped" /></DtCell>
+            <DtCell className="num" label="Change"><FigureChange change={revenue?.change ?? null} figure={`Shipped revenue, ${shown.name ?? row.title}`} slot="retail_revenue_shipped" /></DtCell>
             <DtCell className="num" label="Shipped units" basis={cellBasis('units_shipped')}>{rowCell(row, 'units_shipped')}</DtCell>
             <DtCell className="num" label="Return rate" basis={cellBasis('return_rate')}>{rowCell(row, 'return_rate')}</DtCell>
           </DtRow>;

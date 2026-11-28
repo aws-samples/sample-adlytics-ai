@@ -309,3 +309,23 @@ export function parseRetailProductAds(raw: unknown, parent: { readonly period: D
   if (rows.map((row) => row.child_asin).join('\u0000') !== parent.rows.map((row) => row.child_asin).join('\u0000')) return fail();
   return { basis: text(item.basis), kind: 'retail_product_ads', period, prior_period, rows };
 }
+/** The caption an unnamed product shows under its ASIN (F-04 P1; the fix is owner decision S7). */
+export const PRODUCT_NAME_PENDING = 'Name not in retail data yet';
+/** The one info pop-up beside that caption. */
+export const PRODUCT_NAME_TIP = "Retail data names some products only by their ASIN. Demand forecast may show the product's name. One name everywhere is planned.";
+/**
+ * A product's display name and caption (F-04 P1): retail data serves some titles as the ASIN
+ * itself, so a title equal to its ASIN (any case) shows the ASIN once, upper case, captioned
+ * `PRODUCT_NAME_PENDING`. Any other title shows as served with its ASIN as the caption; a null
+ * title or ASIN keeps today's output.
+ */
+export function productName(title: string | null, asin: string | null): {
+  readonly caption: string | null;
+  readonly name: string | null;
+  readonly unnamed: boolean;
+} {
+  if (title !== null && asin !== null && title.trim().toUpperCase() === asin.trim().toUpperCase()) {
+    return { caption: PRODUCT_NAME_PENDING, name: asin.trim().toUpperCase(), unnamed: true };
+  }
+  return { caption: asin, name: title, unnamed: false };
+}

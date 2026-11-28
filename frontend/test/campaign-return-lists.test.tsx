@@ -51,6 +51,9 @@ test('a page load makes one Campaigns request and shows both served lists in ser
   // Each entry shows its served ROAS and spend.
   const cells = [...within(high).getAllByRole('listitem')[0]!.querySelectorAll('.num')].map((cell) => cell.textContent);
   assert.deepEqual(cells, ['3.00×', '700.00 USD']);
+  // R2-5, F-10: the caption names the columns and the order; the list has no header row.
+  assert.equal(high.querySelector('.footnote')?.textContent, 'Return on ad spend, then ad spend · ranked by attributed return on ad spend');
+  assert.equal(within(high).queryAllByRole('columnheader').length, 0);
 });
 
 test('a body whose lists are empty renders no lists and requests nothing', () => {

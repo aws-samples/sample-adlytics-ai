@@ -9,6 +9,7 @@ import { Icon } from './Icon';
 import { RetailHealthSkeleton, RetailHealthView, retailHealthScope, retailHealthScopeLoading } from './RetailHealthView';
 import { RetailProductDetailView, type ProductNeighbours } from './RetailProductDetailView';
 import { PageError } from './StatePanels';
+import { productName } from '@/lib/retail-health-product';
 import { PresentationRequestError, PresentationResponseError } from '@/lib/presentation';
 import { bindingByRoute } from '@/lib/page-bindings';
 import {
@@ -113,7 +114,9 @@ function ProductPage({ child, neighbours, onBack, reference, sessionId }: {
   readonly reference: string;
   readonly sessionId: string;
 }) {
-  useOpenEntity(child.artifact.product.title, onBack);
+  // F-04 P1: an unnamed product's h1 is its ASIN, upper case, once.
+  const product = child.artifact.product;
+  useOpenEntity(productName(product.title, product.child_asin).name ?? product.title, onBack);
   useDetailFocus(child.artifact.product.child_asin, true);
   return <RetailProductDetailView
     artifact={child.artifact}
@@ -177,7 +180,9 @@ export const retailHealthRouteAdapter: V2RouteAdapter<
   }),
   scope: (state) => retailHealthScope(
     'parent' in state && state.parent.kind === 'parent' ? state.parent.artifact : null,
-    state.kind === 'child_ready' ? state.child.artifact.product.title : null,
+    state.kind === 'child_ready'
+      ? productName(state.child.artifact.product.title, state.child.artifact.product.child_asin).name ?? state.child.artifact.product.title
+      : null,
   ),
   scopeLoading: retailHealthScopeLoading,
   child: {
