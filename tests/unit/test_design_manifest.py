@@ -10,7 +10,6 @@ from typing import cast
 import pytest
 
 from adapters.jobs.design_manifest.__main__ import (
-    DIGEST_PREFIX_CHARS,
     MANIFEST_OUTPUT_PATH,
     ManifestError,
     generated_document,
@@ -76,8 +75,7 @@ def test_manifest_projection_records_digests_for_the_declared_closure(
     assert first_member["path"] == "docs/ui/page/README.md"
     digest = cast("str", first_member["sha256_prefix"])
     expected = hashlib.sha256((tmp_path / "docs/ui/page/README.md").read_bytes()).hexdigest()
-    assert digest == expected[:DIGEST_PREFIX_CHARS]
-    assert len(digest) == 8
+    assert digest == expected[:8]
 
 
 def test_manifest_rejects_a_mockup_revision_that_does_not_match_its_readme(
