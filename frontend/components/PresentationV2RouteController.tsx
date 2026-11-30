@@ -24,6 +24,7 @@ import { PresetStepContext, type PresetStep } from './NextStepContext';
 import { PageGenerationContext } from './EvidenceStatusSheet';
 import { PageAbsence } from './PageAbsence';
 import { PageError } from './StatePanels';
+import { controlScope, ScopeBar, type ScopeParts } from './ScopeBar';
 import { TemporalControl } from './TemporalControl';
 
 export interface V2ChildRouteAdapter<Parent, Child, Command> {
@@ -103,17 +104,17 @@ export interface V2RouteAdapter<
   /** The tab's URL state; a tab without one keeps its state out of the URL. */
   readonly url?: V2RouteUrlState<ParentIntent>;
   /**
-   * Title-band content (eyebrow, heading, scope pills) rendered beside the window
-   * controls. Receives the same child/intent actions as render, so a band can carry
-   * in-place navigation (the campaign switcher) without a second action channel.
+   * The page's scope-bar parts (pills, freshness, filters, a served window text or comparison
+   * window), or null for none. Receives the same child/intent actions as render, so the bar can
+   * carry in-place navigation (the campaign switcher) without a second action channel.
    */
-  readonly bandTitle: (
+  readonly scope: (
     state: PresentationRouteState<Parent, Child, Command>,
     requestChild: (command: Command) => void,
     replaceParentIntent: (intent: ParentIntent) => void,
-  ) => ReactNode;
-  /** Title-band skeleton reserving the heading position while the parent resolves. */
-  readonly bandTitleLoading: () => ReactNode;
+  ) => ScopeParts | null;
+  /** The scope bar's loading parts, reserving their place while the parent resolves. */
+  readonly scopeLoading: () => ScopeParts | null;
   readonly child?: V2ChildRouteAdapter<Parent, Child, Command>;
   readonly initialParentIntent?: ParentIntent;
   /** Clears module state a previous visit to this tab left; runs before the first parent load. */
@@ -124,6 +125,19 @@ export interface V2RouteAdapter<
     signal: AbortSignal,
     intent: ParentIntent,
   ) => Promise<Parent>;
+  /**
+   * A composed parent that renders part by part (design §5.11, R2-2): `publish` hands over the
+   * parent as each part settles. The first emission renders the page and later ones replace it;
+   * the promise rejects only when no part could load, which is the page error. When present the
+   * page load uses it; the assistant's refresh still calls `loadParent`.
+   */
+  readonly loadParentProgressively?: (
+    sessionId: string,
+    selection: TemporalSelectionV1 | undefined,
+    signal: AbortSignal,
+    intent: ParentIntent,
+    publish: (parent: Parent) => void,
+  ) => Promise<void>;
   readonly pageIssueClass: (error: unknown) => PresentationErrorClass;
   /**
    * The served page context the assistant uses (ADR-120), or null for a page-level absence
@@ -142,10 +156,10 @@ export interface V2RouteAdapter<
   readonly renderLoading?: () => ReactNode;
   /**
    * The window control's loading shape before the first response supplies a control, so the
-   * band keeps its place instead of shifting when the control arrives (mockup-loading.html).
+   * scope bar keeps its place instead of shifting when the control arrives (mockup-loading.html).
    */
   readonly renderLoadingControls?: () => ReactNode;
-  /** False for a single-preset page whose scope band owns the served month. */
+  /** False for a single-preset page whose scope bar names the served window as text. */
   readonly renderTemporalControl?: boolean;
   readonly route: RouteName;
   /** The parent's served generation, printed in the as-of footnote (S6 §2.9). */
@@ -182,7 +196,7 @@ function PageIssue({ issueClass, onRetry, serverMessage }: {
       ? 'This page request is no longer available. Refresh the page before selecting again.'
       : issueClass === 'domain'
         ? serverMessage ?? PI_DOMAIN_FALLBACK
-        : 'This page cannot be shown safely right now.';
+        : 'Try again in a moment.';
   return <PageError message={message} onRetry={onRetry} />;
 }
 
@@ -231,6 +245,9 @@ export function PresentationV2RouteController<
   const [retainedTemporal, setRetainedTemporal] = useState<AnyTemporalControl | null>(null);
   // Retained beside the window so the footnote keeps the served build time while a new window loads.
   const [retainedGeneration, setRetainedGeneration] = useState<PageGenerationV1 | undefined>(undefined);
+  // Design §5.11: true from a part-by-part load's first emission until its promise settles, so
+  // the page stays busy while any part is still loading after the first one renders.
+  const [partsPending, setPartsPending] = useState(false);
   // ADR-125: the entity a window change should re-open once the parent re-serves, and the one
   // it closed because no single row matched. Refs only ever change in effects and handlers.
   const [reopenChild, setReopenChild] = useState<Child | null>(null);
@@ -302,34 +319,60 @@ export function PresentationV2RouteController<
     invalidateChildren();
     const ticket = ++parentGeneration.current;
 
-    void adapter.loadParent(sessionId, selection, controller.signal, parentIntent)
-      .then((parent) => {
-        if (controller.signal.aborted || ticket !== parentGeneration.current) return;
-        const served = adapter.url?.served?.(parent, parentIntent) ?? parentIntent;
-        if (served !== parentIntent) {
-          adoptedIntent.current = served;
-          setParentIntent(served);
-        }
-        const reopen = reopenRef.current;
-        reopenRef.current = null;
-        setReopenChild(null);
-        if (adapter.windowUnavailable(parent)) {
-          setState(temporalUnavailable(parent));
+    const current = () => !controller.signal.aborted && ticket === parentGeneration.current;
+    const accept = (parent: Parent) => {
+      const served = adapter.url?.served?.(parent, parentIntent) ?? parentIntent;
+      if (served !== parentIntent) {
+        adoptedIntent.current = served;
+        setParentIntent(served);
+      }
+      const reopen = reopenRef.current;
+      reopenRef.current = null;
+      setReopenChild(null);
+      if (adapter.windowUnavailable(parent)) {
+        setState(temporalUnavailable(parent));
+        return;
+      }
+      const command = reopen === null ? null : adapter.child?.rematch(parent, reopen) ?? null;
+      if (command !== null) {
+        setState(childLoading(parent, command));
+        setChildRequest({ command, parent, sessionId });
+        return;
+      }
+      if (reopen !== null) setClosedChild(reopen);
+      setState(parentReady(parent));
+    };
+    const fail = (error: unknown) => {
+      if (!current()) return;
+      setState(pageIssue(adapter.pageIssueClass(error), domainMessage(error)));
+    };
+    const progressive = adapter.loadParentProgressively;
+    if (progressive === undefined) {
+      void adapter.loadParent(sessionId, selection, controller.signal, parentIntent)
+        .then((parent) => { if (current()) accept(parent); })
+        .catch(fail);
+    } else {
+      // R2-2: each emission of this load is accepted only while the load is current. The first
+      // renders the page; a later one replaces the parent on screen. Each accepted emission sets
+      // the state, so the assistant's page context below republishes from it with no request.
+      let first = true;
+      void progressive(sessionId, selection, controller.signal, parentIntent, (parent) => {
+        if (!current()) return;
+        if (first) {
+          first = false;
+          setPartsPending(true);
+          accept(parent);
           return;
         }
-        const command = reopen === null ? null : adapter.child?.rematch(parent, reopen) ?? null;
-        if (command !== null) {
-          setState(childLoading(parent, command));
-          setChildRequest({ command, parent, sessionId });
-          return;
-        }
-        if (reopen !== null) setClosedChild(reopen);
-        setState(parentReady(parent));
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted || ticket !== parentGeneration.current) return;
-        setState(pageIssue(adapter.pageIssueClass(error), domainMessage(error)));
-      });
+        setState((shown) => (shown.kind === 'parent_ready' ? parentReady(parent) : shown));
+      }).then(
+        () => { if (current()) setPartsPending(false); },
+        (error: unknown) => {
+          if (current()) setPartsPending(false);
+          fail(error);
+        },
+      );
+    }
 
     return () => {
       controller.abort();
@@ -479,7 +522,16 @@ export function PresentationV2RouteController<
   const temporal = parent === null ? retainedTemporal : adapter.temporal(parent);
   const generation = parent === null ? retainedGeneration : adapter.generation?.(parent);
   const loading = state.kind === 'parent_loading';
-  const windowControls = temporal === null || adapter.renderTemporalControl === false ? null : (
+  // Design §5.11: the main region is busy while any part of the page loads; the skeleton's own
+  // status line announces "Loading {tab}" once. The shell owns `main`, so the flag is set on it here.
+  const busy = loading || (partsPending && state.kind === 'parent_ready');
+  useEffect(() => {
+    if (!busy) return undefined;
+    const main = document.getElementById('main-content');
+    main?.setAttribute('aria-busy', 'true');
+    return () => main?.removeAttribute('aria-busy');
+  }, [busy]);
+  const windowControls = temporal === null || adapter.renderTemporalControl === false || !('presets' in temporal) ? null : (
     <TemporalControl
       control={temporal}
       defaultPreset={bindingByRoute[adapter.route].temporal_policy?.default_preset}
@@ -534,7 +586,23 @@ export function PresentationV2RouteController<
       replaceParent({ kind: 'preset', preset_id: preset.id }, true);
     };
   };
-  const bandTitle = loading ? adapter.bandTitleLoading() : adapter.bandTitle(state, requestChild, replaceParentIntent);
+  const scope = loading ? adapter.scopeLoading() : adapter.scope(state, requestChild, replaceParentIntent);
+  const control = windowControls ?? (loading ? adapter.renderLoadingControls?.() ?? null : null);
+  // R2-3: the adapter's served text wins; otherwise the control's label and resolved window, or,
+  // before any control arrives, the window text's skeleton.
+  const fromControl = temporal === null || adapter.renderTemporalControl === false ? null : controlScope(temporal, scope?.prior ?? null);
+  const windowText = scope?.windowText !== undefined ? scope.windowText : fromControl === null ? (loading ? undefined : null) : fromControl.windowText;
+  const scopeLabel = scope?.label ?? (scope?.windowText !== undefined ? undefined : fromControl?.label);
+  const scopeBar = scope === null && control === null && (windowText === null || windowText === undefined) ? null : <ScopeBar
+    control={control}
+    filters={scope?.filters}
+    freshness={scope?.freshness}
+    label={scopeLabel}
+    live={scope?.live ?? false}
+    note={scope?.note}
+    pills={scope?.pills}
+    windowText={windowText}
+  />;
   let content: ReactNode;
   if (loading) {
     content = adapter.renderLoading?.() ?? <p role="status" className="loading-note"><span className="spin" aria-hidden="true" />Resolving the latest available reporting window…</p>;
@@ -558,10 +626,8 @@ export function PresentationV2RouteController<
       {status}
       <PageGenerationContext.Provider value={generation}>
       <PresetStepContext.Provider value={presetStep}>
-        <div className={bandTitle === null ? 'band band-bare' : 'band'}>
-          {bandTitle === null ? null : <div className="band-title">{bandTitle}</div>}
-          {windowControls ?? (loading ? adapter.renderLoadingControls?.() ?? null : null)}
-        </div>
+        {scope?.lead ?? null}
+        {scopeBar}
         {content}
       </PresetStepContext.Provider>
       </PageGenerationContext.Provider>

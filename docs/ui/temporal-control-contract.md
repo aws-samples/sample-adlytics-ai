@@ -131,8 +131,9 @@ The browser renders only the returned choices, selected state, resolved dates, d
 
 Display labels (UI refresh, UX sweep fix 9, 2026-10-22): a version-1 preset's served label reads as
 its days ("1 day", "7 days", "14 days", "30 days"), in its visible text and its accessible name, and
-an unavailable preset reads "Not available yet". The served `label` is unchanged on the wire. The
-footnote under a version-1 control reads "{window} · {n} days · Data through {date}."; the served
+an unavailable preset reads "Not available yet". The served `label` is unchanged on the wire. From
+2026-11-28 the page's scope bar reads "{window} · {n} days · compared with {prior}" beside the
+control, replacing the footnote ([design system](design-system.md#63-scope-bar-and-controls)); the served
 generation's build time reads in the page's Coverage sheet ("Built {instant}."), which the route
 controller supplies through `PageGenerationContext` (T1L-8).
 

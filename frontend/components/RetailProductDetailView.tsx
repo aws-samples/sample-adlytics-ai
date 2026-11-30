@@ -14,11 +14,13 @@ import { formatCount, formatCurrency, formatIsoDate, formatIsoDateRange } from '
 import type { MetricFocusV4 } from '@/lib/metric-focus';
 import { fetchRetailProductMetricFocus, type TemporalSelectionV1 } from '@/lib/presentation-v2';
 import type { Metric } from '@/lib/retail-health';
-import type { RetailAdValue, RetailDailyPoint, RetailProductDetailArtifact } from '@/lib/retail-health-product';
-import { ChangeChip, ChartLegend, numberText, SeriesChart } from './ChartPrimitives';
+import { PRODUCT_NAME_PENDING, productName, type RetailAdValue, type RetailDailyPoint, type RetailProductDetailArtifact } from '@/lib/retail-health-product';
+import { ProductNameTip } from './ProductNameTip';
+import { ChangeChip, numberText, SeriesChart } from './ChartPrimitives';
 import { CoverageProvider } from './Coverage';
 import { DataTable, DtBody, DtCell, DtColumn, DtHead, DtRow, DtRowHeader } from './DataTable';
 import { Icon } from './Icon';
+import { EvenGrid } from './EvenGrid';
 import { InsightCard } from './InsightCard';
 import { InsightFocusDialog, type InsightDialogSlot, type InsightFocusSurface } from './InsightFocusDialog';
 import { MetricFocusDialog, type MetricFocusSurface } from './MetricFocusDialog';
@@ -33,6 +35,27 @@ export interface ProductNeighbours {
   readonly total: number;
 }
 
+/**
+ * The open product's header row above its scope bar (design §6.8): the unnamed caption with its
+ * pop-up, the product's place in the list and 32 px previous and next buttons. The name is the
+ * shell's h1.
+ */
+export function ProductScopeLead({ asin, neighbours, unnamed }: {
+  readonly asin: string;
+  readonly neighbours: ProductNeighbours | null;
+  readonly unnamed: boolean;
+}) {
+  return <div className="scope-lead">
+    <div className="title-row">
+      {unnamed ? <span className="pill">{PRODUCT_NAME_PENDING} <ProductNameTip /></span> : <span className="pill">{asin}</span>}
+      {neighbours === null ? null : <nav className="metric-switch detail-switch" aria-label="Switch product">
+        <button type="button" disabled={neighbours.previous === null} onClick={() => neighbours.previous?.()} aria-label="Previous product"><Icon name="back" small /></button>
+        <span className="current">{neighbours.index + 1} of {neighbours.total} products</span>
+        <button type="button" disabled={neighbours.next === null} onClick={() => neighbours.next?.()} aria-label="Next product"><Icon name="open" small /></button>
+      </nav>}
+    </div>
+  </div>;
+}
 function adValueText(value: RetailAdValue): string {
   const source = typeof value.value === 'number' ? String(value.value) : value.value;
   if (value.units.kind === 'currency' && value.units.currency_code !== null && value.display_value !== null) {
@@ -68,7 +91,6 @@ function DailyChart({ label, points, priorText, title, windowText }: {
       prior={points.map((point) => point.prior.value)}
       zeroBased
     />
-    <ChartLegend prior />
     <details className="exact">
       <summary>Show values</summary>
       <div className="scroll" tabIndex={0}>
@@ -87,9 +109,8 @@ function DailyChart({ label, points, priorText, title, windowText }: {
   </div>;
 }
 
-export function RetailProductDetailView({ artifact, neighbours, onBack, selectionReference, sessionId = '', temporalSelection }: {
+export function RetailProductDetailView({ artifact, onBack, selectionReference, sessionId = '', temporalSelection }: {
   readonly artifact: RetailProductDetailArtifact;
-  readonly neighbours: ProductNeighbours | null;
   readonly onBack: () => void;
   readonly selectionReference: string;
   readonly sessionId?: string;
@@ -100,7 +121,9 @@ export function RetailProductDetailView({ artifact, neighbours, onBack, selectio
   const [focusInsight, setFocusInsight] = useState<string | null>(null);
   const origin = useRef<HTMLButtonElement | null>(null);
   const insightOrigin = useRef<HTMLButtonElement | null>(null);
-  const title = artifact.product.title;
+  const shown = productName(artifact.product.title, artifact.product.child_asin);
+  // F-04 P1: an unnamed product is its ASIN, upper case, everywhere on the page.
+  const title = shown.name ?? artifact.product.title;
   const windowText = formatIsoDateRange(artifact.period.start, artifact.period.end);
   const priorText = formatIsoDateRange(artifact.prior_period.start, artifact.prior_period.end);
   const neighbors = artifact.totals.map((comparison) => comparison.metric);
@@ -131,12 +154,6 @@ export function RetailProductDetailView({ artifact, neighbours, onBack, selectio
   return <CoverageProvider status={artifact.evidence_status} subject={title}><div className="retail-product">
     <div className="detail-nav">
       <button type="button" className="btn link" onClick={onBack}><Icon name="back" small />Back to Retail health</button>
-      <span className="pill">{artifact.product.child_asin}</span>
-      {neighbours === null ? null : <>
-        <span className="pill">{neighbours.index + 1} of {neighbours.total} products</span>
-        <button type="button" className="btn" disabled={neighbours.previous === null} onClick={() => neighbours.previous?.()} aria-label="Previous product">‹ Previous</button>
-        <button type="button" className="btn" disabled={neighbours.next === null} onClick={() => neighbours.next?.()} aria-label="Next product">Next ›</button>
-      </>}
     </div>
     <RetailTileGroups
       absences={artifact.absences}
@@ -152,7 +169,7 @@ export function RetailProductDetailView({ artifact, neighbours, onBack, selectio
         ? <p className="sec-line">{artifact.no_insight_line}</p>
         : <>
           <p className="sec-line">From Retail health&apos;s insights for {windowText}. The dialog shows this product&apos;s own figures.</p>
-          <div className="narr-row">
+          <EvenGrid kind="cards">
             {artifact.insights.map((insight) => <InsightCard
               key={insight.slot.id}
               onOpen={(source) => { insightOrigin.current = source; setFocusInsight(insight.slot.id); }}
@@ -160,7 +177,7 @@ export function RetailProductDetailView({ artifact, neighbours, onBack, selectio
               slot={insight.slot}
               title={insightTitle(insight.slot.id)}
             />)}
-          </div>
+          </EvenGrid>
         </>}
     </section>
     <section className="metric-section" aria-labelledby="product-daily-heading">

@@ -36,11 +36,6 @@ global_settings:
     # for every hex value in it from the file's own source. It governs any entry whose rule_id ASH
     # could match to a secret rule, globs and an absent rule_id included. A pasted value, a glob,
     # or a new path fails that test.
-    # A-ENTROPY-IDENTIFIER-001: generated design-manifest digests, each the SHA-256 of the
-    # committed file its sibling `path` names. JSON cannot carry a marker.
-    - path: docs/ui/generated/design-manifest.json
-      rule_id: SECRET-HEX-HIGH-ENTROPY-STRING
-      reason: "A-ENTROPY-IDENTIFIER-001: design-manifest file digests, bound by test_ash_secret_suppression_scope"
     # A-ENTROPY-IDENTIFIER-001: generated contract digests; a marker would be rewritten by the
     # generator (make generate-execution-graph-protocol, make generate-alarm-destinations).
     - path: infra/lib/generated/alarm-destinations.ts

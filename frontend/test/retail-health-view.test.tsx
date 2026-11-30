@@ -6,7 +6,8 @@ import { test } from 'vitest';
 
 import { CoverageProvider, TileAbsence, TileChange } from '../components/Coverage';
 import { VisibleTabsContext } from '../components/NextStepContext';
-import { ADS_BESIDE_RETAIL_COPY, RETAIL_FRESHNESS_CHIP, RetailHealthBandTitle, RetailHealthView } from '../components/RetailHealthView';
+import { ADS_BESIDE_RETAIL_COPY, RETAIL_FRESHNESS_CHIP, RetailHealthView, retailHealthScope } from '../components/RetailHealthView';
+import { ScopeBar } from '../components/ScopeBar';
 import { sourceIssueText, type OverviewSource } from '../lib/overview';
 import { parsePresentationResultCalendarV2, scorecardPresentationV2, type ScorecardPresentation } from '../lib/presentation-v2';
 import scorecard7d from './fixtures/scorecard-7d-v2.json';
@@ -103,7 +104,10 @@ test('Retail insight cards render in their own Insights section, never inside a 
 test('The distributor view and provenance render in customer words, never as wire values', () => {
   // Page chrome maps server enums to words; the browser probe no longer scans rendered text (ADR-082),
   // so the mapping is asserted here.
-  const view = render(<><RetailHealthBandTitle artifact={completeArtifact()} /><RetailHealthView artifact={completeArtifact()} /></>);
+  const scope = retailHealthScope(completeArtifact());
+  // R2-3: the scope bar names the served prior window the page compares with.
+  assert.deepEqual(scope.prior, completeArtifact().prior_period);
+  const view = render(<><ScopeBar freshness={scope.freshness} pills={scope.pills} windowText={null} /><RetailHealthView artifact={completeArtifact()} /></>);
   assert.ok(screen.getByText('Ordered and shipped figures'));
   assert.equal(/\bMANUFACTURING\b|\bSOURCING\b/.test(view.container.textContent ?? ''), false);
   for (const stamp of ['deterministic-gate1', 'deterministic-v1', 'not-generated']) {
@@ -114,7 +118,7 @@ test('A retail insight card opens the insight dialog with the served reason', as
   const user = (await import('@testing-library/user-event')).default.setup();
   render(<RetailHealthView artifact={completeArtifact()} />);
 
-  await user.click(screen.getByRole('button', { name: 'Open the insight view for returns pressure' }));
+  await user.click(screen.getByRole('button', { name: 'Read more about returns pressure' }));
   const dialog = screen.getByRole('dialog');
   assert.ok(screen.getByRole('heading', { level: 2, name: 'Returns pressure' }));
   assert.ok(dialog.textContent?.includes('Returns moved with shipped units this window.'));
@@ -122,7 +126,7 @@ test('A retail insight card opens the insight dialog with the served reason', as
   // The dialog hops across all four page slots, including the table-lead movers card.
   assert.ok(screen.getByText(/of 4$/));
 });
-test('A retail money tile shows the served two-place display, never the exact four-place value', () => {
+test('A retail money tile shows the total in whole units (S5), never the exact four-place value', () => {
   // Shipped revenue of 75459.6400 USD (prior 2.0000 USD) is served with its 75459.64 display.
   const revenue = {
     ...comparisonFixture('retail_revenue_shipped'),
@@ -133,10 +137,11 @@ test('A retail money tile shows the served two-place display, never the exact fo
     prior: { ...comparisonValue('retail_revenue_shipped', prior, '2'), display_value: '2.00', value: '2.0000' },
   };
   const view = render(<RetailHealthView artifact={completeArtifact(revenue)} />);
-  assert.ok(screen.getAllByText('75,459.64 USD').length >= 1);
+  // S5: the tile reads the total in whole units, rounded once from the exact served value.
+  assert.ok(screen.getAllByText('75,460 USD').length >= 1);
   assert.ok([...view.container.querySelectorAll('.chg.favourable')].some((chip) => chip.textContent?.includes('+75,457.64 USD')));
   // The prior names its own served window (UX sweep fix 9, C6).
-  assert.ok(screen.getAllByText(`${formatIsoDateRange(prior.start, prior.end)}: 2.00 USD`).length >= 1);
+  assert.ok(screen.getAllByText(`${formatIsoDateRange(prior.start, prior.end)}: 2 USD`).length >= 1);
   assert.equal(view.container.textContent?.includes('75,459.6400'), false);
 });
 
@@ -202,7 +207,7 @@ function withheldPayload(withheld: ReadonlySet<string>, entryFor: (metric: strin
 test('A partial day reads "1 partial day." in the change place, names what the count covers and opens the sheet', async () => {
   const user = (await import('@testing-library/user-event')).default.setup();
   const view = render(<RetailHealthView artifact={parseRetailHealthArtifact(partialReturnsPayload())} />);
-  const tile = (name: string) => [...view.container.querySelectorAll('.tiles .tile')].find((item) => item.querySelector('.k')?.textContent === name)!;
+  const tile = (name: string) => [...view.container.querySelectorAll('.tiles .tile')].find((item) => item.querySelector('.k .t-l')?.textContent === name)!;
   const returns = tile('Customer returns');
   assert.ok(returns.textContent?.includes('1 partial day.'));
   assert.equal(returns.querySelector('.basis')?.textContent, 'Aug 21 counts the products that reported');
@@ -226,17 +231,17 @@ function precedes(first: Element | null, second: Element | null): boolean {
 
 test('A tile reads its value, prior, basis and then the absence line, as the mockup does', () => {
   const view = render(<RetailHealthView artifact={parseRetailHealthArtifact(partialReturnsPayload())} />);
-  const tile = (name: string) => [...view.container.querySelectorAll('.tiles .tile')].find((item) => item.querySelector('.k')?.textContent === name)!;
+  const tile = (name: string) => [...view.container.querySelectorAll('.tiles .tile')].find((item) => item.querySelector('.k .t-l')?.textContent === name)!;
   for (const name of ['Customer returns', 'Return rate', 'Estimated revenue withheld by returns']) {
     const absence = tile(name).querySelector('.tile-absence');
     assert.ok(absence?.textContent?.startsWith('1 partial day.'));
     assert.ok(precedes(tile(name).querySelector('.basis'), absence));
     // The withheld line sits outside the chip slot, so nothing in the value row moves.
-    assert.equal(tile(name).querySelector('.row .chg-absent'), null);
+    assert.equal(tile(name).querySelector('.t-chg .chg-absent') === null, true);
   }
   // The prior reads before the basis line, as the mockup does.
   const rate = tile('Return rate');
-  assert.ok(precedes([...rate.querySelectorAll('p.prior')].at(-1) ?? null, rate.querySelector('.basis')));
+  assert.ok(precedes([...rate.querySelectorAll('.prior')].at(-1) ?? null, rate.querySelector('.basis')));
 });
 
 test('A retained or one-sided tile keeps "Change unavailable" in its chip slot', () => {
@@ -448,7 +453,11 @@ test('Ads beside retail: the served 7-day spend and TACoS, one line on other pre
   const seven = strip({ kind: 'served', presentation: served });
   const section = seven.container.querySelector('[data-slot="rh-ads"]') as HTMLElement;
   assert.ok(within(section).getByRole('heading', { name: ADS_BESIDE_RETAIL_COPY.heading }));
-  assert.ok(within(section).getByText('1,000.00 USD'));
+  assert.ok(within(section).getByText('1,000 USD'));
+  // R2-6: no wrapping card; the served window is the heading's caption and the links sit below.
+  assert.equal(section.querySelector('.scorecard') === null, true);
+  assert.equal(section.querySelector('.sec-head .sec-cap')?.textContent, formatIsoDateRange(served.kind === 'parent' ? served.artifact.period.start : '', served.kind === 'parent' ? served.artifact.period.end : ''));
+  assert.equal(section.querySelector('.eg + .btn-row a.btn')?.textContent, ADS_BESIDE_RETAIL_COPY.link);
   assert.ok(within(section).getByText('5.0%'));
   assert.ok(within(section).getByText('Mixed basis: ad spend ÷ Vendor shipped revenue'));
   assert.equal(within(section).getByRole('link', { name: ADS_BESIDE_RETAIL_COPY.link }).getAttribute('href'), '/scorecard/');
@@ -492,4 +501,18 @@ test('Ads beside retail points to Products and ads when the session lists it (re
   const view = render(<VisibleTabsContext.Provider value={[SCORECARD_TAB, products]}><RetailHealthView ads={null} artifact={artifact} /></VisibleTabsContext.Provider>);
   const section = view.container.querySelector('[data-slot="rh-ads"]') as HTMLElement;
   assert.equal(within(section).getByRole('link', { name: ADS_BESIDE_RETAIL_COPY.products }).getAttribute('href'), '/products-and-ads/');
+});
+test('a product whose served title is its ASIN shows the ASIN once, upper case, with one pop-up (F-04 P1)', () => {
+  const payload = completePayload() as { rows: Record<string, unknown>[] };
+  const row = payload.rows[0]!;
+  payload.rows = [{ ...row, title: String(row.child_asin).toLowerCase() }, ...payload.rows.slice(1)];
+  const view = render(<RetailHealthView artifact={parseRetailHealthArtifact(payload)} />);
+  const header = view.container.querySelector('table th[scope="row"]') as HTMLElement;
+  assert.equal(header.querySelector('strong, .link-text')?.textContent, String(row.child_asin).toUpperCase());
+  assert.equal(header.querySelector('.sub')?.textContent, 'Name not in retail data yet');
+  assert.equal(screen.getAllByRole('button', { name: 'About name not in retail data yet' }).length, 1);
+  view.unmount();
+  // Paired: served names keep their ASIN caption and show no pop-up.
+  render(<RetailHealthView artifact={completeArtifact()} />);
+  assert.equal(screen.queryByRole('button', { name: 'About name not in retail data yet' }) === null, true);
 });

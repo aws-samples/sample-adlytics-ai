@@ -249,3 +249,12 @@ test('Retail Health decoder refuses a format-7 body without the fixed statuses a
     assert.throws(() => parseRetailHealthArtifact(missing), { message: 'Retail Health artifact is malformed.' });
   }
 });
+test('productName shows an ASIN-as-title once, upper case, captioned; any other title as served (F-04 P1)', async () => {
+  const { PRODUCT_NAME_PENDING, productName } = await import('../lib/retail-health-product');
+  assert.deepEqual(productName('b0fixtur36', 'B0FIXTUR36'), { caption: PRODUCT_NAME_PENDING, name: 'B0FIXTUR36', unnamed: true });
+  assert.deepEqual(productName('B0FIXTUR36', 'b0fixtur36'), { caption: PRODUCT_NAME_PENDING, name: 'B0FIXTUR36', unnamed: true });
+  assert.deepEqual(productName('Fictional Product FICTA', 'B0FICTA001'), { caption: 'B0FICTA001', name: 'Fictional Product FICTA', unnamed: false });
+  // A null title or ASIN keeps today's output.
+  assert.deepEqual(productName(null, 'B0FIXTUR36'), { caption: 'B0FIXTUR36', name: null, unnamed: false });
+  assert.deepEqual(productName('B0FIXTUR36', null), { caption: null, name: 'B0FIXTUR36', unnamed: false });
+});

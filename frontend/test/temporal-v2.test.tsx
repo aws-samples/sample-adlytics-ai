@@ -187,7 +187,8 @@ test('an unavailable preset shows its server reason inside its option and cannot
     resolved: { display_grain: 'day', reporting_window_status: 'preferred_default', selection: { kind: 'default', preset_id: null }, window: { end: '2026-09-15', start: '2026-09-09' } },
     version: 1,
   }} onSelect={() => undefined} />);
-  assert.equal(v1.container.querySelector('.seg-opt'), null);
+  // Both are one segmented control (design-system §5.4); version 1 keeps its button radios.
+  assert.equal(v1.container.querySelector('input[type="radio"]') === null, true);
   assert.ok(screen.getByRole('radiogroup', { name: 'Available reporting periods' }));
 });
 

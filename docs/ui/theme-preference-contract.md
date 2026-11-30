@@ -66,7 +66,7 @@ The shared stylesheet owns all light and dark values. It defines semantic glass 
 - blur strength; and
 - fully opaque fallback surfaces.
 
-Components consume only those tokens. The restrained glass treatment applies to the sidebar, top bar, assistant inspector/overlay/sheet, theme chooser, assistant bubble, and inline evidence card. It does not apply transparent/blurred backgrounds to exact-data tables, metric cards, chart cards, state cards, or table wrappers.
+Components consume only those tokens. The restrained glass treatment applies to the top bar, assistant inspector/overlay/sheet, theme chooser and account menu, assistant bubble, and inline evidence card. The sidebar is opaque `--surface-nav` from 2026-11-28 ([design system](design-system.md#51-shell)). It does not apply transparent/blurred backgrounds to exact-data tables, metric cards, chart cards, state cards, or table wrappers.
 
 `backdrop-filter` is progressive enhancement only. Without support, or where transparency is reduced, every glass surface falls back to a high-opacity or opaque token with the same border, contrast, and hierarchy. The app never relies on blur, translucency, shadow, or color alone to communicate selection, state, or data quality.
 

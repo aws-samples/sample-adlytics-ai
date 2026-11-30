@@ -13,13 +13,14 @@
 import type { ReactNode, RefObject } from 'react';
 import { useEffect, useState } from 'react';
 
-import { formatCurrency, formatIsoDate, formatIsoDateRange } from '@/lib/exact-format';
+import { formatCurrency, formatIsoDate, formatIsoDateRange, formatIsoDatesInText } from '@/lib/exact-format';
 import type { InsightNextStepHandlers } from '@/lib/insight-next-step';
 import type { MetricFocusDriverEntry, MetricFocusV4, MetricFocusValue } from '@/lib/metric-focus';
 import { provenanceLine } from '@/lib/provenance';
-import { ChangeChip, ChartLegend, displayValueText, numberText, SeriesChart, type ValueKind } from './ChartPrimitives';
+import { ChangeChip, displayValueText, numberText, SeriesChart, type ValueKind } from './ChartPrimitives';
 import { seedAssistantQuestion } from './ChatPanel';
 import { Dialog } from './Dialog';
+import { Icon } from './Icon';
 import { InsightDeepSection, type InsightDeepSurface } from './InsightDeepSection';
 import { InsightCardBody, InsightNextStepControl, insightTreatment, useRendersNextStep } from './InsightCard';
 
@@ -113,7 +114,6 @@ function FocusEvidence({ focus }: { readonly focus: MetricFocusV4 }) {
       {...(hasPrior ? { prior: series.points.map((point) => point.prior ?? '') } : {})}
       zeroBased={kind !== 'ratio'}
     />
-    <ChartLegend prior={hasPrior} />
     <details className="exact">
       <summary>Show exact values</summary>
       <div className="scroll" tabIndex={0}>
@@ -134,7 +134,8 @@ function FocusFacts({ focus }: { readonly focus: MetricFocusV4 }) {
   return <div className="facts" aria-label="Server-computed facts about this metric in this window">
     {focus.facts.map((fact) => <span className="fact" key={fact.id}>
       <span className="f-k">{fact.label}</span>
-      <span className="f-v">{fact.value}{fact.qualifier === null ? null : <> <span className="sub-note">{fact.qualifier}</span></>}</span>
+      {/* F-11: a served ISO date reads in the page's date style; the rest of the text as served. */}
+      <span className="f-v">{formatIsoDatesInText(fact.value)}{fact.qualifier === null ? null : <> <span className="sub-note">{formatIsoDatesInText(fact.qualifier)}</span></>}</span>
     </span>)}
   </div>;
 }
@@ -241,13 +242,14 @@ export function MetricFocusDialog({ metricId, onClose, onMetricChange, opener, s
     opener={opener}
     surface={surfaceKey}
     headerEnd={<nav className="metric-switch" aria-label="Other focusable metrics">
-      <button type="button" onClick={() => hop(-1)} aria-label="Previous metric"><span aria-hidden="true">‹</span></button>
+      <button type="button" onClick={() => hop(-1)} aria-label="Previous metric"><Icon name="back" small /></button>
       <span className="current">{index + 1} of {neighbors.length}</span>
-      <button type="button" onClick={() => hop(1)} aria-label="Next metric"><span aria-hidden="true">›</span></button>
+      <button type="button" onClick={() => hop(1)} aria-label="Next metric"><Icon name="open" small /></button>
     </nav>}
     header={<>
-          <p className="eyebrow">Metric focus · {windowText}{focus === null ? '' : ` · ${basisCopy(focus)}`}</p>
           <h2 id={headingId}>{label}</h2>
+          {/* Design §5.8: a sentence-case context line under the title. */}
+          <p className="dialog-ctx">{windowText}{focus === null ? '' : ` · ${basisCopy(focus).toLowerCase()}`}</p>
           {focus === null ? null : <p className="defline">{focus.metric.definition}</p>}
           {focus === null
             ? loading

@@ -1,7 +1,7 @@
 {
   "gallery": {
     "path": "docs/ui/mockups/index.html",
-    "sha256": "34fed780a047af62109d24f42496203bded55432b8b22ad54448fa7fa77075a2"
+    "sha256_prefix": "34fed780"
   },
   "pages": [
     {
@@ -9,47 +9,47 @@
       "members": [
         {
           "path": "docs/ui/campaign-portfolio/README.md",
-          "sha256": "a071b52e08d4f04c4a2f15a0ff0205e8d18cea01ad685c2058e958ead851162b"
+          "sha256_prefix": "a071b52e"
         },
         {
           "path": "docs/ui/campaign-portfolio/high-level-design.md",
-          "sha256": "94678c2cb088350ddff9dba968b027141aae079bbb33ac2c444c090fb9e9cf94"
+          "sha256_prefix": "94678c2c"
         },
         {
           "path": "docs/ui/campaign-portfolio/operational-design.md",
-          "sha256": "08883dd5210422d464b8a9642c595eb9ce4108f6dc9b365d57454c9b87345913"
+          "sha256_prefix": "08883dd5"
         },
         {
           "path": "docs/ui/campaign-portfolio/low-level-design.md",
-          "sha256": "a24204b54c955a5e71505f90a4e7851a05cf9dde2bb36fdd5658c8065d14806b"
+          "sha256_prefix": "347689a9"
         },
         {
           "path": "docs/ui/campaign-portfolio/mockup.html",
-          "sha256": "74d84e1f53090ee9d7f4dc0433a63742dadfaeb5aa1bffe5abdacb72ee149f02"
+          "sha256_prefix": "74d84e1f"
         },
         {
           "path": "docs/ui/campaign-portfolio/command-center-draft.css",
-          "sha256": "b89cb4ab6a728314cfffa077abf3f302b3355a1f8b849529efac8af67d410b2c"
+          "sha256_prefix": "b89cb4ab"
         },
         {
           "path": "docs/ui/campaign-portfolio/diagrams/campaign-journey.svg",
-          "sha256": "a0b154a318bbc97a3c176af6ef1a3ce07e9bf9ac7ef0cb876283f431561614f7"
+          "sha256_prefix": "a0b154a3"
         },
         {
           "path": "docs/ui/campaign-portfolio/diagrams/campaign-topology.svg",
-          "sha256": "76f1849e1047990fff50c427611a05188b7b584382063a6853683d18babc2383"
+          "sha256_prefix": "76f1849e"
         },
         {
           "path": "docs/ui/campaign-portfolio/diagrams/campaign-flow.svg",
-          "sha256": "613eb1071000afc84e4c66fa77d0e6bdf7f5f9cde4ceb1dbae887fd6ee178835"
+          "sha256_prefix": "613eb107"
         },
         {
           "path": "docs/ui/campaign-portfolio/diagrams/campaign-custody.svg",
-          "sha256": "5a2ac5f8af011fabb936f0cb8eff7cedb184f13941793ad9f842d4b2b5055907"
+          "sha256_prefix": "5a2ac5f8"
         },
         {
           "path": "docs/ui/campaign-portfolio/diagrams/campaign-state.svg",
-          "sha256": "ff0323a972a4374e71c44a2f4561750edc25ed4225565986bae41c3dab4bf920"
+          "sha256_prefix": "ff0323a9"
         }
       ],
       "shared_owners": [
@@ -59,7 +59,8 @@
         "visual-narration",
         "workspace-assistant",
         "cutover",
-        "readiness-review"
+        "readiness-review",
+        "design-system"
       ]
     },
     {
@@ -67,30 +68,31 @@
       "members": [
         {
           "path": "docs/ui/retail-health/README.md",
-          "sha256": "8166dddd184b4db9bf6e0fe65b3b7d8d69992330842d6c5b2515fd305e324854"
+          "sha256_prefix": "8166dddd"
         },
         {
           "path": "docs/ui/retail-health/high-level-design.md",
-          "sha256": "381f9df59d9c96f66feadaf17c10d74f689d50ef0ed9ba23cd50b0814412d0c9"
+          "sha256_prefix": "381f9df5"
         },
         {
           "path": "docs/ui/retail-health/operational-design.md",
-          "sha256": "f9a1b5595fe3615422c955b87ea9945d8632733f27775b4ae4d141875999d861"
+          "sha256_prefix": "f9a1b559"
         },
         {
           "path": "docs/ui/retail-health/low-level-design.md",
-          "sha256": "9557da143227f2335354a5b3672cdd5846ad796dbefc6f4ea7db9250e192b088"
+          "sha256_prefix": "9557da14"
         },
         {
           "path": "docs/ui/retail-health/mockup.html",
-          "sha256": "8a2a8fb6d25ac7959ee201ecbfb846226403e5f1662bc65eb59ade393aeac902"
+          "sha256_prefix": "8a2a8fb6"
         }
       ],
       "shared_owners": [
         "temporal-control",
         "metric-focus",
         "theme-preference",
-        "workspace-assistant"
+        "workspace-assistant",
+        "design-system"
       ]
     },
     {
@@ -98,28 +100,29 @@
       "members": [
         {
           "path": "docs/ui/prompt-administration/README.md",
-          "sha256": "6045cac67ecb7d5ec1fe955c68629ea20b704df4a549f4c274972fdfc07d06b7"
+          "sha256_prefix": "6045cac6"
         },
         {
           "path": "docs/ui/prompt-administration/high-level-design.md",
-          "sha256": "a87f35a8a74c730ce9f22bbf70bf9887103bac0dcfb5f5ce773f83917c0d8fb4"
+          "sha256_prefix": "a87f35a8"
         },
         {
           "path": "docs/ui/prompt-administration/operational-design.md",
-          "sha256": "7741a4cebbdbb31eb69a6a8b40e855f9471aa860717e3ddc4c49ccb91834c02d"
+          "sha256_prefix": "7741a4ce"
         },
         {
           "path": "docs/ui/prompt-administration/low-level-design.md",
-          "sha256": "4c327008114a6bdd1bfbb2bfcbdd6afb38d160fc7d718fb254a9a177fe3e91d8"
+          "sha256_prefix": "4c327008"
         },
         {
           "path": "docs/ui/prompt-administration/mockup.html",
-          "sha256": "e0a8799fb45c4e21f64bb26ff3cc8845bed5bdb3e56f80a0f76f4bc7076a4a6d"
+          "sha256_prefix": "e0a8799f"
         }
       ],
       "shared_owners": [
         "theme-preference",
-        "cutover"
+        "cutover",
+        "design-system"
       ]
     },
     {
@@ -127,51 +130,51 @@
       "members": [
         {
           "path": "docs/ui/scorecard/README.md",
-          "sha256": "163e02c4af5d650e47aa57bdb443b02c6d210fc9c7ba65b8e9cd9aeeaccdc9bf"
+          "sha256_prefix": "163e02c4"
         },
         {
           "path": "docs/ui/scorecard/high-level-design.md",
-          "sha256": "326ceea4955a7c3db441f7419a06f62ed90a5a755b1e7c71065a23c4ea07503c"
+          "sha256_prefix": "326ceea4"
         },
         {
           "path": "docs/ui/scorecard/low-level-design.md",
-          "sha256": "3adf2eaffa09dbeafaacd3aa11fc2e65ae73dfe4e55844dd9e42fb0ba4118665"
+          "sha256_prefix": "f166a1e9"
         },
         {
           "path": "docs/ui/scorecard/mockup.html",
-          "sha256": "1445753c5b049ad52b5a564c4ea552b55ed0532f76fe414d6ffdc99ed519bca1"
+          "sha256_prefix": "1445753c"
         },
         {
           "path": "docs/ui/scorecard/mockup-dialog-insight.html",
-          "sha256": "f6776ee88d2c99796ab576becc4ee8455dc0624d722462267b1f18b1f2d8aaba"
+          "sha256_prefix": "f6776ee8"
         },
         {
           "path": "docs/ui/scorecard/mockup-dialog-metric.html",
-          "sha256": "e9f2d5c16bc23f49b6504efd256d5cf32a3c7f9b65639baf94b552a04c2fdd20"
+          "sha256_prefix": "e9f2d5c1"
         },
         {
           "path": "docs/ui/scorecard/mockup-dialog-rk-wk-sp.html",
-          "sha256": "5d59acfc4d4f394e832e52a5122de68536aa0bc9edb571a41adc305ac0e3bd89"
+          "sha256_prefix": "5d59acfc"
         },
         {
           "path": "docs/ui/scorecard/mockup-highlight.html",
-          "sha256": "32f57ca8c0564005aa6394343dde2889b9843dbd2a7f24b9e6c116ede08dabc8"
+          "sha256_prefix": "32f57ca8"
         },
         {
           "path": "docs/ui/scorecard/mockup-last-complete-month.html",
-          "sha256": "5d14072ceac274221bb9214ccd1a7bce6378d2538ab30479c92d548619be95e2"
+          "sha256_prefix": "5d14072c"
         },
         {
           "path": "docs/ui/scorecard/mockup-light.html",
-          "sha256": "c8a997ac57cad1d567abb1c26f53102ebd8197cd1c27e3df504ee7380a7705bc"
+          "sha256_prefix": "c8a997ac"
         },
         {
           "path": "docs/ui/scorecard/mockup-loading.html",
-          "sha256": "3f5ff02229d99ad21661709218258838470b82aa5217de9e94bbd0ab0603145d"
+          "sha256_prefix": "3f5ff022"
         },
         {
           "path": "docs/ui/scorecard/mockup-suppressed.html",
-          "sha256": "c5cbfabb6f5865529a56146e491439a7946170f2de8668bd4099dc644e07f92b"
+          "sha256_prefix": "c5cbfabb"
         }
       ],
       "shared_owners": [
@@ -181,7 +184,8 @@
         "theme-preference",
         "workspace-assistant",
         "information-architecture",
-        "hub-mockup-style"
+        "hub-mockup-style",
+        "design-system"
       ]
     },
     {
@@ -189,43 +193,43 @@
       "members": [
         {
           "path": "docs/ui/new-customers/README.md",
-          "sha256": "6d1845420d37707f2ab433264ff9d763cc626961b480c2e0311569aeb9a2adf5"
+          "sha256_prefix": "6d184542"
         },
         {
           "path": "docs/ui/new-customers/high-level-design.md",
-          "sha256": "736c9bfee5d6be6185bf8f1f8e9e0c20994d5a66af73b029b99bc4824e405bbb"
+          "sha256_prefix": "736c9bfe"
         },
         {
           "path": "docs/ui/new-customers/low-level-design.md",
-          "sha256": "5cbc1a7d074ae7b4d8c5b3ad9c3a8d3da291a813b697f6715ce282052e805b4b"
+          "sha256_prefix": "5cbc1a7d"
         },
         {
           "path": "docs/ui/new-customers/mockup.html",
-          "sha256": "1bcf06b8e1c35c8b22e58a6459c8d47047da8b66a1dcbdcd782656818d4784c2"
+          "sha256_prefix": "1bcf06b8"
         },
         {
           "path": "docs/ui/new-customers/mockup-30d.html",
-          "sha256": "539d3318afbe9d1d1deaabc81d81d84d1fa5a21ac59f4ef7f67f87eb83402fd4"
+          "sha256_prefix": "539d3318"
         },
         {
           "path": "docs/ui/new-customers/mockup-dialog-insight.html",
-          "sha256": "2f9368522db1723d0f67f9309378f370ed1f597e79572a954f11b7ce8b5f5e61"
+          "sha256_prefix": "2f936852"
         },
         {
           "path": "docs/ui/new-customers/mockup-last-complete-month.html",
-          "sha256": "99803f4c39d8150974aec197eea9425962b1b50f4de5bb52227babbcd1729e76"
+          "sha256_prefix": "99803f4c"
         },
         {
           "path": "docs/ui/new-customers/mockup-last-complete-week.html",
-          "sha256": "45440fc800e4e6eb2bef5c82b44db01d492242a3dc8b51145321fcb6771cc63f"
+          "sha256_prefix": "45440fc8"
         },
         {
           "path": "docs/ui/new-customers/mockup-light.html",
-          "sha256": "c1063b02fb41df77ed438e0f155f966efdb136185b9e97b903b11c7e45a98631"
+          "sha256_prefix": "c1063b02"
         },
         {
           "path": "docs/ui/new-customers/mockup-loading.html",
-          "sha256": "582eb830501f2190a265eb5db405ec15654f16e218f2b8a90016417acf359a61"
+          "sha256_prefix": "582eb830"
         }
       ],
       "shared_owners": [
@@ -234,7 +238,8 @@
         "theme-preference",
         "workspace-assistant",
         "information-architecture",
-        "hub-mockup-style"
+        "hub-mockup-style",
+        "design-system"
       ]
     },
     {
@@ -242,55 +247,55 @@
       "members": [
         {
           "path": "docs/ui/reach-and-funnel/README.md",
-          "sha256": "018281e79f3d95724bd9ad16cd2cf7d6a23d4e75646213d18473ef61a87075b0"
+          "sha256_prefix": "018281e7"
         },
         {
           "path": "docs/ui/reach-and-funnel/high-level-design.md",
-          "sha256": "2ee0464be4cfe67946f3234878fa2ef2e973d42188e03932447bf652bbdff1b0"
+          "sha256_prefix": "2ee0464b"
         },
         {
           "path": "docs/ui/reach-and-funnel/low-level-design.md",
-          "sha256": "f5692fff42bf13b47aa267aa5cfd151121eb2dada152351096087f0b25738a99"
+          "sha256_prefix": "f5692fff"
         },
         {
           "path": "docs/ui/reach-and-funnel/mockup.html",
-          "sha256": "fa1d929ebb7d6d33748c057f78aa12ebca89026ae214805ef5a1d2b1b3e7125f"
+          "sha256_prefix": "fa1d929e"
         },
         {
           "path": "docs/ui/reach-and-funnel/mockup-dialog-insight.html",
-          "sha256": "0543a0d9e1795c3090961eb5f4d03ee5bc77668c85da3f3921e4db0661936d4a"
+          "sha256_prefix": "0543a0d9"
         },
         {
           "path": "docs/ui/reach-and-funnel/mockup-dialog-ov-mo.html",
-          "sha256": "6bc1a8139058927c41802ff3f9525d1d0030174d923c0ea1e5afab157fb8368a"
+          "sha256_prefix": "6bc1a813"
         },
         {
           "path": "docs/ui/reach-and-funnel/mockup-instant.html",
-          "sha256": "fe137e19c4b5ee1ac4fb3b5ae35e729caefa2a8205c314a70a518923a5ad1a95"
+          "sha256_prefix": "fe137e19"
         },
         {
           "path": "docs/ui/reach-and-funnel/mockup-last-complete-week.html",
-          "sha256": "e0834f43232cd3de711d57301b6b72520215cbe2e8a8586c69b2ba0b64bf38b1"
+          "sha256_prefix": "e0834f43"
         },
         {
           "path": "docs/ui/reach-and-funnel/mockup-light.html",
-          "sha256": "3b586e653fc902e69ccb57d739e0f23b9d34ae585e522b5711cb3c8269190b87"
+          "sha256_prefix": "3b586e65"
         },
         {
           "path": "docs/ui/reach-and-funnel/mockup-loading.html",
-          "sha256": "24fc1bc1d69a89e18f9e7a4e6dbe100b5351c6764b98a815ca3672182d23f1d9"
+          "sha256_prefix": "24fc1bc1"
         },
         {
           "path": "docs/ui/reach-and-funnel/mockup-missing.html",
-          "sha256": "5b2c470ca484d1fe5e5d29414708742c8e70554aad818b53d1d5ffd9bb27a3ba"
+          "sha256_prefix": "5b2c470c"
         },
         {
           "path": "docs/ui/reach-and-funnel/mockup-nocredit.html",
-          "sha256": "651d0b08261a286968d1e91446ad6593572ceba69f1b09a8dc436c6c9097090b"
+          "sha256_prefix": "651d0b08"
         },
         {
           "path": "docs/ui/reach-and-funnel/mockup-pending.html",
-          "sha256": "21ae333c32618be4890a5678133948bdcb33ce7838d15ac8308268336f606fd3"
+          "sha256_prefix": "21ae333c"
         }
       ],
       "shared_owners": [
@@ -300,7 +305,8 @@
         "theme-preference",
         "workspace-assistant",
         "information-architecture",
-        "hub-mockup-style"
+        "hub-mockup-style",
+        "design-system"
       ]
     },
     {
@@ -308,39 +314,39 @@
       "members": [
         {
           "path": "docs/ui/audiences/README.md",
-          "sha256": "c037fd1cd2a3d2cecae1d3a3648cc8864a0d8f0fea9c5a95c32631b9df1133ff"
+          "sha256_prefix": "c037fd1c"
         },
         {
           "path": "docs/ui/audiences/high-level-design.md",
-          "sha256": "6c7a525188ab458ab32ebd796fe29f36b6d8f1e07c62908a3dc8beaf63817951"
+          "sha256_prefix": "6c7a5251"
         },
         {
           "path": "docs/ui/audiences/low-level-design.md",
-          "sha256": "be17e6db32823ffaa74d27816c9848bd6b741c27171c79720d9b57185bf314bc"
+          "sha256_prefix": "be17e6db"
         },
         {
           "path": "docs/ui/audiences/mockup.html",
-          "sha256": "a055879c16b7dc26dea251cf9c5ad2145287a146da163f82bf2b0134068e4c8e"
+          "sha256_prefix": "a055879c"
         },
         {
           "path": "docs/ui/audiences/mockup-dialog-insight.html",
-          "sha256": "3cd092682393a1ca273fedc72dbe168c928520d1570fb17934020882e2dd2355"
+          "sha256_prefix": "3cd09268"
         },
         {
           "path": "docs/ui/audiences/mockup-dsp-paid.html",
-          "sha256": "34ef5c28a4e44186332e210d4d95a7e0afdc62a6296e971cc6b62fb1d8e157cb"
+          "sha256_prefix": "34ef5c28"
         },
         {
           "path": "docs/ui/audiences/mockup-light.html",
-          "sha256": "443ee0fbe38277c1ee49ab9a325139fdf6ed1a25fc2bb70106356cfd45af80f9"
+          "sha256_prefix": "443ee0fb"
         },
         {
           "path": "docs/ui/audiences/mockup-loading.html",
-          "sha256": "ff207ca9469fd29d6f9a2d88df61ad41a27db6d69aab6c9c181243f61588742d"
+          "sha256_prefix": "ff207ca9"
         },
         {
           "path": "docs/ui/audiences/mockup-paid.html",
-          "sha256": "e4ce682c5978929efcb98686c0e9d90389c576eaac251b5eace817147c9797da"
+          "sha256_prefix": "e4ce682c"
         }
       ],
       "shared_owners": [
@@ -350,7 +356,8 @@
         "theme-preference",
         "workspace-assistant",
         "information-architecture",
-        "hub-mockup-style"
+        "hub-mockup-style",
+        "design-system"
       ]
     },
     {
@@ -358,31 +365,31 @@
       "members": [
         {
           "path": "docs/ui/retention/README.md",
-          "sha256": "4c5e06c9fc36240f3d09919d65dc0a58023360b7543d58033173ed980b9d4379"
+          "sha256_prefix": "4c5e06c9"
         },
         {
           "path": "docs/ui/retention/high-level-design.md",
-          "sha256": "1a7ef76f0c62c5cd57b080ef008e6c18bd4c837ecc0dfa587dabd0a0f7ba65ee"
+          "sha256_prefix": "1a7ef76f"
         },
         {
           "path": "docs/ui/retention/low-level-design.md",
-          "sha256": "95ab3e109a4133672b2b814d048ed8bc9582a4c2c921f68238a74738d9802024"
+          "sha256_prefix": "95ab3e10"
         },
         {
           "path": "docs/ui/retention/mockup.html",
-          "sha256": "ff23c3ba92d1f43d6e89f08917cf8cee84857cd7f01c02d518542f32a7260240"
+          "sha256_prefix": "ff23c3ba"
         },
         {
           "path": "docs/ui/retention/mockup-dialog-insight.html",
-          "sha256": "972c8df42222dc6e116291d46d03d22b559e36677e1f43f72b010fc02700bdae"
+          "sha256_prefix": "972c8df4"
         },
         {
           "path": "docs/ui/retention/mockup-light.html",
-          "sha256": "f12bfee39008b679ac546a1a142c9783da53216c9aa7664b8e40ed984aa165d5"
+          "sha256_prefix": "f12bfee3"
         },
         {
           "path": "docs/ui/retention/mockup-loading.html",
-          "sha256": "4c2c8ae9420879c5883c7b02be951d77e2f528ca1c73c8c18f7206d5509b99e2"
+          "sha256_prefix": "4c2c8ae9"
         }
       ],
       "shared_owners": [
@@ -392,7 +399,8 @@
         "theme-preference",
         "workspace-assistant",
         "information-architecture",
-        "hub-mockup-style"
+        "hub-mockup-style",
+        "design-system"
       ]
     },
     {
@@ -400,31 +408,31 @@
       "members": [
         {
           "path": "docs/ui/repeat-purchase-by-product/README.md",
-          "sha256": "1ee63f44827d1b689b4d53022a91f387735ab0ebe5eed1b550e1cbaa4faf985c"
+          "sha256_prefix": "1ee63f44"
         },
         {
           "path": "docs/ui/repeat-purchase-by-product/high-level-design.md",
-          "sha256": "d55222b0e1af079a8f81978135e3206a73759ae081e503ccf77bbd72626d2330"
+          "sha256_prefix": "d55222b0"
         },
         {
           "path": "docs/ui/repeat-purchase-by-product/low-level-design.md",
-          "sha256": "c4f165dce6c0f4e705c99343fada63f078d9c0223741f5ac60db4df9c900d675"
+          "sha256_prefix": "c4f165dc"
         },
         {
           "path": "docs/ui/repeat-purchase-by-product/mockup.html",
-          "sha256": "df19e2a14b9f7b621aa4aa23b0d4027cc7944f6e3acf9f71f2b0eb7558c11247"
+          "sha256_prefix": "df19e2a1"
         },
         {
           "path": "docs/ui/repeat-purchase-by-product/mockup-light.html",
-          "sha256": "5de9f0aaeb092dc1155faf7390749382b89f5fcc3295f5373842e5f5db2318ec"
+          "sha256_prefix": "5de9f0aa"
         },
         {
           "path": "docs/ui/repeat-purchase-by-product/mockup-loading.html",
-          "sha256": "9690b8cf5acae94d63e7058638993b54bcf7c2482792afdf59620affe9375aab"
+          "sha256_prefix": "9690b8cf"
         },
         {
           "path": "docs/ui/repeat-purchase-by-product/mockup-noaccess.html",
-          "sha256": "59265cb3d8e3c8e41c869732d4edd135ae2e660768710091aa3cad412b1c8fd0"
+          "sha256_prefix": "59265cb3"
         }
       ],
       "shared_owners": [
@@ -433,17 +441,18 @@
         "theme-preference",
         "workspace-assistant",
         "information-architecture",
-        "hub-mockup-style"
+        "hub-mockup-style",
+        "design-system"
       ]
     }
   ],
   "parent": {
-    "approval_scope": "The workspace declared in `docs/ui/design-manifest.yaml`. Campaign Portfolio (portfolio and campaign detail), Retail health, and Prompt Administration carry the command-center visual language. From revision `2026-10-08.1`, the Scorecard, Reach and funnel, Audiences, Retention, and Repeat purchase by product packages, and from revision `2026-10-09.1` the New customers package, carry the information-architecture visual language; each is implemented only in its own build slice, once that slice's prerequisites and route approval are met. The channel, product, marketplace, evidence-health, and media-efficiency pages are retired from the frontend; their presentation APIs remain deployed for reuse",
+    "approval_scope": "The workspace declared in `docs/ui/design-manifest.yaml`. Campaign Portfolio (portfolio and campaign detail), Retail health, and Prompt Administration carry the command-center visual language. From revision `2026-10-08.1`, the Scorecard, Reach and funnel, Audiences, Retention, and Repeat purchase by product packages, and from revision `2026-10-09.1` the New customers package, carry the information-architecture visual language; each is implemented only in its own build slice, once that slice's prerequisites and route approval are met. The channel, product, marketplace, evidence-health, and media-efficiency pages are retired from the frontend; their presentation APIs remain deployed for reuse. From 2026-11-28 every page renders in the one visual language of `docs/ui/design-system.md`, which replaces both languages above and wins where a page package's mockup styling differs; each package keeps owning its sections, figures, states and copy.",
     "implementation_decision_date": "2026-10-07",
     "implementation_disposition": "approved_for_implementation",
     "path": "docs/ui/README.md",
-    "sha256": "1a989f4644685badd5cc24ae2c0d32e534c64d7179697139e35574436814781f",
-    "status": "Approved for implementation at manifest revision `2026-10-09.2` ([`design-manifest.yaml`](design-manifest.yaml)). The UI refresh added the Overview › Growth check and Retail health › Products and ads composed tabs ([ADR-151](../decisions/adr-151-compose-a-customer-tab-from-served-page-presentations.md)) and the shared answer-sentence and ratio-display rules in §8. Owner ratification of revisions `2026-10-09.1` and `2026-10-09.2` is pending. Earlier revisions are in this file's history."
+    "sha256_prefix": "b8056f57",
+    "status": "Approved for implementation at manifest revision `2026-10-09.2` ([`design-manifest.yaml`](design-manifest.yaml)). The UI refresh added the Overview › Growth check and Retail health › Products and ads composed tabs ([ADR-151](../decisions/adr-151-compose-a-customer-tab-from-served-page-presentations.md)) and the shared answer-sentence and ratio-display rules in §8. Owner ratification of revisions `2026-10-09.1` and `2026-10-09.2` is pending. Earlier revisions are in this file's history. From 2026-11-28 every page renders in one visual language, owned by the [design system](design-system.md) (SaaS redesign phase 1); the page mockups are not redrawn."
   },
   "revision": "2026-10-09.2",
   "shared_owners": [
@@ -452,7 +461,7 @@
       "members": [
         {
           "path": "docs/ui/temporal-control-contract.md",
-          "sha256": "7c360c7b4d120a5d40a9f4e4a9e3f5059f139259eb7b75888642005335b2250e"
+          "sha256_prefix": "753ff6ae"
         }
       ],
       "revision": "2026-10-09.2"
@@ -462,7 +471,7 @@
       "members": [
         {
           "path": "docs/ui/metric-focus-contract.md",
-          "sha256": "a3c9a78d4fda72e19b82ea133f9f4ac12c5c68f5fa7303910f420f4656370d8c"
+          "sha256_prefix": "a3c9a78d"
         }
       ],
       "revision": "2026-10-09.2"
@@ -472,7 +481,7 @@
       "members": [
         {
           "path": "docs/ui/insight-presentation-contract.md",
-          "sha256": "348142e0800cf4c87b92100a1ef5742e429a047a7d6f16fb287720e6235b909f"
+          "sha256_prefix": "ad04bb8e"
         }
       ],
       "revision": "2026-10-09.2"
@@ -482,7 +491,7 @@
       "members": [
         {
           "path": "docs/ui/theme-preference-contract.md",
-          "sha256": "8f7563c04335a3b1c1590b85b5e6c5552a10c23b16ee68f97714957d9500c5ff"
+          "sha256_prefix": "d52d2193"
         }
       ],
       "revision": "2026-10-09.2"
@@ -492,15 +501,15 @@
       "members": [
         {
           "path": "docs/ui/visual-narration-harness.md",
-          "sha256": "296c92f4075c4dc6f54e92ba661bc8799aa8db96eea362d31a75e58bd01f2ff1"
+          "sha256_prefix": "296c92f4"
         },
         {
           "path": "docs/ui/diagrams/narration-prompt.svg",
-          "sha256": "3051360023c4a145ba4b49f1b7c5e6c8771fd6a947f6be698831229fac4f9b7b"
+          "sha256_prefix": "30513600"
         },
         {
           "path": "docs/ui/diagrams/narration-flow.svg",
-          "sha256": "8f6e7a742feacd387b6d4a9473842f87d4b5eb3afb89aa0cca738be307b4028e"
+          "sha256_prefix": "8f6e7a74"
         }
       ],
       "revision": "2026-10-09.2"
@@ -510,7 +519,7 @@
       "members": [
         {
           "path": "docs/ui/workspace-assistant.md",
-          "sha256": "c1bd663edf7a8ac6f785eea6ee3320bfd5d63a3d5bc48531438312fd334fc78f"
+          "sha256_prefix": "c1bd663e"
         }
       ],
       "revision": "2026-10-09.2"
@@ -520,7 +529,7 @@
       "members": [
         {
           "path": "docs/ui/implementation-cutover.md",
-          "sha256": "056591c308f9c1a30190f802ed9577ac2658b5d1aa13c19c2631725af865cdb8"
+          "sha256_prefix": "056591c3"
         }
       ],
       "revision": "2026-10-09.2"
@@ -530,7 +539,7 @@
       "members": [
         {
           "path": "docs/ui/design-readiness-review.md",
-          "sha256": "be49aea8be59489aef5ace0f0fed4d7ea52c58ede147e684471f66bd455f4f48"
+          "sha256_prefix": "be49aea8"
         }
       ],
       "revision": "2026-10-09.2"
@@ -540,15 +549,15 @@
       "members": [
         {
           "path": "docs/ui/information-architecture/README.md",
-          "sha256": "8b785004f7c8668a8644deb75d00e3ed13b101c0f886978560b8d895d786f33d"
+          "sha256_prefix": "c85b8662"
         },
         {
           "path": "docs/ui/information-architecture/delivery-slices.md",
-          "sha256": "8227723d6351a45822752509e6e1ff19eaa6e12681f891b9a158372541480c33"
+          "sha256_prefix": "8227723d"
         },
         {
           "path": "docs/ui/information-architecture/diagrams/site-map.svg",
-          "sha256": "bc6a8fb8793dd8b890f534ee6786ef185f8874d7339a9a750a971e97806c12f9"
+          "sha256_prefix": "bc6a8fb8"
         }
       ],
       "revision": "2026-10-09.2"
@@ -558,7 +567,17 @@
       "members": [
         {
           "path": "docs/ui/mockups/hub-workspace.css",
-          "sha256": "6ec5a197c036e66d1c517ed6233dee14be2153a59b246f0665bfa3f0cc38a02c"
+          "sha256_prefix": "6ec5a197"
+        }
+      ],
+      "revision": "2026-10-09.2"
+    },
+    {
+      "id": "design-system",
+      "members": [
+        {
+          "path": "docs/ui/design-system.md",
+          "sha256_prefix": "6bdd6674"
         }
       ],
       "revision": "2026-10-09.2"

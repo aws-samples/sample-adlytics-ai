@@ -134,6 +134,20 @@ export function formatIsoDate(value: string): string {
   const parts = dateParts(value);
   return `${parts.monthLabel} ${parts.displayDay}, ${parts.year}`;
 }
+/**
+ * Show every ISO calendar date inside a served text in the page's date style ("2026-11-12 ·
+ * 41,951.79 USD" reads "Nov 12, 2026 · 41,951.79 USD", F-11). Only the date's format changes; a
+ * string that isn't a valid date stays as served.
+ */
+export function formatIsoDatesInText(text: string): string {
+  return text.replace(/\b\d{4}-\d{2}-\d{2}\b/g, (match) => {
+    try {
+      return formatIsoDate(match);
+    } catch {
+      return match;
+    }
+  });
+}
 
 function instantParts(value: string): { readonly date: DateParts; readonly hours: string; readonly minutes: string; readonly seconds: string } {
   const match = ISO_INSTANT.exec(value);
@@ -234,6 +248,95 @@ function roundedDecimal(value: string, places: number): string {
   return `${sign}${groupedInteger(whole)}${tail}`;
 }
 
+/**
+ * The currency metrics that are a price or a cost or revenue per unit (every currency metric in
+ * `generated/page-bindings.json` `metric_display` that is per click, per thousand, per buyer,
+ * per purchase, per shopper or per page view, or an average price). They keep two places on
+ * tiles and in answers, because whole units would hide them (S5, design-system §5.3).
+ */
+export const PER_UNIT_MONEY: ReadonlySet<string> = new Set([
+  'aov_attributed',
+  'asp_shipped',
+  'cost_per_new_to_brand_buyer_12mo',
+  'cost_per_ntb',
+  'cost_per_purchase',
+  'cost_per_reach',
+  'cpc',
+  'cpm',
+  'retail_asp_purchased',
+  'revenue_per_exposed_shopper',
+  'revenue_per_glance_view',
+  'segment_cpm',
+]);
+/**
+ * Render a served money total in whole currency units ("272,428 USD"), rounding the exact
+ * served value half up once, only for display (S5; ADR-084 as amended). Tables, dialogs and
+ * exact-value disclosures keep the two-place value.
+ */
+export function formatMoneyWhole(value: string | number, currencyCode: string): string {
+  if (!/^[A-Z]{3}$/.test(currencyCode)) {
+    throw new RangeError(`Expected an ISO 4217 currency code, received ${JSON.stringify(currencyCode)}.`);
+  }
+  // A served JSON number is read as its own decimal text; nothing is computed in floating point.
+  return `${roundedDecimal(String(value), 0)} ${currencyCode}`;
+}
+/**
+ * A tile's or answer's money text (S5): a per-unit metric keeps the server's two-place
+ * `display_value`; any other total reads in whole units from its exact served value.
+ */
+export function headlineMoney(metric: string, value: string | number, currencyCode: string, displayValue: string | null = null): string {
+  return PER_UNIT_MONEY.has(metric) ? formatCurrency(displayValue ?? String(value), currencyCode) : formatMoneyWhole(value, currencyCode);
+}
+/**
+ * The exact two-place text a tile's info pop-up shows beside a whole-unit `headlineMoney`
+ * value (S5, "exact value one click away"); null for a per-unit metric, which already shows it.
+ */
+export function headlineMoneyExact(metric: string, value: string | number, currencyCode: string, displayValue: string | null = null): string | null {
+  return PER_UNIT_MONEY.has(metric) ? null : formatCurrency(displayValue ?? String(value), currencyCode);
+}
+/** A finite JSON number as canonical decimal text, without exponent notation. */
+function canonicalNumber(value: number): string {
+  const text = String(value);
+  if (!/e/i.test(text)) return text;
+  return Math.abs(value) < 1 ? value.toFixed(20).replace(/\.?0+$/, '') || '0' : BigInt(Math.round(value)).toString();
+}
+/** Divide a canonical decimal by 10^places by moving its point, as text. */
+function shiftedDecimal(parts: DecimalParts, places: number): string {
+  const digits = `${parts.integer}${parts.fraction.replace('.', '')}`;
+  const point = parts.integer.length - places;
+  const padded = point > 0 ? digits : `${'0'.repeat(1 - point)}${digits}`;
+  const at = Math.max(point, 1);
+  const integer = padded.slice(0, at).replace(/^0+(?=[0-9])/, '');
+  const fraction = padded.slice(at);
+  return `${parts.sign === '-' ? '-' : ''}${integer}${fraction === '' ? '' : `.${fraction}`}`;
+}
+/** Drop a rounded decimal's trailing zero places ("1.20" → "1.2", "3.00" → "3"). */
+function trimPlaces(value: string): string {
+  return value.includes('.') ? value.replace(/\.?0+$/, '') : value;
+}
+/**
+ * A chart axis tick in compact form ("42K USD", "1.2M USD", "0"; design-system §5.6), rounded half
+ * up from the tick's decimal text only for display. The exact values stay in the chart's exact
+ * values table. A tick that isn't a finite number returns its own text unchanged (§8.1).
+ */
+export function formatCompactTick(value: number | string, kind: 'count' | 'currency' | 'ratio', currencyCode: string | null): string {
+  const text = typeof value === 'number' ? (Number.isFinite(value) ? canonicalNumber(value) : null) : value;
+  if (text === null || !CANONICAL_DECIMAL.test(text)) return String(value);
+  const parts = decimalParts(text);
+  if (/^0*$/.test(`${parts.integer}${parts.fraction.replace('.', '')}`)) return '0';
+  let body: string;
+  if (parts.integer.length > 6) {
+    body = `${trimPlaces(roundedDecimal(shiftedDecimal(parts, 6), 1))}M`;
+  } else if (parts.integer.length > 3) {
+    const thousands = roundedDecimal(shiftedDecimal(parts, 3), 0);
+    body = thousands.replace('-', '') === '1,000' ? `${parts.sign === '-' ? '-' : ''}1M` : `${thousands}K`;
+  } else {
+    const rounded = roundedDecimal(text, 2);
+    body = rounded.replace('-', '') === '1,000.00' ? `${parts.sign === '-' ? '-' : ''}1K` : trimPlaces(rounded);
+  }
+  if (kind === 'ratio') return `${body}×`;
+  return kind === 'currency' && currencyCode !== null ? `${body} ${currencyCode}` : body;
+}
 /**
  * Render a served multiplier (2.2437) at a fixed number of places with a times sign ("2.24×"),
  * rounding half up only for display. The exact value stays in the exact-values disclosure.

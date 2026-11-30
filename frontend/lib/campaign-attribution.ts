@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT-0
 import { type Answer, changeClause, windowText } from './answer';
-import { displayFigure, formatCount, formatCurrency } from './exact-format';
+import { displayFigure, formatCount, headlineMoney } from './exact-format';
 import { type Change, CHANGE_KEY, comparisonFields, PERCENTAGE_KEY, parseChange } from './change';
 import { isDisplayValue } from './display-value';
 import { coverageEntry, EVIDENCE_STATUS_KEY, type EvidenceStatusV2, isWithheld, parseEvidenceStatus } from './evidence-status';
@@ -2172,7 +2172,8 @@ export function campaignsAnswer(artifact: CampaignPortfolioArtifact, absenceText
   const spend = artifact.totals.find((entry) => entry.metric === 'spend') ?? null;
   const money = spend === null || spend.current.display_value === null || spend.current.units.currency_code === null
     ? null
-    : formatCurrency(spend.current.display_value, spend.current.units.currency_code);
+    // S5: the answer's total reads in whole units, rounded once from the exact served value.
+    : spend.current.value === null ? null : headlineMoney('spend', spend.current.value, spend.current.units.currency_code, spend.current.display_value);
   if (money === null) return { kind: 'fallback', text: absenceText };
   const window = windowText(artifact.period);
   const channel = artifact.channel_view === null

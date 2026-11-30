@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT-0
 'use client';
-import { NewCustomersControlsSkeleton, NewCustomersSkeleton, NewCustomersView, settleNewBuyersArrival } from './NewCustomersView';
+import { NewCustomersControlsSkeleton, NewCustomersSkeleton, NewCustomersView, newCustomersScope, settleNewBuyersArrival } from './NewCustomersView';
 import { bindingByRoute } from '@/lib/page-bindings';
 import { PresentationRequestError, PresentationResponseError, type PresentationErrorClass } from '@/lib/presentation';
 import { fetchNewCustomersPresentationV2, type NewCustomersPresentation } from '@/lib/presentation-v2';
@@ -36,10 +36,8 @@ function pageIssueClass(error: unknown): PresentationErrorClass {
 /** The parent a page-level absence carries (ADR-139). */
 type NewCustomersAbsence = Extract<NewCustomersPresentation, { readonly kind: 'window_unavailable' }>;
 export const newCustomersRouteAdapter: V2RouteAdapter<NewCustomersPresentation, never, never, undefined, NewCustomersAbsence> = {
-  // ia §8.1 page-level absence: no scope band; the server's text (temporal contract rule 3).
+  // ia §8.1 page-level absence: no scope text; the server's text (temporal contract rule 3).
   absence: (parent) => ({ message: parent.message, title: bindingByRoute['new-customers'].display_name }),
-  bandTitle: () => null,
-  bandTitleLoading: () => null,
   initialParentIntent: undefined,
   // A previous visit's pending arrival focus never carries into this one.
   onMount: () => settleNewBuyersArrival(false),
@@ -65,6 +63,8 @@ export const newCustomersRouteAdapter: V2RouteAdapter<NewCustomersPresentation, 
   renderLoading: () => <NewCustomersSkeleton />,
   renderLoadingControls: () => <NewCustomersControlsSkeleton />,
   route: 'new-customers',
+  scope: (state) => newCustomersScope('parent' in state && state.parent.kind === 'parent' ? state.parent.artifact : null),
+  scopeLoading: () => null,
   temporal: (parent) => parent.temporal,
   url: newCustomersUrlState,
   windowUnavailable: (parent): parent is NewCustomersAbsence => parent.kind === 'window_unavailable',

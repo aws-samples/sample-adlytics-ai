@@ -4,9 +4,9 @@
 import {
   CampaignCommandCenterSkeleton,
   CampaignPortfolioV2View,
-  DetailBandTitle,
-  PortfolioBandTitle,
-  PortfolioBandTitleSkeleton,
+  detailScope,
+  portfolioScope,
+  portfolioScopeLoading,
   type CampaignSelectionState,
   type RosterShardLoader,
   type RosterSource,
@@ -205,25 +205,22 @@ export const campaignRouteAdapter: V2RouteAdapter<
     message: anyPresetAvailable(parent.temporal) ? CAMPAIGN_ABSENCE_OTHER_PERIODS : CAMPAIGN_ABSENCE_NO_PERIOD,
     title: CAMPAIGN_ABSENCE_TITLE,
   }),
-  bandTitle: (state, requestChild, replaceParentIntent) => (
+  scope: (state, requestChild, replaceParentIntent) => (
     state.kind === 'child_ready'
-      ? <DetailBandTitle
-        detail={state.child.artifact}
-        switcher={state.parent.kind === 'parent' ? {
-          command: state.command,
-          onSegment: (sort, segment) => replaceParentIntent(withFilter(state.parent, { segment, sort })),
-          onSelect: requestChild,
-          parent: state.parent.artifact,
-          roster: rosterSource(state.parent, replaceParentIntent),
-        } : undefined}
-      />
-      : <PortfolioBandTitle
-        artifact={'parent' in state && state.parent.kind === 'parent' ? state.parent.artifact : null}
+      ? detailScope(state.child.artifact, state.parent.kind === 'parent' ? {
+        command: state.command,
+        onSegment: (sort, segment) => replaceParentIntent(withFilter(state.parent, { segment, sort })),
+        onSelect: requestChild,
+        parent: state.parent.artifact,
+        roster: rosterSource(state.parent, replaceParentIntent),
+      } : undefined)
+      : portfolioScope(
+        'parent' in state && state.parent.kind === 'parent' ? state.parent.artifact : null,
         // A filter change starts the list at its first segment in the default order.
-        onFilter={(filter: string) => replaceParentIntent(filter === 'all' ? {} : { filter })}
-      />
+        (filter: string) => replaceParentIntent(filter === 'all' ? {} : { filter }),
+      )
   ),
-  bandTitleLoading: () => <PortfolioBandTitleSkeleton />,
+  scopeLoading: portfolioScopeLoading,
   initialParentIntent: {},
   // A channel last chosen on an earlier visit is a link's channel on this one (ia §8.1).
   onMount: () => {

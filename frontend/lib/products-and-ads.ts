@@ -8,10 +8,10 @@
  * spend has no product grain.
  */
 import { changeClause, type Answer, windowText } from './answer';
-import { formatCount, formatCurrency } from './exact-format';
+import { formatCount, formatCurrency, headlineMoney } from './exact-format';
 import type { ProductsAndAdsPresentation } from './presentation-v2';
 import type { RetailHealthArtifact } from './retail-health';
-import type { RetailAdValue, RetailProductAdCell, RetailProductAdsArtifact, RetailProductAdsRow } from './retail-health-product';
+import { productName, type RetailAdValue, type RetailProductAdCell, type RetailProductAdsArtifact, type RetailProductAdsRow } from './retail-health-product';
 
 export type ProductsAndAdsParent = ProductsAndAdsPresentation;
 
@@ -49,7 +49,11 @@ export type ProductAdCell =
 /** Browser-owned words of the tab (`docs/ui/products-and-ads/README.md` "Copy"). */
 export const PRODUCTS_AND_ADS_COPY = {
   notCredited: 'No credit served for this channel.',
+  /** The short label an absent ad cell shows; its served reason is in the cell's info pop-up. */
+  notCreditedLabel: 'Not credited',
   notMeasured: 'Not measured yet',
+  /** Why every First-time purchases cell reads `notMeasured`: nothing serves it at product grain. */
+  notMeasuredReason: "First-time purchases aren't measured per product yet.",
 } as const;
 
 /** One row's ad cell: the served absence, the chosen channel's credit, or no credit for it. */
@@ -76,6 +80,7 @@ export function productsAndAdsAnswer(artifact: RetailHealthArtifact, absenceText
   const tail = moved === null ? '' : `, ${moved} on ${windowText(artifact.prior_period)}`;
   return {
     kind: 'answer',
-    text: `${count} shipped in ${windowText(artifact.period)}; ${first.title} shipped most, ${formatCurrency(current.display_value, current.units.currency_code)}${tail}.`,
+    // S5: the answer's total reads in whole units, rounded once from the exact served value.
+    text: `${count} shipped in ${windowText(artifact.period)}; ${productName(first.title, first.child_asin).name ?? first.title} shipped most, ${headlineMoney('retail_revenue_shipped', current.value, current.units.currency_code, current.display_value)}${tail}.`,
   };
 }

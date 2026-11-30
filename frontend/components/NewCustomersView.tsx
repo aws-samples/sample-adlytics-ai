@@ -9,13 +9,18 @@
  * purchase or shopper can be credited to more than one channel (ADR-106). With two marketplaces
  * every section repeats once per marketplace, never one table across two.
  */
-import { newCustomersAnswer } from '@/lib/new-customers';
+import { formatBasisOperands, newCustomersAnswer } from '@/lib/new-customers';
+import { EvenGrid } from './EvenGrid';
+import type { ScopeParts } from './ScopeBar';
+import { StatTile } from './StatTile';
+import { Icon } from './Icon';
 import { AnswerSentence } from './AnswerSentence';
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
 
 import { ChangeChip } from './ChartPrimitives';
 import { CoverageProvider, SeeWhy } from './Coverage';
 import { DataTable, DtBody, DtCell, DtColumn, DtHead, DtRow, DtRowHeader } from './DataTable';
+import { ReadMoreButton } from './InsightCard';
 import { InsightFocusDialog, type InsightDialogSlot, type InsightFocusSurface } from './InsightFocusDialog';
 import { usePresetStep, useVisibleTabs } from './NextStepContext';
 import { coverageEntry, type EvidenceStatusV2 } from '@/lib/evidence-status';
@@ -161,24 +166,34 @@ function NewBuyersSection({ market, status, text }: {
   if (buyers === null || cost === null) return null;
   return <div>
     <MarketHead id={lead} market={market} />
-    <div className="tiles two">
-      <div className={buyers.value === null ? 'tile na' : 'tile'}>
-        <span className="k">{text.new_buyers_label}</span>
-        <span className="v num"><FigureValue figure={buyers} notAvailable={text.not_available_text} /></span>
-        <span className="basis">{section.new_buyers_basis}</span>
-      </div>
-      <div className={cost.value === null ? 'tile na' : 'tile'}>
-        <span className="k">{text.cost_per_new_buyer_label}</span>
-        <span className="v num"><FigureValue figure={cost} notAvailable={text.not_available_text} /></span>
-        <span className="basis">{section.cost_basis}</span>
-      </div>
-    </div>
-    {section.per_channel === null ? null : <PerChannelTable
-      table={section.per_channel}
-      text={text}
-      leadId={leadFor(market, lead)}
-      why={coverageEntry(status, `new-buyers-per-channel:${market.marketplace}`)?.label ?? marketName(market, text.new_buyers_label)}
-    />}
+    {/* Cost per new buyer is a per-unit price, so both tiles keep their served places (S5). */}
+    <EvenGrid kind="tiles">
+      {/* Design §5.3: the served basis clamps to two lines and reads in full in the pop-up. */}
+      <StatTile
+        absent={newCustomersFigureText(buyers) === null ? buyers.absence?.text ?? '' : null}
+        absentValue={text.not_available_text}
+        basis={section.new_buyers_basis}
+        info={section.new_buyers_basis}
+        label={text.new_buyers_label}
+        value={newCustomersFigureText(buyers)}
+      />
+      <StatTile
+        absent={newCustomersFigureText(cost) === null ? cost.absence?.text ?? '' : null}
+        absentValue={text.not_available_text}
+        basis={formatBasisOperands(section.cost_basis)}
+        info={formatBasisOperands(section.cost_basis)}
+        label={text.cost_per_new_buyer_label}
+        value={newCustomersFigureText(cost)}
+      />
+    </EvenGrid>
+    {section.per_channel === null ? null : <div className="card section nc-per-channel">
+      <PerChannelTable
+        table={section.per_channel}
+        text={text}
+        leadId={leadFor(market, lead)}
+        why={coverageEntry(status, `new-buyers-per-channel:${market.marketplace}`)?.label ?? marketName(market, text.new_buyers_label)}
+      />
+    </div>}
   </div>;
 }
 
@@ -202,7 +217,7 @@ function PerChannelTable({ leadId, table, text, why }: {
         <DtRow>
           <DtColumn className="l">{text.channel_header}</DtColumn>
           <DtColumn>{text.new_buyers_label}</DtColumn>
-          <DtColumn basis={table.cost_basis}>{table.cost_header}</DtColumn>
+          <DtColumn basis={formatBasisOperands(table.cost_basis)}>{table.cost_header}</DtColumn>
         </DtRow>
       </DtHead>
       <DtBody>
@@ -281,16 +296,20 @@ function GatewayProducts({ market, text }: { readonly market: NewCustomersMarket
   </>;
 }
 
+/** The served pointers as link cards (design §6.6): the served link text over its served lead. */
 function Pointers({ artifact }: { readonly artifact: NewCustomersArtifact }) {
   const tabs = useVisibleTabs();
-  return <>
-    {[...artifact.pointers].sort((left, right) => left.order - right.order).map((pointer) => {
-      // A pointer line renders only when the session's manifest lists its tab (LLD §9).
-      const tab = tabs.find((candidate) => candidate.tab_id === pointer.tab_id);
-      // The link is the served href (LLD §9 names it); the manifest decides only visibility.
-      return tab === undefined ? null : <p key={pointer.tab_id} className="pointer">{pointer.lead} <a href={pointer.href}>{pointer.link_text}</a>.</p>;
-    })}
-  </>;
+  // A pointer renders only when the session's manifest lists its tab (LLD §9); the link is the
+  // served href (LLD §9 names it), the manifest decides only visibility.
+  const shown = [...artifact.pointers].sort((left, right) => left.order - right.order)
+    .filter((pointer) => tabs.some((candidate) => candidate.tab_id === pointer.tab_id));
+  if (shown.length === 0) return null;
+  return <EvenGrid kind="cards" className="links">
+    {shown.map((pointer) => <a className="lcard" href={pointer.href} key={pointer.tab_id} data-slot={`nc-pointer-${pointer.tab_id}`}>
+      <span className="lcard-t"><strong>{pointer.link_text}</strong><span className="lcard-s">{pointer.lead}</span></span>
+      <Icon name="open" />
+    </a>)}
+  </EvenGrid>;
 }
 
 function cardKey(card: NewCustomersInsightCard): string {
@@ -318,25 +337,29 @@ function InsightCards({ artifact, onRead }: {
   if (artifact.insight_cards.length === 0) {
     return <div className="insight quiet"><p>{artifact.insights.absence_reason ?? artifact.insights.text}</p></div>;
   }
-  return <div className="insights">
+  return <EvenGrid kind="cards" className="insights">
     {artifact.insight_cards.map((card) => <article key={cardKey(card)} className="insight">
       <span className="kind">{card.kind_label}{card.marketplace_text === null ? null : <> · <span className="market">{card.marketplace_text}</span></>}</span>
       <h3>{card.headline}</h3>
       <p>{card.body}</p>
       <div className="acts">
         <div className="act-row">
-          <button
-            className="view-details"
-            type="button"
-            aria-label={`Read more: ${card.title}`}
-            onClick={(event) => onRead(cardKey(card), event.currentTarget)}
-          >Read more ›</button>
+          <ReadMoreButton className="view-details" title={card.title} onOpen={(origin) => onRead(cardKey(card), origin)} />
         </div>
       </div>
     </article>)}
-  </div>;
+  </EvenGrid>;
 }
 
+/**
+ * The scope bar's parts (R2-3): "Current period" and the text built from the resolved window and
+ * the served prior period (none for a calendar period); the served scope sentence, which carries
+ * a calendar period's comparison note, sits under the bar as its note. Any other body shows the
+ * window control alone.
+ */
+export function newCustomersScope(artifact: NewCustomersArtifact | null): ScopeParts {
+  return artifact !== null && artifact.outcome === 'complete' ? { live: true, note: artifact.scope_text, prior: artifact.prior_period } : { windowText: null };
+}
 export function NewCustomersView({ artifact }: { readonly artifact: NewCustomersArtifact }) {
   const [insight, setInsight] = useState<string | null>(null);
   const insightOrigin = useRef<HTMLButtonElement | null>(null);
@@ -384,25 +407,26 @@ export function NewCustomersView({ artifact }: { readonly artifact: NewCustomers
   };
   return <CoverageProvider status={artifact.evidence_status} subject={bindingByRoute['new-customers'].display_name}>
     <div className="new-customers">
-      <p className="scope-band" aria-live="polite">{artifact.scope_text}</p>
       <AnswerSentence answer={newCustomersAnswer(artifact)} />
-      <section className="section" aria-labelledby={stepOneHeading}>
+      {/* Design §6.6 and §4.2: the tiles first, on the page grid, with the per-channel table card
+          under them; then the new-to-brand and gateway cards, the insights and the pointers. */}
+      <section className="section" aria-labelledby={buyersHeading}>
+        <h2 id={buyersHeading} ref={buyersRef} tabIndex={-1}>{text.new_buyers_heading}</h2>
+        {artifact.markets.map((market) => <NewBuyersSection key={market.marketplace} market={market} status={artifact.evidence_status} text={text} />)}
+      </section>
+      <section className="card section" aria-labelledby={stepOneHeading}>
         <h2 id={stepOneHeading}>{artifact.markets[0]?.new_to_brand.heading}</h2>
         {artifact.markets.map((market) => <StepOneTable key={market.marketplace} market={market} text={text} />)}
+      </section>
+      <section className="card section" aria-labelledby={gatewayHeading}>
+        <h2 id={gatewayHeading}>{text.gateway_heading}</h2>
+        {artifact.markets.map((market) => <GatewayProducts key={market.marketplace} market={market} text={text} />)}
       </section>
       {/* T1L-5: a quiet insight whose served reason the scope line already reads isn't repeated. */}
       {quietRepeatsScope(artifact) ? null : <section className="section" aria-labelledby={insightsHeading}>
         <h2 id={insightsHeading}>{text.insights_heading}</h2>
         <InsightCards artifact={artifact} onRead={(id, source) => { insightOrigin.current = source; setInsight(id); }} />
       </section>}
-      <section className="card section" aria-labelledby={buyersHeading}>
-        <h2 id={buyersHeading} ref={buyersRef} tabIndex={-1}>{text.new_buyers_heading}</h2>
-        {artifact.markets.map((market) => <NewBuyersSection key={market.marketplace} market={market} status={artifact.evidence_status} text={text} />)}
-      </section>
-      <section className="card section" aria-labelledby={gatewayHeading}>
-        <h2 id={gatewayHeading}>{text.gateway_heading}</h2>
-        {artifact.markets.map((market) => <GatewayProducts key={market.marketplace} market={market} text={text} />)}
-      </section>
       <Pointers artifact={artifact} />
       <details className="about" data-slot="nc-how-we-count">
         <summary>{HOW_WE_COUNT}</summary>
@@ -442,16 +466,11 @@ export function NewCustomersControlsSkeleton() {
 export function NewCustomersSkeleton() {
   // The page's own layout, so the skeleton sections keep the gaps the loaded sections have.
   return <div className="new-customers" role="status" aria-label="Loading New customers">
-    <p className="scope-band scope-skel" aria-hidden="true"><span className="skel h-line" /></p>
-    <div className="section" aria-hidden="true"><span className="skel h-label" /><span className="skel h-chart" /></div>
     <div className="section" aria-hidden="true">
       <span className="skel h-label" />
-      <div className="insights"><div className="insight"><span className="skel h-line" /><span className="skel h-line short" /></div></div>
+      <EvenGrid kind="tiles">{[0, 1].map((item) => <div className="tile static" key={item}><span className="skel h-label" /><span className="skel h-value" /><span className="skel h-line short" /></div>)}</EvenGrid>
     </div>
-    <div className="card section" aria-hidden="true">
-      <span className="skel h-label" />
-      <div className="tiles two">{[0, 1].map((item) => <div className="tile static" key={item}><span className="skel h-label" /><span className="skel h-value" /><span className="skel h-line short" /></div>)}</div>
-    </div>
+    <div className="card section" aria-hidden="true"><span className="skel h-label" /><span className="skel h-chart" /></div>
     <div className="card section" aria-hidden="true"><span className="skel h-label" /><span className="skel h-chart" /></div>
     <p className="loading-note"><span className="spin" aria-hidden="true" />Loading New customers…</p>
   </div>;

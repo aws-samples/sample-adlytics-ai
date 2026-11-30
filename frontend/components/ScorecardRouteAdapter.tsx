@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT-0
 'use client';
-import { ScorecardControlsSkeleton, ScorecardSkeleton, ScorecardView } from './ScorecardView';
+import { ScorecardControlsSkeleton, ScorecardSkeleton, ScorecardView, scorecardScope } from './ScorecardView';
 import { bindingByRoute, type TemporalPresetId } from '@/lib/page-bindings';
 import { PresentationRequestError, PresentationResponseError, type PresentationErrorClass } from '@/lib/presentation';
 import {
@@ -64,10 +64,8 @@ function pageIssueClass(error: unknown): PresentationErrorClass {
 /** The parent a page-level absence carries (ADR-139). */
 type ScorecardAbsence = Extract<ScorecardRouteParent, { readonly kind: 'window_unavailable' }>;
 export const scorecardRouteAdapter: V2RouteAdapter<ScorecardRouteParent, never, never, ScorecardParentIntent, ScorecardAbsence> = {
-  // ia §8.1 page-level absence: no scope band; the server's text (temporal contract rule 3).
+  // ia §8.1 page-level absence: no scope text; the server's text (temporal contract rule 3).
   absence: (parent) => ({ message: parent.message, title: bindingByRoute.scorecard.display_name }),
-  bandTitle: () => null,
-  bandTitleLoading: () => null,
   initialParentIntent: {},
   loadParent: async (session, selection, signal, intent) => {
     // The same preset for both: the Scorecard's default when the URL names none, because the
@@ -103,6 +101,8 @@ export const scorecardRouteAdapter: V2RouteAdapter<ScorecardRouteParent, never, 
   renderLoading: () => <ScorecardSkeleton />,
   renderLoadingControls: () => <ScorecardControlsSkeleton />,
   route: 'scorecard',
+  scope: (state) => scorecardScope('parent' in state && state.parent.kind === 'parent' ? state.parent.artifact : null),
+  scopeLoading: () => null,
   temporal: (parent) => parent.temporal,
   url: scorecardUrlState,
   windowUnavailable: (parent): parent is ScorecardAbsence => parent.kind === 'window_unavailable',

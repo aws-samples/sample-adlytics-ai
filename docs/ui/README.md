@@ -3,10 +3,10 @@
 | | |
 |---|---|
 | **Type** | Candidate implementation baseline for the Decision Workspace |
-| **Status** | Approved for implementation at manifest revision `2026-10-09.2` ([`design-manifest.yaml`](design-manifest.yaml)). The UI refresh added the Overview › Growth check and Retail health › Products and ads composed tabs ([ADR-151](../decisions/adr-151-compose-a-customer-tab-from-served-page-presentations.md)) and the shared answer-sentence and ratio-display rules in §8. Owner ratification of revisions `2026-10-09.1` and `2026-10-09.2` is pending. Earlier revisions are in this file's history. |
+| **Status** | Approved for implementation at manifest revision `2026-10-09.2` ([`design-manifest.yaml`](design-manifest.yaml)). The UI refresh added the Overview › Growth check and Retail health › Products and ads composed tabs ([ADR-151](../decisions/adr-151-compose-a-customer-tab-from-served-page-presentations.md)) and the shared answer-sentence and ratio-display rules in §8. Owner ratification of revisions `2026-10-09.1` and `2026-10-09.2` is pending. Earlier revisions are in this file's history. From 2026-11-28 every page renders in one visual language, owned by the [design system](design-system.md) (SaaS redesign phase 1); the page mockups are not redrawn. |
 | **Implementation disposition** | approved_for_implementation |
 | **Implementation decision date** | 2026-10-07 |
-| **Approval scope** | The workspace declared in `docs/ui/design-manifest.yaml`. Campaign Portfolio (portfolio and campaign detail), Retail health, and Prompt Administration carry the command-center visual language. From revision `2026-10-08.1`, the Scorecard, Reach and funnel, Audiences, Retention, and Repeat purchase by product packages, and from revision `2026-10-09.1` the New customers package, carry the information-architecture visual language; each is implemented only in its own build slice, once that slice's prerequisites and route approval are met. The channel, product, marketplace, evidence-health, and media-efficiency pages are retired from the frontend; their presentation APIs remain deployed for reuse |
+| **Approval scope** | The workspace declared in `docs/ui/design-manifest.yaml`. Campaign Portfolio (portfolio and campaign detail), Retail health, and Prompt Administration carry the command-center visual language. From revision `2026-10-08.1`, the Scorecard, Reach and funnel, Audiences, Retention, and Repeat purchase by product packages, and from revision `2026-10-09.1` the New customers package, carry the information-architecture visual language; each is implemented only in its own build slice, once that slice's prerequisites and route approval are met. The channel, product, marketplace, evidence-health, and media-efficiency pages are retired from the frontend; their presentation APIs remain deployed for reuse. From 2026-11-28 every page renders in the one visual language of `docs/ui/design-system.md`, which replaces both languages above and wins where a page package's mockup styling differs; each package keeps owning its sections, figures, states and copy. |
 | **Owns** | The page roster, capability-to-page coverage, shared visual-evidence, temporal-control, theme-preference, mockup policy, and review criteria |
 | **Parent** | [Architecture](../architecture.md) · [Conversational Runtime](../capabilities/conversational-runtime/README.md) |
 
@@ -103,13 +103,12 @@ Every page renders in this order:
 
 The shell uses navigation, primary evidence, and the assistant inspector. Cards carry interactive selections, outcome states, compact evidence, and assistant evidence—not routine grouping that headings and dividers express more clearly.
 
-**One row per card group (mandated 2026-09-23).** A group of cards renders as a
-single full-width row of equal columns, however many cards it holds: no holes from short
-groups, no orphan wrapping from long ones, and every card in the row stretched to the same
-height. Wrapping is a viewport concern only (compact layouts stack), never a count
-concern. Cards with nondeterministic body height (insight cards) additionally follow the
-placement and uniform-geometry rules the
-[insight-presentation contract](insight-presentation-contract.md) owns.
+**Even card grids (owner rule 2026-11-27, replacing the 2026-09-23 one-row rule).** A group of
+tiles or cards takes the largest column count that fits its width and divides its count, so no row
+is left with an orphan; every card in a row stretches to the same height. The thresholds are in the
+[design system](design-system.md#4-even-grids), which owns the visual language of every page. Cards
+with nondeterministic body height (insight cards) additionally follow the placement and
+uniform-geometry rules the [insight-presentation contract](insight-presentation-contract.md) owns.
 
 ## 6. Assistant response policy
 
@@ -121,12 +120,12 @@ Perspective and Hypothesis remain visibly distinct from observed facts. The assi
 
 The [mockup gallery](mockups/index.html) and each linked page mockup are versioned design references. They use fictional labels and values, have no scripts, API calls, authentication, or production imports, and are not acceptance evidence.
 
-A child page owns the mockup that illustrates hierarchy, state presentation, permitted controls, visual-evidence intent, and responsive behavior. When review changes a page, update its specification and mockup in the same change. Every page package carries one human-readable **Design revision** in its README, the matching `meta[name="design-revision"]` in its mockup, and the same value in the gallery. That revision advances only when the package README/HLD/LLD and mockup describe the same approved behavior. [`design-manifest.yaml`](design-manifest.yaml) declares each page/shared-owner closure, and its generated projection records every member digest; `make check-design-manifest` rejects stale closure or revision alignment. Production code may not copy mockup markup or styling directly; it reimplements approved behavior through typed React components and governed contracts.
+A child page owns the mockup that illustrates hierarchy, state presentation, permitted controls, visual-evidence intent, and responsive behavior. When review changes a page, update its specification and mockup in the same change. Every page package carries one human-readable **Design revision** in its README, the matching `meta[name="design-revision"]` in its mockup, and the same value in the gallery. That revision advances only when the package README/HLD/LLD and mockup describe the same approved behavior. [`design-manifest.yaml`](design-manifest.yaml) declares each page/shared-owner closure, and its generated projection records every member's digest prefix; `make check-design-manifest` rejects stale closure or revision alignment. Production code may not copy mockup markup or styling directly; it reimplements approved behavior through typed React components and governed contracts.
 
 ## 8. Shared implementation guardrails
 
 - The browser never computes analytical values, ranks, deltas, period relations, comparison results, or visual aggregates.
-- Monetary display (owner mandate 2026-10-01, [ADR-084](../decisions/adr-084-display-monetary-values-at-currency-scale-from-a-server-display-value.md)): a currency value displays the server's `display_value`, two decimal places with ties rounded away from zero. Exact-values disclosures and reconciliation discrepancies show the exact value. The browser groups digits and appends the ISO code; it never rounds.
+- Monetary display (owner mandate 2026-10-01, [ADR-084](../decisions/adr-084-display-monetary-values-at-currency-scale-from-a-server-display-value.md)): a currency value displays the server's `display_value`, two decimal places with ties rounded away from zero. Exact-values disclosures and reconciliation discrepancies show the exact value. The browser groups digits and appends the ISO code. Since 2026-11-28 (owner decision S5, ADR-084 decision 5 amendment) stat tiles and answer sentences show whole units, rounded half up once from the exact served value, except per-unit metrics ([design system](design-system.md#7-money-on-tiles-and-answers)).
 - Ratio display (UI refresh 2026-10-22, plan D4): the page-binding generator projects each dictionary metric's `units` and `ratio_scale` into `frontend/generated/page-bindings.json` (`metric_display`). A rate reads as a two-place percentage (`7.83%`), a multiplier as a two-place `×` (`2.24×`) and a count digit-grouped (`438,444`), rounded half up for display only by `displayFigure` in `frontend/lib/exact-format.ts`; the exact value stays in the "Show exact values" disclosure. Served display text (Reach, Audiences) is regrouped, never re-derived. Currency and count charts start at zero (ADR-118 decision 7).
 - Answer sentence (UI refresh 2026-10-22, slice 1.5): every customer page leads with one sentence (`frontend/components/AnswerSentence.tsx`) built by a pure function in that page's `frontend/lib/<page>.ts` from served display strings and the served change `direction` only. It fills a fixed template, or its fallback when a slot is absent, and never computes, sums or ranks; each builder's doc comment names its template and fallback.
 - Opaque entity selections never appear in visual labels, URLs, browser storage, or mockup data.

@@ -19,6 +19,8 @@ import {
 import { cloneRetention, retentionFixture, retentionTwoMarketFixture, RETENTION_REVISION } from '../test/fixtures/retention-v1-fixtures';
 import scorecardWeekly from '../test/fixtures/scorecard-7d-v2.json';
 import scorecardPending from '../test/fixtures/scorecard-pending-v2.json';
+import campaignsAll from '../test/fixtures/campaigns-all-v2.json';
+import retailHealth from '../test/fixtures/retail-health-v2.json';
 import forecastList from '../test/fixtures/demand-forecast-list.json';
 import forecastDetail from '../test/fixtures/demand-forecast-detail.json';
 import forecastNotForecast from '../test/fixtures/demand-forecast-detail-not-forecast.json';
@@ -411,6 +413,13 @@ test('/retention/ renders monthly, quarterly and status states with blocking acc
   await expect(page.locator('.retention-cell.not_yet > .retention-status').first()).toBeVisible();
   expect(bodies[0]).toEqual({ session_id: expect.any(String) });
   expect(accepts[0]).toBe('application/vnd.adlytics.presentation-v2+json');
+  // R2-11: at 1440 px the three served end labels show and none runs past the curve's card.
+  await page.setViewportSize({ height: 900, width: 1440 });
+  const ends = await page.locator('.retention-curve').first().evaluate((card) => {
+    const edge = card.getBoundingClientRect().right;
+    return [...card.querySelectorAll('.end-labels text')].map((label) => label.getBoundingClientRect()).filter((box) => box.width > 0).map((box) => box.right <= edge);
+  });
+  expect(ends).toEqual([true, true, true]);
 
   const screenshotDir = process.env.UI_SCREENSHOT_DIR;
   const axeClean = async () => {
@@ -526,7 +535,10 @@ test('/audiences/ renders paid-unavailable, paid, DSP and campaign-reason states
   const response = await page.goto('/audiences/');
   expect(response?.ok()).toBe(true);
   await expect(page.getByRole('heading', { level: 1, name: 'Audiences' })).toBeVisible();
-  await expect(page.getByText('Showing September 2026 (Latest measured month).')).toBeVisible();
+  // The page's one scope bar names the month (R2-3); the view no longer repeats it.
+  const monthScope = page.getByRole('region', { name: 'Period and scope' }).locator('.scope-win');
+  await expect(monthScope.locator('.scope-label')).toHaveText('Latest measured month');
+  await expect(monthScope.locator('.scope-text')).toHaveText('September 2026');
   await expect(page.getByRole('radio', { name: 'DSP-exposed buyers only' })).toBeChecked();
   await expect(page.getByRole('radio', { name: 'New-to-brand buyers' })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Window' })).toHaveCount(0);
@@ -604,7 +616,6 @@ test('/audiences/ renders paid-unavailable, paid, DSP and campaign-reason states
   fixture.starter_questions = [];
   ((fixture.markets as Record<string, unknown>[])[0]!).outcome = 'insufficient';
   await page.reload();
-  const monthScope = page.getByText('Showing September 2026 (Latest measured month).');
   const campaignSection = page.getByRole('heading', { name: 'DSP campaigns by segment' }).locator('..');
   await expect(monthScope).toBeVisible();
   await expect(campaignSection).toBeVisible();
@@ -1069,8 +1080,9 @@ test('/demand-forecast/ a pop-up shifted at a wide width and left open stays ins
   await page.setViewportSize({ height: 900, width: 1440 });
   await page.goto('/demand-forecast/?asin=B0FIXTUR01');
   await expect(page.locator('h1')).toHaveText('Fictional product 1');
-  const panel = page.locator('.tile .k .infotip-panel').first();
-  await page.locator('.tile .k .infotip-btn').first().click();
+  // The last of the four tiles on the even grid: its term sits nearest the column's right edge.
+  const panel = page.locator('.tile .k .infotip-panel').last();
+  await page.locator('.tile .k .infotip-btn').last().click();
   await expect(panel).toBeVisible();
   // The precondition: at this width the panel had to shift to stay inside the column.
   expect(await panel.evaluate((node) => (node as HTMLElement).style.transform)).not.toBe('');
@@ -1124,11 +1136,12 @@ test('/demand-forecast/ an open pop-up is placed again by the next render after 
   await page.setViewportSize({ height: 900, width: 1440 });
   await page.goto('/demand-forecast/?asin=B0FIXTUR01');
   await expect(page.locator('h1')).toHaveText('Fictional product 1');
-  const panel = page.locator('.tile .k .infotip-panel').first();
-  await page.locator('.tile .k .infotip-btn').first().click();
+  // The last of the four tiles on the even grid, whose panel is already shifted against the column's right edge.
+  const panel = page.locator('.tile .k .infotip-panel').last();
+  await page.locator('.tile .k .infotip-btn').last().click();
   await expect(panel).toBeVisible();
   expect(await panelInsideColumn(page, '.tile .k .infotip-panel:not([hidden])')).toBe(true);
-  // A reflow moves the term 150 px left without resizing the column or the panel, which no
+  // A reflow moves the term 150 px right without resizing the column or the panel, which no
   // observer reports (a re-measured table column does this to a header's term). The column's
   // height is held, so the shorter 4-week view below doesn't resize it either.
   await page.evaluate(() => {
@@ -1137,8 +1150,8 @@ test('/demand-forecast/ an open pop-up is placed again by the next render after 
   });
   await page.evaluate(() => new Promise((resolve) => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
   await page.evaluate(() => {
-    const tile = document.querySelector('.tile');
-    if (tile instanceof HTMLElement) { tile.style.position = 'relative'; tile.style.left = '-150px'; }
+    const tile = [...document.querySelectorAll('.tile')].at(-1);
+    if (tile instanceof HTMLElement) { tile.style.position = 'relative'; tile.style.left = '150px'; }
   });
   expect(await panelInsideColumn(page, '.tile .k .infotip-panel:not([hidden])')).toBe(false);
   // The next render, a week view chosen by keyboard so the pop-up stays open, places it again.
@@ -1253,4 +1266,181 @@ test('/demand-forecast/ Back, Forward, a fresh link, a reload and the tab link k
   await page.goto('/demand-forecast/?asin=B0FIXTUR01&view=all');
   await expect(page.getByText("This forecast link isn't valid.")).toBeVisible();
   expect(await search()).toBe('');
+});
+
+/* ---------- Redesign gate (design-system 390 px gate, R2-10) ---------- */
+
+const REDESIGN_PAGES = [
+  { h1: 'Growth check', path: '/' },
+  { h1: 'Campaigns', path: '/campaigns/' },
+  { h1: 'Retail health', path: '/retail-health/' },
+  { h1: 'Demand forecast', path: '/demand-forecast/' },
+] as const;
+/**
+ * Retail health with one unnamed product (its served title equals its ASIN, as dev serves it), so
+ * the product table's name pop-up renders and the axe run covers it (B9).
+ */
+function retailHealthWithUnnamedProduct(): Record<string, unknown> {
+  const fixture = structuredClone(retailHealth) as unknown as { page: { artifact: { rows: { child_asin: string; title: string }[] } } };
+  const row = fixture.page.artifact.rows[1]!;
+  row.title = row.child_asin;
+  return fixture as unknown as Record<string, unknown>;
+}
+const REDESIGN_SOURCES: Record<string, Record<string, unknown>> = {
+  campaigns: campaignsAll,
+  'new-customers': newCustomersRolling,
+  'retail-health': retailHealthWithUnnamedProduct(),
+  scorecard: scorecardWeekly,
+};
+/** Route each redesign page's presentation request to its served fixture. */
+async function mockRedesignSources(page: Page): Promise<void> {
+  await mockAuthenticatedV2(page);
+  // Registered after the catch-all, so Playwright tries it first: each page reads its served fixture.
+  await page.route('**/api/presentation/*', (route) => {
+    const source = REDESIGN_SOURCES[new URL(route.request().url()).pathname.split('/').at(-1) ?? ''];
+    if (source === undefined) return route.fallback();
+    const sessionId = sessionOf(route.request().postDataJSON());
+    return route.fulfill({ body: JSON.stringify({ ...source, session_id: sessionId }), contentType: 'application/json', status: 200 });
+  });
+  await mockForecast(page);
+}
+
+test('redesign shell reflows at 390 px and is axe-clean', async ({ page }) => {
+  test.setTimeout(120_000);
+  await mockRedesignSources(page);
+  await page.addInitScript(() => { localStorage.setItem('adlytics.chat-open', 'false'); });
+  for (const { h1, path } of REDESIGN_PAGES) {
+    await page.setViewportSize({ height: 900, width: 1440 });
+    expect((await page.goto(path))?.ok()).toBe(true);
+    await expect(page.getByRole('heading', { level: 1, name: h1 })).toBeVisible();
+    // Served content, not a loading or error state: no busy region, no skeleton window text, no alert.
+    await expect(page.locator('.scope-bar')).toHaveCount(1);
+    await expect(page.locator('.scope-bar .scope-skel')).toHaveCount(0);
+    await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
+    await expect(page.locator('main [role="alert"]')).toHaveCount(0);
+    for (const width of [1440, 390] as const) {
+      await page.setViewportSize({ height: 900, width });
+      for (const theme of ['light', 'dark'] as const) {
+        await page.locator('html').evaluate((element, next) => { element.dataset.theme = next; }, theme);
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        const results = await new AxeBuilder({ page }).options({ rules: { 'color-contrast': { enabled: true } } }).analyze();
+        expect(results.violations, `${path} ${width} px ${theme}`).toEqual([]);
+      }
+      const overflow = await page.evaluate(() => {
+        const root = document.documentElement;
+        const content = document.querySelector('.content');
+        const bar = document.querySelector('.scope-bar');
+        const box = bar?.getBoundingClientRect();
+        // Pop-up panels and visually hidden text are out of flow; every painted in-flow child stays in the bar.
+        const outside = bar === null || box === undefined ? ['no scope bar'] : [...bar.querySelectorAll('*')].filter((child) => {
+          const rect = child.getBoundingClientRect();
+          if (rect.width === 0 && rect.height === 0) return false;
+          if (getComputedStyle(child).position === 'absolute') return false;
+          return rect.left < box.left - 0.5 || rect.right > box.right + 0.5;
+        }).map((child) => `${child.tagName.toLowerCase()}.${[...child.classList].join('.')}`);
+        // B9: a stacked bar and its left part are no taller than their children, their gaps and
+        // padding, so no flex basis turns into a blank band (the 390 px gap the live proof found).
+        const slack = (element: Element | null): number => {
+          if (element === null) return 0;
+          const style = getComputedStyle(element);
+          if (style.flexDirection !== 'column') return 0;
+          const kids = [...element.children].filter((child) => {
+            const rect = child.getBoundingClientRect();
+            return rect.height > 0 && getComputedStyle(child).position !== 'absolute';
+          });
+          const gap = Number.parseFloat(style.rowGap) || 0;
+          const inner = kids.reduce((sum, child) => sum + child.getBoundingClientRect().height, 0) + gap * Math.max(0, kids.length - 1);
+          const frame = ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'].reduce((sum, key) => sum + (Number.parseFloat(style[key as 'paddingTop']) || 0), 0);
+          return Math.round(element.getBoundingClientRect().height - inner - frame);
+        };
+        return {
+          content: content === null ? null : content.scrollWidth <= content.clientWidth,
+          document: root.scrollWidth <= root.clientWidth,
+          outside,
+          slack: Math.max(slack(bar), slack(bar?.querySelector('.scope-left') ?? null)) <= 4,
+        };
+      });
+      expect(overflow, `${path} ${width} px`).toEqual({ content: true, document: true, outside: [], slack: true });
+    }
+  }
+});
+
+/**
+ * R2-10 keyboard reach (B8): Tab walks the shell, the page actions, the scope bar and a chart plot,
+ * and every stop shows a visible focus indicator; the account menu opens from the keyboard and
+ * Escape returns focus; a chart plot reads its points with the arrow keys; an insight dialog
+ * opens with Enter and Escape returns focus to its opener.
+ */
+test('redesign keyboard walk reaches the shell, scope bar, menu, chart and dialog with visible focus', async ({ page }) => {
+  test.setTimeout(120_000);
+  await mockRedesignSources(page);
+  await page.addInitScript(() => { localStorage.setItem('adlytics.chat-open', 'false'); });
+  await page.setViewportSize({ height: 900, width: 1440 });
+  expect((await page.goto('/'))?.ok()).toBe(true);
+  await expect(page.getByRole('heading', { level: 1, name: 'Growth check' })).toBeVisible();
+  await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
+  const stops: { readonly name: string; readonly visible: boolean }[] = [];
+  for (let index = 0; index < 60; index += 1) {
+    await page.keyboard.press('Tab');
+    const stop = await page.evaluate(() => {
+      const active = document.activeElement as HTMLElement | null;
+      if (active === null || active === document.body) return null;
+      const style = getComputedStyle(active);
+      // The browser's own ring (outline-style auto) or a styled outline or shadow.
+      const ring = style.outlineStyle === 'auto' || (style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) > 0) || style.boxShadow !== 'none';
+      const name = active.getAttribute('aria-label') ?? active.textContent?.trim().slice(0, 40) ?? active.tagName;
+      return { name: `${active.tagName.toLowerCase()}${active.className === '' ? '' : `.${String(active.className).split(' ')[0]}`} ${name}`, visible: ring };
+    });
+    if (stop !== null) stops.push(stop);
+  }
+  const names = stops.map((stop) => stop.name);
+  // The walk reaches the shell, the page actions, the scope bar and a chart plot.
+  for (const reach of [/Skip to main content/, /Account/, /Copy reference/, /Ask about this page/, /^div\.plot /]) {
+    expect(names.some((name) => reach.test(name)), `Tab reaches ${reach}`).toBe(true);
+  }
+  expect(stops.filter((stop) => !stop.visible).map((stop) => stop.name), 'every focus stop shows a focus indicator').toEqual([]);
+  // The account menu: Enter opens it with focus inside, Escape closes it and returns focus.
+  const account = page.getByRole('button', { name: 'Account' });
+  await account.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('menu', { name: 'Account' })).toBeVisible();
+  expect(await page.evaluate(() => document.activeElement?.getAttribute('role'))).toBe('menuitem');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu', { name: 'Account' })).toHaveCount(0);
+  await expect(account).toBeFocused();
+  // A chart plot is one tab stop whose arrow keys move a read-out; Escape hides it.
+  const plot = page.locator('.plot[role="group"]').first();
+  await plot.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(plot.locator('.readout')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(plot.locator('.readout')).toHaveCount(0);
+  // The scope bar's window control: Tab reaches the checked option, and its ring is drawn on the
+  // option itself, because the radio inside it is transparent.
+  expect((await page.goto('/new-customers/'))?.ok()).toBe(true);
+  await expect(page.getByRole('heading', { level: 1, name: 'New customers' })).toBeVisible();
+  await page.getByRole('button', { name: 'Ask about this page' }).focus();
+  let onRadio = false;
+  for (let index = 0; index < 20 && !onRadio; index += 1) {
+    await page.keyboard.press('Tab');
+    onRadio = await page.evaluate(() => (document.activeElement as HTMLInputElement | null)?.type === 'radio');
+  }
+  expect(onRadio, 'Tab reaches the window control').toBe(true);
+  expect(await page.evaluate(() => {
+    const option = document.activeElement?.closest('.seg-opt');
+    if (option === null || option === undefined || !option.matches(':has(input:focus-visible)')) return false;
+    const style = getComputedStyle(option);
+    return style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) > 0;
+  }), 'the focused window option shows its ring').toBe(true);
+  // An insight dialog opens from the keyboard and returns focus to its opener on Escape.
+  expect((await page.goto('/retail-health/'))?.ok()).toBe(true);
+  await expect(page.getByRole('heading', { level: 1, name: 'Retail health' })).toBeVisible();
+  const opener = page.getByRole('button', { name: /^Read more/ }).first();
+  await opener.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  expect(await page.evaluate(() => document.activeElement?.closest('[role="dialog"]') !== null)).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(opener).toBeFocused();
 });

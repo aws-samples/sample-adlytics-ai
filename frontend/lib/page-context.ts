@@ -16,7 +16,7 @@ const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{6})?\+00:00$/;
 export interface PageContextV1 {
   /** The response's `artifact_revision`: the only thing a turn sends. */
   readonly reference: string;
-  /** The chip text, "Using this page: {label}". */
+  /** The chip text, "Answers use: {label}". */
   readonly label: string;
   /** ISO 8601 UTC; past it, the page refreshes before a turn sends. */
   readonly expires_at: string;

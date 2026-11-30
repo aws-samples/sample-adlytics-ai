@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import { test } from 'vitest';
 
-import { CampaignPortfolioV2View, DetailBandTitle } from '../components/CampaignPortfolioV2View';
+import { CampaignPortfolioV2View, DetailScopeLead, detailScope } from '../components/CampaignPortfolioV2View';
 import { PageAbsence } from '@/components/PageAbsence';
+import { scopeWindowText } from '@/components/ScopeBar';
 import { campaignRouteAdapter } from '../components/CampaignRouteAdapter';
 import {
   campaignDeliverySlots,
@@ -671,7 +672,7 @@ test('Estate reach renders served pagination state and refuses to page past the 
     />,
   );
 
-  assert.ok(screen.getByText(/Rows 1–1 of 1 · sorted by ad spend, descending/));
+  assert.ok(screen.getByText(/Rows 1–1 of 1 · sorted by ad spend, highest first/));
   assert.ok(screen.getByText('Page 1 of 1'));
   const previous = screen.getByRole('button', { name: 'Previous 10 rows' });
   const next = screen.getByRole('button', { name: 'Next 10 rows' });
@@ -837,8 +838,7 @@ test('The campaign switcher swaps in-segment neighbors without a segment request
   const opened: string[] = [];
   const segments: number[] = [];
   render(
-    <DetailBandTitle
-      detail={commandCenterDetail()}
+    <DetailScopeLead
       switcher={{
         command: parent.rows[1]!.capability,
         onSegment: (_sort, segment) => { segments.push(segment); },
@@ -848,8 +848,12 @@ test('The campaign switcher swaps in-segment neighbors without a segment request
     />,
   );
 
-  // The position readout names its ordering.
-  assert.ok(screen.getByText(/Campaign command center · 2 of 62 by ad spend/));
+  // The header row's position readout names the served channel option and its ordering (design §6.3).
+  const optionLabel = parent.channel_filter.options.find((option) => option.filter_id === parent.channel_filter.selected)?.label;
+  const readout = document.querySelector('.detail-switch .current')?.textContent ?? '';
+  assert.equal(readout, `Campaign 2 of 62 in ${optionLabel} by ad spend`);
+  assert.equal(document.querySelector('.detail-switch .next-name')?.textContent ?? '', 'Next: Fictional campaign 3');
+  assert.equal(screen.queryByText(/Campaign command center/) === null, true);
   await user.click(screen.getByRole('button', { name: 'Next campaign by ad spend: Fictional campaign 3' }));
   await user.click(screen.getByRole('button', { name: 'Previous campaign by ad spend: Fictional campaign 1' }));
   assert.deepEqual(opened, [
@@ -864,8 +868,7 @@ test('A switcher boundary crossing fetches the sibling segment, then opens the t
   const parent = pagedArtifact(50, 0);
   const segments: number[] = [];
   const view = render(
-    <DetailBandTitle
-      detail={commandCenterDetail()}
+    <DetailScopeLead
       switcher={{
         command: parent.rows[49]!.capability,
         onSegment: (_sort, segment) => { segments.push(segment); },
@@ -900,8 +903,7 @@ test('The switcher jump field lands on a roster match in the canonical ordering'
   const opened: string[] = [];
   const segments: number[] = [];
   render(
-    <DetailBandTitle
-      detail={commandCenterDetail()}
+    <DetailScopeLead
       switcher={{
         command: parent.rows[0]!.capability,
         onSegment: (_sort, segment) => { segments.push(segment); },
@@ -926,7 +928,7 @@ test('An insight card opens the insight dialog; Escape returns focus to the open
   } as CampaignPortfolioArtifact;
   portfolioView(artifact);
 
-  const opener = screen.getByRole('button', { name: 'Open the insight view for divergence' });
+  const opener = screen.getByRole('button', { name: 'Read more about divergence' });
   await user.click(opener);
   const dialog = screen.getByRole('dialog');
   assert.ok(screen.getByRole('heading', { level: 2, name: 'Divergence' }));
@@ -941,13 +943,21 @@ test('An insight card opens the insight dialog; Escape returns focus to the open
   assert.equal(document.activeElement, opener);
 });
 
-test('The detail title band with the switcher mounted is axe-clean', async () => {
+test('An open campaign\'s scope bar reads its served window and prior and its identity pills', () => {
+  const detail = commandCenterDetail();
+  const scope = detailScope(detail);
+  assert.equal(scope.windowText, scopeWindowText(detail.period, detail.prior_period));
+  const view = render(<>{scope.pills}</>);
+  assert.deepEqual([...view.container.querySelectorAll('.pill')].map((pill) => pill.textContent), [
+    detail.selection.platform, detail.selection.marketplace, detail.selection.channel,
+  ]);
+});
+test('The detail scope lead with the switcher mounted is axe-clean', async () => {
   const axe = await import('axe-core');
   const parent = pagedArtifact(3, 0);
   const view = render(
-    <div className="band-title">
-      <DetailBandTitle
-        detail={commandCenterDetail()}
+    <div>
+      <DetailScopeLead
         switcher={{
           command: parent.rows[1]!.capability,
           onSegment: () => undefined,
@@ -999,7 +1009,7 @@ test('A landing hint past its TTL is refused: the arriving table starts on its f
   }
 });
 
-test('A campaign tile shows the two-place display value while its exact table keeps four places', () => {
+test('A campaign tile shows the total in whole units (S5) while its exact table keeps four places', () => {
   const detail = commandCenterDetail(days.map(() => '75459.6400'), days.map(() => '1.0000')) as unknown as {
     summary: { spend: Record<string, unknown> };
   };
@@ -1015,8 +1025,8 @@ test('A campaign tile shows the two-place display value while its exact table ke
     />,
   );
   const spendTile = Array.from(view.container.querySelectorAll('.detail-tiles .tile'))
-    .find((tile) => tile.querySelector('.k')?.textContent === 'Ad spend');
-  assert.equal(spendTile?.querySelector('.v')?.textContent, '75,459.64 USD');
+    .find((tile) => tile.querySelector('.k .t-l')?.textContent === 'Ad spend');
+  assert.equal(spendTile?.querySelector('.v')?.textContent, '75,460 USD');
   // The exact-values disclosure is unchanged: the served series at its own four places.
   assert.ok(view.container.querySelector('.campaign-command-center details.exact')?.textContent?.includes('75,459.6400 USD'));
 });
@@ -1134,19 +1144,21 @@ function missingSpendDayPayload(): Record<string, unknown> {
 test('A missing day withholds the change on the tile and row, names the covered days and opens the coverage sheet', async () => {
   const user = (await import('@testing-library/user-event')).default.setup();
   const view = portfolioView(parseCampaignPortfolioArtifact(missingSpendDayPayload()));
-  const spendTile = [...view.container.querySelectorAll('.tiles .tile')].find((tile) => tile.querySelector('.k')?.textContent === 'Ad spend')!;
+  const spendTile = [...view.container.querySelectorAll('.tiles .tile')].find((tile) => tile.querySelector('.k .t-l')?.textContent === 'Ad spend')!;
   // The figure shows over the days that arrived; its change is withheld, never zero or hidden.
   assert.ok(spendTile.textContent?.includes('1 day not yet sent.'));
-  assert.equal(spendTile.querySelector('.basis')?.textContent, '6 of 7 days');
+  // The tile's basis names the served channel option; the covered days follow it.
+  assert.deepEqual([...spendTile.querySelectorAll('.basis')].map((node) => node.textContent), ['Sponsored Products', '6 of 7 days']);
   assert.equal(spendTile.querySelector('.chg'), null);
   // The absence line reads after the basis, outside the chip slot, as the mockup does.
   const absence = spendTile.querySelector('.tile-absence')!;
   assert.ok(absence.textContent?.startsWith('1 day not yet sent.'));
   assert.ok((spendTile.querySelector('.basis')!.compareDocumentPosition(absence) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0);
   assert.equal(spendTile.querySelector('.row .chg-absent'), null);
-  const purchasesTile = [...view.container.querySelectorAll('.tiles .tile')].find((tile) => tile.querySelector('.k')?.textContent === 'Attributed purchases')!;
+  const purchasesTile = [...view.container.querySelectorAll('.tiles .tile')].find((tile) => tile.querySelector('.k .t-l')?.textContent === 'Attributed purchases')!;
   assert.ok(purchasesTile.querySelector('.chg'));
-  assert.equal(purchasesTile.querySelector('.basis'), null);
+  // A complete figure has only its channel basis, no covered-days line.
+  assert.deepEqual([...purchasesTile.querySelectorAll('.basis')].map((node) => node.textContent), ['Sponsored Products']);
   // Each "See why" names its figure, unique on the page (M5-12).
   const names = screen.getAllByRole('button', { name: /^See why: / }).map((button) => button.getAttribute('aria-label'));
   assert.deepEqual(names, ['See why: Ad spend', 'See why: Ad spend, Fictional campaign']);

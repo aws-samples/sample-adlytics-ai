@@ -6,6 +6,7 @@ import { PresentationRequestError, PresentationResponseError, type PresentationE
 import { fetchRetentionPresentationV2, type RetentionPresentation } from '@/lib/presentation-v2';
 import { RetentionView } from './RetentionView';
 import type { V2RouteAdapter, V2RouteUrlState } from './PresentationV2RouteController';
+import { TemplateSkeleton } from './StatePanels';
 
 type RetentionIntent = string | null;
 /** Retention serves only its latest vintage and rejects every query string before any fetch. */
@@ -22,10 +23,8 @@ function pageIssueClass(error: unknown): PresentationErrorClass {
 /** The parent a page-level absence carries (ADR-139). */
 type RetentionAbsence = Extract<RetentionPresentation, { readonly kind: 'window_unavailable' }>;
 export const retentionRouteAdapter: V2RouteAdapter<RetentionPresentation, never, never, RetentionIntent, RetentionAbsence> = {
-  // ia §8.1 page-level absence: no scope band; the server's text (temporal contract rule 3).
+  // ia §8.1 page-level absence: no scope bar; the server's text (temporal contract rule 3).
   absence: (parent) => ({ message: parent.message, title: bindingByRoute.retention.display_name }),
-  bandTitle: () => null,
-  bandTitleLoading: () => null,
   initialParentIntent: null,
   loadParent: (session, _selection, signal, invalid) => invalid === null
     ? fetchRetentionPresentationV2(session, signal)
@@ -36,8 +35,11 @@ export const retentionRouteAdapter: V2RouteAdapter<RetentionPresentation, never,
     if (state.kind !== 'parent_ready' || state.parent.kind !== 'parent') return null;
     return <RetentionView artifact={state.parent.artifact} />;
   },
-  renderLoading: () => <div className="retention-view" role="status" aria-label="Loading Retention"><div className="section"><span className="skel h-chart" /></div></div>,
+  renderLoading: () => <TemplateSkeleton className="retention-view" tab="Retention" tiles={0} />,
   route: 'retention',
+  // The served vintage label is the scope bar's text (controlScope); no pills or filters.
+  scope: () => null,
+  scopeLoading: () => null,
   temporal: (parent) => parent.temporal,
   url: retentionUrlState,
   windowUnavailable: (parent): parent is RetentionAbsence => parent.kind === 'window_unavailable',

@@ -18,6 +18,8 @@ const PATHS = {
   close: <path d="M6 6l12 12M18 6 6 18" />,
   theme: <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" />,
   signout: <path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" />,
+  // The account menu's button (S4).
+  account: <><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4 4.2-6 8-6s7 2 8 6" /></>,
   // Assistant width (WCAG 2.2 SC 2.5.7): outward chevrons widen, inward chevrons narrow.
   wider: <path d="M8 7l-5 5 5 5M16 7l5 5-5 5" />,
   narrower: <path d="M3 7l5 5-5 5M21 7l-5 5 5 5" />,
@@ -25,10 +27,24 @@ const PATHS = {
   up: <path d="M12 19V5M6 11l6-6 6 6" />,
   down: <path d="M12 5v14M6 13l6 6 6-6" />,
   flat: <path d="M5 12h14" />,
+  sort: <path d="M8 9l4-4 4 4M8 15l4 4 4-4" />,
   // "Back to …" from a detail open in place (ia §7.3a item 1).
   back: <path d="M15 6l-6 6 6 6" />,
+  // A stat tile that opens its focus view shows this on hover and focus (design-system §5.3).
+  open: <path d="M9 6l6 6-6 6" />,
   // An info pop-up's button (InfoTip).
   info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5.5M12 7.5v.01" /></>,
+  // State panels (design §5.10, §5.12): warning, not authorized, not found.
+  warn: <><path d="M12 3 2 20h20z" /><path d="M12 10v4.5M12 17.5v.01" /></>,
+  lock: <><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
+  map: <><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z" /><path d="M9 4v14M15 6v14" /></>,
+  // The assistant's starter questions and Send (design §5, W10).
+  ask: <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" />,
+  send: <path d="M4 12 20 4l-6 16-2.5-6.5z" />,
+  // A search field's leading icon (design §5.4).
+  search: <><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4.5 4.5" /></>,
+  // The page header's Copy reference action (design §4.2 item 1).
+  copy: <><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" /></>,
 } satisfies Record<string, ReactNode>;
 
 export type IconName = keyof typeof PATHS;

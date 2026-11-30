@@ -6,12 +6,17 @@ import { AnswerSentence } from './AnswerSentence';
 import { PAID_FEATURE_NEXT_STEP } from './PageAbsence';
 import { displayFigure, formatCount } from '@/lib/exact-format';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { AUD_CAMPAIGN_GONE, AUD_PAGE_REVISION_CHANGED, CampaignCombobox, Pager, PartFailed, takeAudiencesResume, useIndexShards, usePart } from './AudiencesParts';
+import { AUD_CAMPAIGN_GONE, AUD_PAGE_REVISION_CHANGED, CampaignCombobox, PartFailed, takeAudiencesResume, useIndexShards, usePart } from './AudiencesParts';
+import { EvenGrid } from './EvenGrid';
+import { Icon } from './Icon';
+import { INSIGHT_TAG_LABELS } from '@/lib/glossary';
+import { Pager } from './Pager';
 
 import type { AudienceShare, AudienceCampaignPage, AudienceProfilePage, AudienceRow, AudienceUnavailableRow, CampaignIndexEntry } from '@/lib/audiences';
 import type { AudienceDelivery, AudienceMarket, AudienceProfileArtifact, AudienceSegmentNames, AudienceView, AudienceViewId } from '@/lib/audiences';
 import type { AudiencesResume, PartContext } from './AudiencesParts';
 import { DataTable, DtBody, DtCell, DtColumn, DtHead, DtRow, DtRowHeader } from './DataTable';
+import type { ScopeParts } from './ScopeBar';
 
 /** UI refresh 3.4 (readout A.6): who acts on a segment, in the mockup's words. */
 export const AUDIENCES_ACTIVATE_LINE = "You can build a similar audience in your own tools. Adlytics doesn't create or activate audiences.";
@@ -26,6 +31,8 @@ function SegmentName({ row }: { readonly row: AudienceSegmentNames }) {
 
 const metricLabels = (buyerMode: 'all' | 'new') => [buyerMode === 'all' ? 'Share of buyers' : 'New-to-brand buyers', 'Share of reached shoppers', 'Index'] as const;
 
+/** An unavailable segment's other cells (design §5.5). */
+export const AUDIENCES_NOT_AVAILABLE = 'Not available';
 /**
  * The one renderer for a segment the server marks not_available, in the roster or as a gap:
  * its reason once, verbatim, in the first metric cell, and in every other metric cell a
@@ -41,7 +48,8 @@ function UnavailableSegmentRow({ buyerMode, reason, row }: {
   return <DtRow className="na-row">
     <DtRowHeader><SegmentName row={row} /></DtRowHeader>
     <DtCell label={first}><span id={reasonId}>{reason}</span></DtCell>
-    {rest.map((label) => <DtCell aria-describedby={reasonId} key={label} label={label}><span aria-hidden="true">—</span></DtCell>)}
+    {/* §5.5: every other cell reads "Not available", never a bare dash, described by the reason. */}
+    {rest.map((label) => <DtCell aria-describedby={reasonId} key={label} label={label}><span className="reason">{AUDIENCES_NOT_AVAILABLE}</span></DtCell>)}
   </DtRow>;
 }
 
@@ -130,14 +138,15 @@ function SegmentTable({ announce, buyerMode, delivery, view, parts, resumePage }
 function Insights({ deliveries }: { readonly deliveries: readonly AudienceDelivery[] }) {
   return <section className="section audience-insights" aria-labelledby="audience-insights-heading">
     <h2 id="audience-insights-heading">Insights</h2>
-    <div className="insights">{deliveries.map((delivery) => {
+    <EvenGrid kind="cards" className="insights">{deliveries.map((delivery) => {
       const slot = delivery.insights[0]!;
       return <article className="insight" key={delivery.profile_path}>
-        <span className="kind">Over-index · {delivery.label}</span>
+        {/* Design §5.14: a sentence-case badge, "Reading" for a written finding. */}
+        <div className="purpose"><span className="kind">Over-index · {delivery.label}</span><span className={slot.state === 'filled' ? `tag ${slot.output_class}` : 'tag quiet'}>{slot.state === 'filled' ? INSIGHT_TAG_LABELS[slot.output_class] : 'Nothing noteworthy'}</span></div>
         <p>{slot.text ?? slot.absence_reason}</p>
         {slot.evidence_line === null ? null : <p className="footnote">{slot.evidence_line}</p>}
       </article>;
-    })}</div>
+    })}</EvenGrid>
   </section>;
 }
 
@@ -267,8 +276,14 @@ function Evidence({ artifact }: { readonly artifact: AudienceProfileArtifact }) 
   return <section className="section audience-evidence" aria-labelledby="audience-evidence-heading"><h2 id="audience-evidence-heading">Evidence status</h2>{artifact.evidence_status.slots.map((slot) => <article key={slot.slot_label}><h3>{slot.slot_label}</h3><p>{slot.role_label}</p><p>{slot.reason_text}</p>{slot.recovery_text === null ? null : <p>{slot.recovery_text}</p>}</article>)}</section>;
 }
 
-function MonthScope({ artifact }: { readonly artifact: AudienceProfileArtifact }) {
-  return <p className="scope-band">Showing {artifact.month.label} (Latest measured month).</p>;
+/**
+ * The scope bar names the one served month (R2-3). A profile absence with no campaign evidence
+ * shows only its callout, so it names no month.
+ */
+export function audiencesScope(artifact: AudienceProfileArtifact): ScopeParts | null {
+  const campaigns = artifact.markets[0].campaign_audiences;
+  if (artifact.markets[0].outcome !== 'complete' && campaigns.campaign_count === 0 && campaigns.refused_text === null) return null;
+  return { label: 'Latest measured month', windowText: artifact.month.label };
 }
 
 function Outcome({ artifact, parts, resume, carried, announce, onChoose }: {
@@ -287,12 +302,15 @@ function Outcome({ artifact, parts, resume, carried, announce, onChoose }: {
   if (market.outcome !== 'complete') {
     const absence = market.views.flatMap((view) => view.deliveries).flatMap((delivery) => [delivery.period_text, delivery.total_text, delivery.insights[0]?.absence_reason]).find((value): value is string => value !== null && value !== undefined);
     // Campaign evidence is published on its own: a profile absence never hides campaign rows.
-    return <><section className="callout" role="status"><h2>Audiences</h2><p>{absence}</p></section>{campaigns.campaign_count === 0 && campaigns.refused_text === null ? null : <><MonthScope artifact={artifact} />{campaignSection}</>}</>;
+    return <><section className="callout" role="status"><h2>Audiences</h2><p>{absence}</p></section>{campaigns.campaign_count === 0 && campaigns.refused_text === null ? null : campaignSection}</>;
   }
   return <>
-    <MonthScope artifact={artifact} />
     <AnswerSentence answer={audiencesAnswer(artifact)} />
-    <p className="callout au-activate" data-slot="au-activate">{AUDIENCES_ACTIVATE_LINE}</p>
+    {/* Design §6.5: a neutral info callout, so the line can't be read as a field. */}
+    <div className="callout info au-activate" data-slot="au-activate">
+      <span className="callout-ic sm" aria-hidden="true"><Icon name="info" /></span>
+      <p>{AUDIENCES_ACTIVATE_LINE}</p>
+    </div>
     <ProfileSection announce={announce} market={market} parts={parts} resume={resume} />
     {campaignSection}
   </>;

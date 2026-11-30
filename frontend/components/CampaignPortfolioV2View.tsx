@@ -22,7 +22,7 @@ import type {
   CampaignReturnLists,
   CampaignSelectionCapability,
 } from '@/lib/campaign-attribution';
-import { formatCount, formatIsoDate, formatIsoDateRange } from '@/lib/exact-format';
+import { formatCount, formatIsoDate, formatIsoDateRange, headlineMoney } from '@/lib/exact-format';
 import type { InsightNextStep, InsightNextStepHandlers } from '@/lib/insight-next-step';
 import type { MetricFocusV4 } from '@/lib/metric-focus';
 import { bindingByRoute } from '@/lib/page-bindings';
@@ -40,12 +40,16 @@ import {
   type TemporalSelectionV1,
 } from '@/lib/presentation-v2';
 import { useOpenEntity } from './AppShell';
-import { DataTable, DtBody, DtCell, DtColumn, DtHead, DtRow, DtRowHeader } from './DataTable';
+import { DataTable, DtBody, DtCell, DtColumn, DtHead, DtRow, DtRowHeader, DtSortColumn } from './DataTable';
+import { SCOPE_CURRENT_PERIOD, scopeWindowText, type ScopeParts } from './ScopeBar';
 import { PAGE_HEADING_ID } from './Dialog';
-import { ChangeChip, ChartLegend, displayValueText, numberText, SeriesChart, type ValueKind } from './ChartPrimitives';
+import { ChangeChip, displayValueText, numberText, SeriesChart, type ValueKind } from './ChartPrimitives';
 import { seedAssistantQuestion } from './ChatPanel';
 import { CoverageBasis, CoverageProvider, FigureChange, SeeWhy, TileAbsence, TileChange, useCoverageText } from './Coverage';
+import { EvenGrid } from './EvenGrid';
+import { Icon } from './Icon';
 import { EvidenceStatusSheet } from './EvidenceStatusSheet';
+import { StatTile } from './StatTile';
 import { InsightCard, InsightNextStepControl } from './InsightCard';
 import { InsightFocusDialog, type InsightFocusSurface } from './InsightFocusDialog';
 import { MetricFocusDialog, type MetricFocusSurface } from './MetricFocusDialog';
@@ -108,8 +112,23 @@ export function PortfolioValue({ metric: metricName, value }: {
   return <>{displayValueText({ ...value, value: value.value }, value.units.kind, governedMetric(metricName))}</>;
 }
 
-/** UX sweep fix 6: the one line under All channels in place of the "Not added" tiles. */
-export const CAMPAIGNS_PICK_CHANNEL = 'Pick a channel to see its sales and return.';
+/** A tile's value (S5): a money total in whole units from its exact served value, else `PortfolioValue`. */
+function PortfolioHeadline({ metric: metricName, value }: {
+  readonly metric: CampaignPortfolioComparison['metric'];
+  readonly value: CampaignPortfolioMetricValue;
+}) {
+  if (value.value !== null && value.units.kind === 'currency' && value.units.currency_code !== null && value.display_value !== null) {
+    return <>{headlineMoney(governedMetric(metricName), value.value, value.units.currency_code, value.display_value)}</>;
+  }
+  return <PortfolioValue metric={metricName} value={value} />;
+}
+/** A detail tile's value text (S5): a money total in whole units, a per-unit price at two places. */
+function tileMetric(value: CampaignMetricValue | null, kind: ValueKind, slot: string): string {
+  if (value !== null && kind === 'currency' && value.units.currency_code !== null && value.display_value !== null) {
+    return headlineMoney(governedMetric(slot), value.value, value.units.currency_code, value.display_value);
+  }
+  return metric(value, kind, slot);
+}
 /** UI refresh 3.2: the delivery-per-channel disclosure's name. */
 export const DELIVERY_SUMMARY = 'Delivery per channel';
 /** UX sweep fix 6: the table's decision hint; the change itself happens in Amazon Ads. */
@@ -249,7 +268,7 @@ function InsightRow({ campaignSegment, campaignSort, filterId, line, nextStepHan
   return <section aria-labelledby={headingId}>
     <h2 className={line == null ? 'sr-only' : 'section-label'} id={headingId}>{title}</h2>
     {line == null ? null : <p className="section-line">{line}</p>}
-    <div className="narr-row">
+    <EvenGrid kind="cards">
       {slots.map((slot) => <InsightCard
         key={slot.id}
         nextStepHandlers={nextStepHandlers}
@@ -258,7 +277,7 @@ function InsightRow({ campaignSegment, campaignSort, filterId, line, nextStepHan
         slot={slot}
         title={insightTitle(slot.id)}
       />)}
-    </div>
+    </EvenGrid>
     {focusId !== null ? <InsightFocusDialog
       onClose={closeFocus}
       opener={origin}
@@ -326,32 +345,33 @@ function PortfolioTiles({ artifact, filterId, focus, sessionId, temporalSelectio
     neighbors: artifact.channel_view === null ? portfolioFocusMetrics : multiChannelFocusMetrics,
     window: artifact.period,
   };
+  // Each tile's basis names the served channel option the totals cover ("All channels").
+  const channelText = artifact.channel_filter.options.find((option) => option.filter_id === artifact.channel_filter.selected)?.label ?? null;
   return <>
-    <div className="tiles">
-      {artifact.totals.map((comparison) => <article className="tile" key={comparison.metric}>
-        <p className="k">{label(comparison.metric)}</p>
-        <div className="row">
-          <div>
-            <p className="v"><PortfolioValue metric={comparison.metric} value={comparison.current} /></p>
-            <p className="prior">{formatIsoDateRange(artifact.prior_period.start, artifact.prior_period.end)}: <PortfolioValue metric={comparison.metric} value={comparison.prior} /></p>
-          </div>
-          {comparable(comparison) ? <TileChange change={comparison.change} slot={comparison.metric} /> : null}
-        </div>
+    <EvenGrid kind="tiles">
+      {artifact.totals.map((comparison) => <StatTile
+        key={comparison.metric}
+        basis={channelText}
+        change={comparable(comparison) ? <TileChange change={comparison.change} slot={comparison.metric} /> : null}
+        comparison={<>Prior: <PortfolioHeadline metric={comparison.metric} value={comparison.prior} /></>}
+        label={label(comparison.metric)}
+        onOpen={(origin) => focus.open(comparison.metric as PortfolioFocusMetric, origin)}
+        openLabel={`Open the focus view for ${label(comparison.metric).toLowerCase()}`}
+        value={<PortfolioHeadline metric={comparison.metric} value={comparison.current} />}
+      >
         <CoverageBasis slot={comparison.metric} />
         {comparable(comparison) ? <TileAbsence figure={label(comparison.metric)} slot={comparison.metric} /> : null}
-        <button
-          type="button"
-          className="ask"
-          aria-haspopup="dialog"
-          onClick={(event) => focus.open(comparison.metric as PortfolioFocusMetric, event.currentTarget)}
-        >
-          Open the focus view for {label(comparison.metric).toLowerCase()}
-        </button>
-      </article>)}
-    </div>
-    {/* UX sweep fix 6 (readout A.4): an attributed total is never added across channels, so one
-        line replaces the served "Not added across channels" tiles. */}
-    {(artifact.channel_view?.not_added ?? []).length === 0 ? null : <p className="section-line" data-slot="cp-pick-channel">{CAMPAIGNS_PICK_CHANNEL}</p>}
+      </StatTile>)}
+      {/* An attributed total is never added across channels (ADR-127): each served "not added"
+          figure is an absent tile with its served words (design §6.3). */}
+      {(artifact.channel_view?.not_added ?? []).map((entry) => <StatTile
+        key={entry.metric}
+        absent={entry.reason}
+        absentValue={entry.value_text}
+        label={entry.label}
+        slot={`cp-not-added-${entry.metric}`}
+      />)}
+    </EvenGrid>
     {focusMetric !== null ? <MetricFocusDialog
       key={`portfolio-${windowText}`}
       metricId={focusMetric}
@@ -390,9 +410,6 @@ function PortfolioTrend({ artifact }: { readonly artifact: CampaignPortfolioArti
         {offered.length < 2 ? null : <div className="seg" role="group" aria-label="Portfolio trend metric">
           {offered.map((name) => <button key={name} type="button" aria-pressed={selected === name} onClick={() => setSelected(name)}>{label(name)}</button>)}
         </div>}
-        <div className="seg" role="group" aria-label="Available chart grain">
-          <button type="button" aria-pressed="true">{trend.grain[0]}</button>
-        </div>
       </div>
     </div>
     <SeriesChart
@@ -403,7 +420,6 @@ function PortfolioTrend({ artifact }: { readonly artifact: CampaignPortfolioArti
       kind={kind}
       zeroBased={kind !== 'ratio'}
     />
-    <ChartLegend prior={false} />
     {absent ? <div className="dt-legend"><span>— {NO_SPEND_DAY}.</span></div> : null}
     {artifact.channel_view === null ? null : <p className="section-line">{artifact.channel_view.trend_line}</p>}
     <details className="exact">
@@ -474,9 +490,10 @@ function clearDisplaySlice(): void {
   pendingDisplaySlice = null;
 }
 
+/** "ad spend, highest first" (design-system §5.5); the name column reads A to Z or Z to A. */
 function sortLabel(sort: CampaignPortfolioSort): string {
-  const field = sort.field === 'name' ? 'campaign name' : label(sort.field).toLowerCase();
-  return `${field}, ${sort.direction === 'asc' ? 'ascending' : 'descending'}`;
+  if (sort.field === 'name') return `campaign name, ${sort.direction === 'asc' ? 'A to Z' : 'Z to A'}`;
+  return `${label(sort.field).toLowerCase()}, ${sort.direction === 'asc' ? 'lowest first' : 'highest first'}`;
 }
 
 /** A query "Search All channels" carries across the filter change that remounts the table. */
@@ -650,7 +667,8 @@ export function FindCampaign({ artifact, filter, hinted = false, id, onFilter, o
   const none = names.kind === 'ready' && trimmed.length > 0 && matches.length === 0;
   const open = (entry: CampaignPortfolioArtifact['roster'][number]) => { setQuery(''); onOpen(entry); };
   return <div className="find-campaign">
-    <label htmlFor={id}>Find a campaign</label>
+    <label htmlFor={id} className="sr-only">Find a campaign</label>
+    <span className="search-ic" aria-hidden="true"><Icon name="search" small /></span>
     <input
       aria-activedescendant={matches.length === 0 ? undefined : `${listId}-${Math.min(active, matches.length - 1)}`}
       aria-autocomplete="list"
@@ -661,6 +679,7 @@ export function FindCampaign({ artifact, filter, hinted = false, id, onFilter, o
       id={id}
       onChange={(event) => { setQuery(event.target.value); setActive(0); }}
       onFocus={loadNames}
+      placeholder="Campaign name"
       onKeyDown={(event) => {
         if (event.key === 'ArrowDown' && matches.length > 0) { event.preventDefault(); setActive((index) => (index + 1) % matches.length); }
         if (event.key === 'ArrowUp' && matches.length > 0) { event.preventDefault(); setActive((index) => (index - 1 + matches.length) % matches.length); }
@@ -726,6 +745,7 @@ function PortfolioTable({ artifact, onFilter, onSegment, onSegmentApproach, onSe
   }, [artifact.rows, clock]);
   // A partly reported column names its covered days; a stacked "—" cell drops them (ADR-118 d5).
   const coverageText = useCoverageText();
+  const sortDirection = (field: CampaignPortfolioSort['field']) => artifact.sort.field !== field ? null : artifact.sort.direction === 'asc' ? 'ascending' as const : 'descending' as const;
   const requestSort = (field: CampaignPortfolioSort['field']) => onSort?.({ field, direction: artifact.sort.field === field && artifact.sort.direction === 'desc' ? 'asc' : 'desc' });
   const segmentSize = artifact.pagination?.segment_size ?? 50;
   // Display paging: ten rows per page, sliced from the loaded baked segment. Four of
@@ -764,6 +784,7 @@ function PortfolioTable({ artifact, onFilter, onSegment, onSegmentApproach, onSe
       onSegmentApproach?.(artifact.sort, pagination.segment_index + 1);
     }
   }, [artifact.sort, displaySlice, lastLocalSlice, onSegmentApproach, pagination]);
+  // Design §6.3: Find a campaign sits in the table card's header, beside its title.
   return <section className="panel" aria-labelledby="campaign-table-heading">
     <div className="panel-head">
       <div>
@@ -772,8 +793,7 @@ function PortfolioTable({ artifact, onFilter, onSegment, onSegmentApproach, onSe
         {artifact.channel_view === null ? <p className="footnote" data-slot="cp-sort-hint">{CAMPAIGNS_SORT_HINT}</p> : null}
         <PageFreshness end={artifact.period.end} qualifiers={artifact.rows.flatMap((row) => row.freshness_qualifiers)} />
       </div>
-    </div>
-    <div className="table-toolbar">
+      <div className="table-toolbar">
       <FindCampaign
         artifact={artifact}
         filter={artifact.channel_filter}
@@ -783,16 +803,13 @@ function PortfolioTable({ artifact, onFilter, onSegment, onSegmentApproach, onSe
         roster={roster}
         {...(onFilter === undefined ? {} : { onFilter })}
       />
+      </div>
     </div>
     <DataTable className="camp-table" title="Campaigns in this window" captionHidden>
         <DtHead><DtRow>
-          <DtColumn aria-sort={artifact.sort.field === 'name' ? artifact.sort.direction === 'asc' ? 'ascending' : 'descending' : 'none'}>
-            <button type="button" onClick={() => requestSort('name')}>Campaign</button>
-          </DtColumn>
+          <DtSortColumn direction={sortDirection('name')} onSort={() => requestSort('name')}>Campaign</DtSortColumn>
           {(['spend', 'attributed_roas', 'purchases', 'ctr'] as const).map((field) => (
-            <DtColumn className="num" key={field} basis={coverageText(field)} aria-sort={artifact.sort.field === field ? artifact.sort.direction === 'asc' ? 'ascending' : 'descending' : 'none'}>
-              <button type="button" onClick={() => requestSort(field)}>{label(field)}</button>
-            </DtColumn>
+            <DtSortColumn className="num" key={field} basis={coverageText(field)} direction={sortDirection(field)} onSort={() => requestSort(field)}>{label(field)}</DtSortColumn>
           ))}
         </DtRow></DtHead>
         <DtBody>{displayRows.map((row) => {
@@ -812,7 +829,8 @@ function PortfolioTable({ artifact, onFilter, onSegment, onSegmentApproach, onSe
               key={comparison.metric}
               label={label(comparison.metric)}
             >
-              <span><strong><PortfolioValue metric={comparison.metric} value={comparison.current} /></strong>{' '}
+              {/* §5.5: the figure on the first line, its change chip on the second. */}
+              <span className="cell2"><strong><PortfolioValue metric={comparison.metric} value={comparison.current} /></strong>
               <PortfolioChange comparison={comparison} figure={`${label(comparison.metric)}, ${campaignName(row)}`} /></span>
             </DtCell>)}
           </DtRow>;
@@ -847,7 +865,8 @@ function PortfolioTable({ artifact, onFilter, onSegment, onSegmentApproach, onSe
 export const RETURN_LISTS_COPY = {
   high: 'Highest return',
   low: 'Lowest return',
-  order: 'Attributed ROAS · in the order the server returns',
+  // F-10, R2-5: the caption names the columns and the order, so the list needs no header row.
+  order: 'Return on ad spend, then ad spend · ranked by attributed return on ad spend',
 } as const;
 
 /**
@@ -859,10 +878,10 @@ export const RETURN_LISTS_COPY = {
 function ReturnLists({ lists }: { readonly lists: CampaignReturnLists | null }) {
   if (lists === null || lists.highest.length === 0) return null;
   const list = (title: string, entries: readonly CampaignReturnEntry[], slot: string) => <section className="card section cp-return-list" aria-labelledby={`${slot}-heading`} data-slot={slot}>
-    <h3 id={`${slot}-heading`}>{title}</h3>
+    <h2 id={`${slot}-heading`}>{title}</h2>
     <p className="footnote">{RETURN_LISTS_COPY.order}</p>
     <ol>{entries.map((entry, index) => <li key={index}>
-      <span className="name">{campaignName(entry)}<span className="sub">{entry.signature.channel}</span></span>
+      <span className="name"><span className={entry.signature.effective_name === null ? 'nm unnamed' : 'nm'}>{campaignName(entry)}</span><span className="sub">{entry.signature.channel}</span></span>
       <span className="num"><strong><PortfolioValue metric="attributed_roas" value={entry.attributed_roas} /></strong></span>
       <span className="num"><PortfolioValue metric="spend" value={entry.spend} /></span>
     </li>)}</ol>
@@ -876,23 +895,29 @@ function ReturnLists({ lists }: { readonly lists: CampaignReturnLists | null }) 
 /* ---------- channel filter (ADR-127) ---------- */
 
 /**
- * The server-declared channel filter: a segmented control at two or three options and a
- * labelled "Channel" select at four or more; below a 560 px container it's always the select.
- * A change keeps focus on the control and replaces the history entry (ia §8.1).
+ * The Channel filter (ADR-127, design-system §5.4): a segmented control on a content container
+ * 1,000 px or wider when the server offers 5 options or fewer, a themed select otherwise. Both
+ * render and a container query shows one, so nothing is measured in script. A change keeps
+ * focus on the control and replaces the history entry (ia §8.1).
  */
 export function ChannelFilterControl({ filter, onChange }: {
   readonly filter: CampaignChannelFilter;
   readonly onChange: (filterId: string) => void;
 }) {
   if (filter.options.length < 2) return null;
-  const select = <label className={filter.options.length <= 3 ? 'channel-select narrow-only' : 'channel-select'}>
-    <span className="channel-label">Channel</span>
+  const segmented = filter.options.length <= CHANNEL_SEGMENT_MAX;
+  // One visible "Channel" caption over whichever control shows (design §6.3); the group and the
+  // select carry their own accessible names.
+  const caption = <span className="scope-field-l" aria-hidden="true">Channel</span>;
+  const select = <label className={segmented ? 'channel-select narrow-only' : 'channel-select'}>
+    <span className="channel-label sr-only">Channel</span>
     <select value={filter.selected} onChange={(event) => onChange(event.target.value)}>
       {filter.options.map((option) => <option key={option.filter_id} value={option.filter_id}>{option.label}</option>)}
     </select>
   </label>;
-  if (filter.options.length > 3) return select;
-  return <>
+  if (!segmented) return <div className="channel-control">{caption}{select}</div>;
+  return <div className="channel-control">
+    {caption}
     <div className="seg channel-seg wide-only" role="group" aria-label="Channel">
       {filter.options.map((option) => <button
         aria-pressed={filter.selected === option.filter_id}
@@ -902,8 +927,10 @@ export function ChannelFilterControl({ filter, onChange }: {
       >{option.label}</button>)}
     </div>
     {select}
-  </>;
+  </div>;
 }
+/** The most channel options the segmented control shows; more read as a select (§5.4). */
+const CHANNEL_SEGMENT_MAX = 5;
 
 function ChannelCell({ comparison, figure, roles, slot }: {
   readonly comparison: CampaignPortfolioComparison<'spend' | 'impressions' | 'clicks' | 'ctr' | 'cpc' | 'cpm' | 'viewable_rate'>;
@@ -1054,50 +1081,51 @@ function DetailTiles({ detail, focusSelectionReference, focusSessionId }: { read
     neighbors: campaignFocusMetrics,
     window: detail.period,
   };
-  return <>
-    <div className={deliveryInsufficient ? 'tiles detail-tiles delivery-short' : 'tiles detail-tiles'}>
-      {campaignFocusMetrics.map((metricName) => {
-        // ADR-072: an insufficient delivery renders one card that opens the status sheet,
-        // never five dead per-metric tiles.
-        if (deliveryInsufficient && deliveryFocusMetricSet.has(metricName)) return null;
-        const value = focusValue(detail, metricName);
-        if (value === null) return <article className="tile empty" key={metricName}>
-          <p className="k">{label(metricName)}</p>
-          <p className="v">Not measured for this reporting window</p>
-          <p className="prior">The server did not publish this value.</p>
-          <button type="button" className="see-why" aria-haspopup="dialog" onClick={openStatus}>
-            See why this value is missing
-          </button>
-        </article>;
-        return <article className="tile" key={metricName}>
-          <p className="k">{label(metricName)}</p>
-          <div className="row">
-            <div>
-              <p className="v">{metric(value, valueKind(metricName), metricName)}</p>
-              <p className="prior">Prior: {metric(focusValue(detail, metricName, true), valueKind(metricName), metricName)}</p>
-            </div>
-            <ChangeChip change={focusChange(detail, metricName)} />
-          </div>
-          <button
-            type="button"
-            className="ask"
-            disabled={focusSelectionReference === null}
-            aria-haspopup="dialog"
-            onClick={(event) => { origin.current = event.currentTarget; setFocusMetric(metricName); }}
-          >
-            Open the focus view for {label(metricName).toLowerCase()}
-          </button>
-        </article>;
-      })}
-      {deliveryInsufficient ? <article className="tile empty delivery-status" key="delivery-status">
-        <p className="k">Delivery evidence</p>
-        <p className="v">Not enough data for this window</p>
-        <p className="prior">Each delivery metric's status and what would fill it are one tap away.</p>
+  const tiles = <>
+    {campaignFocusMetrics.map((metricName) => {
+      // ADR-072: an insufficient delivery renders one card that opens the status sheet,
+      // never five dead per-metric tiles.
+      if (deliveryInsufficient && deliveryFocusMetricSet.has(metricName)) return null;
+      const value = focusValue(detail, metricName);
+      if (value === null) return <StatTile
+        key={metricName}
+        absent="The server did not publish this value."
+        absentValue="Not measured for this reporting window"
+        label={label(metricName)}
+      >
         <button type="button" className="see-why" aria-haspopup="dialog" onClick={openStatus}>
-          See why delivery evidence is insufficient
+          See why this value is missing
         </button>
-      </article> : null}
-    </div>
+      </StatTile>;
+      return <StatTile
+        key={metricName}
+        change={<ChangeChip change={focusChange(detail, metricName)} />}
+        comparison={`Prior: ${tileMetric(focusValue(detail, metricName, true), valueKind(metricName), metricName)}`}
+        label={label(metricName)}
+        onOpen={(source) => { origin.current = source; setFocusMetric(metricName); }}
+        openDisabled={focusSelectionReference === null}
+        openLabel={`Open the focus view for ${label(metricName).toLowerCase()}`}
+        value={tileMetric(value, valueKind(metricName), metricName)}
+      />;
+    })}
+    {deliveryInsufficient ? <StatTile
+      key="delivery-status"
+      absent="Each delivery metric's status and what would fill it are one tap away."
+      absentValue="Not enough data for this window"
+      className="delivery-status"
+      label="Delivery evidence"
+    >
+      <button type="button" className="see-why" aria-haspopup="dialog" onClick={openStatus}>
+        See why delivery evidence is insufficient
+      </button>
+    </StatTile> : null}
+  </>;
+  return <>
+    {/* Eight tiles follow the even grid (4 x 2 from 900 px); a short delivery keeps its own
+        documented rule: three outcome tiles and the full-width status card (ADR-072). */}
+    {deliveryInsufficient
+      ? <div className="tiles detail-tiles delivery-short">{tiles}</div>
+      : <EvenGrid kind="tiles" className="detail-tiles">{tiles}</EvenGrid>}
     {statusOpen ? <EvidenceStatusSheet
       onClose={closeStatus}
       opener={statusOrigin}
@@ -1199,7 +1227,6 @@ function DetailChart({ detail }: { readonly detail: CampaignAttributionDetailV2 
           prior={series.prior}
           zeroBased={valueKind(activeMetric) !== 'ratio'}
         />
-        <ChartLegend prior />
         <p className="footnote">Aligned prior values are returned by the server.</p>
         <ExactValues detail={detail} metricName={activeMetric} series={series} />
       </>}
@@ -1256,11 +1283,13 @@ function useCampaignDetailFocus(key: string): void {
 
 function CampaignDetail({ detail, focusSelectionReference, focusSessionId, onClear, scorecardStep }: { readonly detail: CampaignAttributionDetailV2; readonly focusSelectionReference: string | null; readonly focusSessionId: string; readonly onClear: () => void; readonly scorecardStep: InsightNextStep | null }) {
   const name = detail.selection.effective_name ?? 'Name unavailable';
-  // Back to campaigns sits above the h1, before the scope band (campaign-detail.html).
+  // Back to campaigns sits above the h1, before the scope bar (campaign-detail.html).
   useOpenEntity(name, onClear, 'Back to campaigns');
   useCampaignDetailFocus(rowKey(detail.selection));
   const window = formatIsoDateRange(detail.period.start, detail.period.end);
+  // Design §4.2: the tiles, then the readings.
   return <section className="campaign-command-center" aria-labelledby={PAGE_HEADING_ID}>
+    <DetailTiles detail={detail} focusSelectionReference={focusSelectionReference} focusSessionId={focusSessionId} />
     <InsightRow
       period={detail.period}
       selectionReference={focusSelectionReference}
@@ -1269,7 +1298,6 @@ function CampaignDetail({ detail, focusSelectionReference, focusSessionId, onCle
       surfaceKey="campaign-detail"
       title="Campaign insights"
     />
-    <DetailTiles detail={detail} focusSelectionReference={focusSelectionReference} focusSessionId={focusSessionId} />
     <DetailChart detail={detail} />
     <CoverageGaps detail={detail} />
     <DeliveryValues detail={detail} />
@@ -1282,7 +1310,7 @@ function CampaignDetail({ detail, focusSelectionReference, focusSessionId, onCle
   </section>;
 }
 
-/* ---------- band title + skeletons ---------- */
+/* ---------- scope bar + skeletons ---------- */
 
 function sortKeyOf(sort: CampaignPortfolioSort): string {
   return `${sort.field}:${sort.direction}`;
@@ -1357,92 +1385,89 @@ function CampaignSwitcher({ command, onSegment, onSelect, parent, roster }: Camp
     }
     openAcrossSegments(canonical, entry.position);
   };
+  // Design §6.3 (F-19): the header row reads "Campaign {n} of {total} by {order}" between 32 px
+  // previous and next buttons; the neighbours' names stay in the buttons' accessible names, and
+  // the open campaign's name is the page h1, so the row never outgrows a 390 px screen.
   return <>
-    <nav className="metric-switch" aria-label={`Switch campaign within the roster ordered by ${orderWord}`}>
+    <nav className="metric-switch detail-switch" aria-label={`Switch campaign within the roster ordered by ${orderWord}`}>
       <button
         type="button"
         disabled={position === 0}
         aria-label={prevRow === undefined ? `Previous campaign by ${orderWord}` : `Previous campaign by ${orderWord}: ${campaignName(prevRow)}`}
         onClick={() => swap(-1)}
-      ><span aria-hidden="true">‹</span></button>
-      <span>
-        {prevRow === undefined ? null : <>{campaignName(prevRow)} · </>}
-        <span className="current">{detailRowName(parent, index)}</span>
-        {nextRow === undefined ? null : <> · {campaignName(nextRow)}</>}
-      </span>
+      ><Icon name="back" small /></button>
+      <span className="current">Campaign {formatCount(String(position + 1))} of {formatCount(String(total))} in {selectedLabel(parent.channel_filter)} by {orderWord}</span>
       <button
         type="button"
         disabled={position + 1 >= total}
         aria-label={nextRow === undefined ? `Next campaign by ${orderWord}` : `Next campaign by ${orderWord}: ${campaignName(nextRow)}`}
         onClick={() => swap(1)}
-      ><span aria-hidden="true">›</span></button>
+      ><Icon name="open" small /></button>
+      {/* The next campaign's name, which the next button's accessible name already carries. */}
+      {nextRow === undefined ? null : <span className="next-name" aria-hidden="true">Next: {campaignName(nextRow)}</span>}
     </nav>
     <FindCampaign artifact={parent} filter={parent.channel_filter} id="campaign-jump" onOpen={jumpTo} roster={roster} />
   </>;
 }
 
-function detailRowName(parent: CampaignPortfolioArtifact, index: number): string {
-  const row = parent.rows[index];
-  return row === undefined ? 'Name unavailable' : campaignName(row);
-}
 
-/** Title band for an open campaign: the detail fills the surface, so the band carries its identity. */
-export function DetailBandTitle({ detail, switcher }: {
-  readonly detail: CampaignAttributionDetailV2;
-  readonly switcher?: CampaignSwitcherActions | undefined;
-}) {
-  const window = formatIsoDateRange(detail.period.start, detail.period.end);
-  const index = switcher === undefined ? null : rosterIndex(switcher.parent, switcher.command);
-  const readout = switcher === undefined || index === null
-    ? ''
-    : ` · ${(switcher.parent.pagination === null ? 0 : switcher.parent.pagination.segment_index * switcher.parent.pagination.segment_size) + index + 1} of ${formatCount(String(switcher.parent.pagination?.total_count ?? switcher.parent.rows.length))} by ${orderingWord(switcher.parent.sort)}`;
-  return <>
-    <p className="eyebrow">Campaign command center{readout}</p>
-    {/* The campaign name is the shell's h1 (ia §3.5); the band keeps the switcher. */}
-    {switcher === undefined ? null : <div className="title-row"><CampaignSwitcher {...switcher} /></div>}
-    <div className="scopes">
+/**
+ * The open campaign's header row above its scope bar: its position with previous and next, and
+ * the jump field. The campaign name is the shell's h1 (ia §3.5).
+ */
+export function DetailScopeLead({ switcher }: { readonly switcher?: CampaignSwitcherActions | undefined }) {
+  if (switcher === undefined || rosterIndex(switcher.parent, switcher.command) === null) return null;
+  return <div className="scope-lead">
+    <div className="title-row"><CampaignSwitcher {...switcher} /></div>
+  </div>;
+}
+/** An open campaign's scope bar (R2-3): its served window and prior, and its identity pills. */
+export function detailScope(detail: CampaignAttributionDetailV2, switcher?: CampaignSwitcherActions): ScopeParts {
+  return {
+    freshness: <DataThrough end={detail.period.end} />,
+    label: SCOPE_CURRENT_PERIOD,
+    lead: <DetailScopeLead switcher={switcher} />,
+    pills: <>
       <span className="pill">{detail.selection.platform}</span>
       <span className="pill">{detail.selection.marketplace}</span>
       <span className="pill">{detail.selection.channel}</span>
-      <span className="pill good">{window}</span>
-    </div>
-  </>;
+    </>,
+    windowText: scopeWindowText(detail.period, detail.prior_period),
+  };
 }
-
-export function PortfolioBandTitle({ artifact, onFilter }: {
-  readonly artifact: CampaignPortfolioArtifact | null;
-  readonly onFilter?: (filterId: string) => void;
-}) {
-  const filter = artifact?.channel_filter ?? null;
-  return <>
-    {filter === null || onFilter === undefined ? null : <div className="channel-control">
-      <ChannelFilterControl filter={filter} onChange={onFilter} />
-    </div>}
-    <div className="scopes">
-      {artifact === null
-        ? <span className="pill">Reporting window unavailable</span>
-        : <>
-          {/* Text diet (D5): the channel select already names the option; readiness shows only when absent. */}
-          <span className="pill">{formatCount(String(artifact.total_count))} {artifact.total_count === 1 ? 'campaign' : 'campaigns'}</span>
-          <span className="pill">Ad-attributed</span>
-          {artifact.outcome === 'complete' ? null : <span className="pill warn">{portfolioOutcomeCopy(artifact.outcome).status}</span>}
-        </>}
-    </div>
-  </>;
+/** The scope bar's freshness pill: the served window's last day (design §6.3). */
+function DataThrough({ end }: { readonly end: string }) {
+  return <span className="pill good" data-slot="cp-through">Data through {formatIsoDate(end)}</span>;
 }
-
-export function PortfolioBandTitleSkeleton() {
-  return <span className="skel h-line short" />;
+/** The portfolio's scope bar (R2-3): the served prior window, the count pills and the channel filter. */
+export function portfolioScope(artifact: CampaignPortfolioArtifact | null, onFilter?: (filterId: string) => void): ScopeParts {
+  if (artifact === null) return { pills: <span className="pill">Reporting window unavailable</span>, windowText: null };
+  const filter = artifact.channel_filter;
+  return {
+    filters: filter === null || onFilter === undefined ? null : <ChannelFilterControl filter={filter} onChange={onFilter} />,
+    freshness: <DataThrough end={artifact.period.end} />,
+    pills: <>
+      {/* Text diet (D5): the channel control already names the option; readiness shows only when absent. */}
+      <span className="pill">{formatCount(String(artifact.total_count))} {artifact.total_count === 1 ? 'campaign' : 'campaigns'}</span>
+      <span className="pill">Ad-attributed</span>
+      {artifact.outcome === 'complete' ? null : <span className="pill warn">{portfolioOutcomeCopy(artifact.outcome).status}</span>}
+    </>,
+    prior: artifact.prior_period,
+  };
+}
+/** The portfolio scope bar's loading parts. */
+export function portfolioScopeLoading(): ScopeParts {
+  return { pills: <span className="skel h-line short" /> };
 }
 
 export function CampaignCommandCenterSkeleton() {
   return <div role="status" aria-label="Loading campaign portfolio">
-    <div className="narr-row" aria-hidden="true">
+    <div aria-hidden="true"><EvenGrid kind="cards">
       {[0, 1, 2, 3].map((item) => <div className="narr-card" key={item}><span className="skel h-label" /><span className="skel h-line" /><span className="skel h-line short" /></div>)}
-    </div>
-    <div className="tiles" aria-hidden="true">
+    </EvenGrid></div>
+    <div aria-hidden="true"><EvenGrid kind="tiles">
       {[0, 1, 2, 3].map((item) => <div className="tile static" key={item}><span className="skel h-label" /><span className="skel h-value" /><span className="skel h-line short" /></div>)}
-    </div>
+    </EvenGrid></div>
     <div className="panel" aria-hidden="true">
       <span className="skel h-label" />
       <span className="skel h-chart" />
@@ -1453,9 +1478,9 @@ export function CampaignCommandCenterSkeleton() {
 
 function DetailSkeleton() {
   return <div role="status" aria-label="Loading campaign command center">
-    <div className="tiles detail-tiles" aria-hidden="true">
+    <div aria-hidden="true"><EvenGrid kind="tiles" className="detail-tiles">
       {[0, 1, 2, 3, 4, 5, 6, 7].map((item) => <div className="tile static" key={item}><span className="skel h-label" /><span className="skel h-value" /><span className="skel h-line short" /></div>)}
-    </div>
+    </EvenGrid></div>
     <p className="loading-note"><span className="spin" aria-hidden="true" />Loading the campaign command center…</p>
   </div>;
 }

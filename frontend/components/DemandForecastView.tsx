@@ -53,6 +53,7 @@ import { AnswerSentence } from './AnswerSentence';
 import { seedAssistantQuestion } from './ChatPanel';
 import { DataTable, DtBody, DtCell, DtColumn, DtHead, DtRow, DtRowHeader } from './DataTable';
 import { DemandForecastAsinDetail } from './DemandForecastAsinDetail';
+import { EvenGrid } from './EvenGrid';
 import {
   DEMAND_FORECAST_NO_FORECAST_TITLE,
   DEMAND_FORECAST_READ_FAILED_TEXT,
@@ -61,6 +62,7 @@ import {
   ScopeCard,
   StaleBanner,
   WeekControl,
+  weekWindowText,
   readyStatus,
   type Loaded,
 } from './DemandForecastScope';
@@ -68,6 +70,7 @@ import { SearchBox, StartSkeleton, StartView } from './DemandForecastStart';
 import { PAGE_HEADING_ID } from './Dialog';
 import { InfoTip } from './InfoTip';
 import { PageAbsence } from './PageAbsence';
+import { ScopeBar } from './ScopeBar';
 import { PageError, StateCallout } from './StatePanels';
 
 export type { Loaded } from './DemandForecastScope';
@@ -587,14 +590,15 @@ function ScopeBlock({ list, onRetryStatus, onViewWeeks, status, viewWeeks }: {
   const { horizon, provenance } = list;
   if (horizon === null || provenance === null) return null;
   return <>
-    <ScopeCard>
-      <div className="df-pills">
+    <ScopeCard
+      control={<WeekControl horizon={horizon} viewWeeks={viewWeeks} onViewWeeks={onViewWeeks}/>}
+      freshness={<FreshnessPill freshness={list.freshness} provenance={provenance} status={status} onRetryStatus={onRetryStatus}/>}
+      pills={<>
         {list.item_count === null ? null : <span className="pill">{plural(list.item_count, 'product', 'products')}</span>}
         <span className="pill">Vendor Central · ordered and shipped</span>
-        <FreshnessPill freshness={list.freshness} provenance={provenance} status={status} onRetryStatus={onRetryStatus}/>
-      </div>
-      <WeekControl horizon={horizon} viewWeeks={viewWeeks} onViewWeeks={onViewWeeks}/>
-    </ScopeCard>
+      </>}
+      windowText={weekWindowText(horizon, viewWeeks)}
+    />
     {list.freshness.state === 'stale' ? <StaleBanner freshness={list.freshness} provenance={provenance} status={readyStatus(status)}/> : null}
   </>;
 }
@@ -679,7 +683,7 @@ function ProductRegion({ asin, backLabel, detail, list, onBack, onRetry, onRetry
 function ProductSkeleton() {
   return (
     <section className="df-skeleton" aria-busy="true" aria-label="Loading the product forecast">
-      <div className="tiles detail-tiles"><span className="skel card"/><span className="skel card"/><span className="skel card"/><span className="skel card"/></div>
+      <EvenGrid kind="tiles" className="detail-tiles"><span className="skel card"/><span className="skel card"/><span className="skel card"/><span className="skel card"/></EvenGrid>
       <span className="skel h-chart"/>
       <span className="skel table"/>
     </section>
@@ -690,10 +694,11 @@ function ProductSkeleton() {
 function ListSkeleton() {
   return (
     <section className="df-skeleton" aria-busy="true" aria-label="Loading the forecast">
-      <div className="band df-scope">
-        <div className="df-pills"><span className="skel h-label"/><span className="skel h-label"/><span className="skel h-label"/></div>
-        <span className="skel df-skel-seg"/>
-      </div>
+      <ScopeBar
+        ariaLabel="Forecast scope"
+        control={<span className="skel df-skel-seg"/>}
+        pills={<><span className="skel h-label"/><span className="skel h-label"/><span className="skel h-label"/></>}
+      />
       <span className="skel h-line"/>
       <span className="skel table"/>
     </section>

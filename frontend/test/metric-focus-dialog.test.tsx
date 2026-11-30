@@ -123,6 +123,8 @@ test('the dialog renders the contract blocks: definition line, facts, drivers wi
   });
   assert.ok(dialog.querySelector('.defline'));
   assert.ok(dialog.textContent?.includes('Peak day'));
+  // F-11: the served ISO date in a fact reads in the page's date style.
+  assert.equal(dialog.querySelector('.fact .f-v')?.textContent, 'Aug 16, 2026 · 17.6 USD');
   // The share carries its basis's served suffix (MetricFocus.v3, revised 2026-10-05).
   assert.ok(dialog.textContent?.includes('54% of the overall change'));
   assert.ok(dialog.textContent?.includes('The spend increase is concentrated in one campaign.'));
@@ -145,6 +147,9 @@ test('the switcher hops metrics without closing and Escape closes', async () => 
   );
 
   await screen.findByRole('dialog');
+  // Design §5.8: the context line follows the title; the basis reads in sentence case.
+  assert.equal(document.querySelector('.dialog-head .eyebrow') === null, true);
+  assert.equal(document.querySelector('.dialog-head h2 + .dialog-ctx') !== null, true);
   await user.click(screen.getByRole('button', { name: 'Next metric' }));
   assert.deepEqual(onMetricChange.mock.calls, [['purchases']]);
   assert.equal(onClose.mock.calls.length, 0);

@@ -6,7 +6,7 @@
  * The window is fixed (the one preset all three window-bound sources declare), so the tab shows
  * no date control and keeps nothing in its URL.
  */
-import { OverviewBandTitle, OverviewSkeleton, OverviewView, type OverviewSources } from './OverviewView';
+import { OverviewSkeleton, OverviewView, overviewScope, type OverviewSources } from './OverviewView';
 import { OVERVIEW_PRESET, type OverviewSource } from '@/lib/overview';
 import { PresentationRequestError, PresentationResponseError, type PresentationErrorClass } from '@/lib/presentation';
 import {
@@ -31,6 +31,39 @@ function settled<Presentation>(result: PromiseSettledResult<Presentation>): Over
     : { issue: issueClass(result.reason), kind: 'rejected' };
 }
 
+const PENDING = { kind: 'pending' } as const;
+/**
+ * Design §5.11 (R2-2): the four requests start together and the page is published as each
+ * settles, the others still pending. Resolves once all four have settled; rejects, publishing
+ * nothing more, only when every source was rejected, which is the page error.
+ */
+function loadProgressively(session: string, signal: AbortSignal, publish: (parent: OverviewSources) => void): Promise<void> {
+  return new Promise((resolve, reject) => {
+    let sources: OverviewSources = { campaigns: PENDING, newCustomers: PENDING, retail: PENDING, scorecard: PENDING };
+    let open = 4;
+    let rejected = 0;
+    const track = <Presentation,>(request: Promise<Presentation>, place: (source: OverviewSource<Presentation>) => OverviewSources) => {
+      void request.then(
+        (presentation): OverviewSource<Presentation> => ({ kind: 'served', presentation }),
+        (error: unknown): OverviewSource<Presentation> => {
+          rejected += 1;
+          if (rejected === 4) reject(error);
+          return { issue: issueClass(error), kind: 'rejected' };
+        },
+      ).then((source) => {
+        open -= 1;
+        if (rejected === 4) return;
+        sources = place(source);
+        publish(sources);
+        if (open === 0) resolve();
+      });
+    };
+    track(fetchScorecardPresentationV2(session, PRESET, signal), (scorecard) => ({ ...sources, scorecard }));
+    track(fetchRetailHealthPresentationV2(session, PRESET, signal), (retail) => ({ ...sources, retail }));
+    track(fetchNewCustomersPresentationV2(session, PRESET, signal), (newCustomers) => ({ ...sources, newCustomers }));
+    track(fetchCampaignPresentationV2(session, PRESET, signal), (campaigns) => ({ ...sources, campaigns }));
+  });
+}
 /** No date control: the tab's window is the fixed 7-day preset its bands each request. */
 const NO_CONTROL: VintageControlV2 = { mode: 'fixed', resolved: null, version: 2 };
 
@@ -45,14 +78,6 @@ function neverAbsent(parent: OverviewSources): parent is never {
 export const overviewRouteAdapter: V2RouteAdapter<OverviewSources, never, never, undefined, never> = {
   // Never called: `neverAbsent` never admits a page-level absence.
   absence: () => ({ message: '', title: 'Overview' }),
-  bandTitle: (state) => {
-    const parent = 'parent' in state ? state.parent : null;
-    const scorecard = parent?.scorecard.kind === 'served' && parent.scorecard.presentation.kind === 'parent'
-      ? parent.scorecard.presentation
-      : null;
-    return <OverviewBandTitle scorecard={scorecard} />;
-  },
-  bandTitleLoading: () => null,
   loadParent: async (session, _selection, signal) => {
     const [scorecard, retail, newCustomers, campaigns] = await Promise.allSettled([
       fetchScorecardPresentationV2(session, PRESET, signal),
@@ -68,6 +93,7 @@ export const overviewRouteAdapter: V2RouteAdapter<OverviewSources, never, never,
       scorecard: settled(scorecard),
     };
   },
+  loadParentProgressively: (session, _selection, signal, _intent, publish) => loadProgressively(session, signal, publish),
   pageIssueClass: issueClass,
   // The assistant reads the Scorecard's served page context, the tab's headline source.
   pageContext: (parent) => (
@@ -82,6 +108,14 @@ export const overviewRouteAdapter: V2RouteAdapter<OverviewSources, never, never,
   // The Scorecard is the tab's headline source; the route only names the binding the controller
   // reads for a date control and URL writes, and this tab has neither.
   route: 'scorecard',
+  scope: (state) => {
+    const parent = 'parent' in state ? state.parent : null;
+    const scorecard = parent?.scorecard.kind === 'served' && parent.scorecard.presentation.kind === 'parent'
+      ? parent.scorecard.presentation
+      : null;
+    return overviewScope(scorecard);
+  },
+  scopeLoading: () => null,
   temporal: () => NO_CONTROL,
   windowUnavailable: neverAbsent,
 };

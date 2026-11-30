@@ -260,7 +260,8 @@ type RefreshState = 'idle' | 'refreshing' | 'failed';
 
 const REFRESHING_TEXT = 'Refreshing page context…';
 const REFRESH_FAILED_TEXT = 'Page context expired · Reload the page to use it';
-const usingPageText = (context: PageContextV1): string => `Using this page: ${context.label}`;
+/** F-16: what the answers draw on, true on every page; the label is the server's. */
+const usingPageText = (context: PageContextV1): string => `Answers use: ${context.label}`;
 
 /**
  * The context chip (ia §8.8). Every word is the server's `page_context_label` or fixed product
@@ -598,7 +599,7 @@ export function ChatPanel({
       if (error instanceof ChatStreamError) {
         console.warn('Chat stream rejected.', { reason: error.reason });
       }
-      const unavailable = 'The assistant could not complete this response. Submit the request again.';
+      const unavailable = 'The assistant could not complete this response. Send the request again.';
       // Streamed text already on screen stays (ADR-083: nothing is retracted); the failure line
       // follows it. A V3 turn has no streamed text, so this is its failure line alone.
       replaceMessages([
@@ -725,7 +726,7 @@ export function ChatPanel({
               // moves focus there; nothing sends until the user submits.
               <div className="starters" role="group" aria-label="Starter questions">
                 {page.context.starter_questions.map((starter) => (
-                  <button key={starter} type="button" onClick={() => seedAssistantQuestion(starter)}>{starter}</button>
+                  <button key={starter} type="button" onClick={() => seedAssistantQuestion(starter)}><Icon name="ask" small />{starter}</button>
                 ))}
               </div>
             ) : null}
@@ -790,8 +791,10 @@ export function ChatPanel({
         />
         <div className="send">
           <span aria-hidden="true" />
-          <button className="btn primary" type="submit" disabled={busy || !question.trim()}>
-            {busy ? 'Working' : 'Submit'}
+          {/* Design W10: an accent icon button; its name stays in text for screen readers. */}
+          <button className="btn primary icon-send" type="submit" disabled={busy || !question.trim()}>
+            <Icon name="send" />
+            <span className="sr-only">{busy ? 'Working' : 'Send'}</span>
           </button>
         </div>
       </form>

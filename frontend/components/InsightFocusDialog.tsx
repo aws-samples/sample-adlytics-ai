@@ -18,6 +18,7 @@ import type { InsightNextStepHandlers } from '@/lib/insight-next-step';
 import { provenanceLine } from '@/lib/provenance';
 import { seedAssistantQuestion } from './ChatPanel';
 import { Dialog } from './Dialog';
+import { Icon } from './Icon';
 import { InsightDeepSection, type InsightDeepSurface } from './InsightDeepSection';
 import { ChangeChip } from './ChartPrimitives';
 import { InsightNextStepControl, insightTreatment, type InsightSlotView } from './InsightCard';
@@ -97,14 +98,15 @@ export function InsightFocusDialog({ onClose, onSlotChange, opener, slotId, surf
     opener={opener}
     surface={surfaceKey}
     header={<>
-      <p className="eyebrow">Insight focus · {windowText}</p>
       <h2 id="insight-focus-heading">{surface.labelFor(slot.id)}</h2>
+      {/* Design §5.8: a sentence-case context line under the title. */}
+      <p className="dialog-ctx">Insight · {windowText}</p>
       <div className="row"><span className={treatment.tag.className}>{treatment.tag.label}</span></div>
     </>}
     headerEnd={<nav className="metric-switch" aria-label="Other insights on this page">
-      <button type="button" onClick={() => hop(-1)} aria-label="Previous insight"><span aria-hidden="true">‹</span></button>
+      <button type="button" onClick={() => hop(-1)} aria-label="Previous insight"><Icon name="back" small /></button>
       <span className="current">{index + 1} of {surface.slots.length}</span>
-      <button type="button" onClick={() => hop(1)} aria-label="Next insight"><span aria-hidden="true">›</span></button>
+      <button type="button" onClick={() => hop(1)} aria-label="Next insight"><Icon name="open" small /></button>
     </nav>}
   >
       {surface.preambleFor?.(slot) ?? null}

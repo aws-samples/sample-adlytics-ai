@@ -11,10 +11,14 @@ import type { PresentationErrorClass } from './presentation';
 import type { RetailHealthArtifact } from './retail-health';
 import type { NetworkScorecardArtifact, ScorecardCard } from './scorecard';
 
-/** One source's outcome: its served presentation, or the class of the request that failed. */
+/**
+ * One source's outcome: its served presentation, the class of the request that failed, or
+ * pending while its request is still open (design §5.11: each source renders as it settles).
+ */
 export type OverviewSource<Presentation> =
   | { readonly kind: 'served'; readonly presentation: Presentation }
-  | { readonly issue: PresentationErrorClass; readonly kind: 'rejected' };
+  | { readonly issue: PresentationErrorClass; readonly kind: 'rejected' }
+  | { readonly kind: 'pending' };
 
 /** ABS-OV-1 (`docs/ui/page-absence-copy.md`): a source that didn't load, named by its tab. */
 export function sourceIssueText(tab: string): string {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT-0
 'use client';
 
+import type { ScopeParts } from './ScopeBar';
 import { RETAIL_HEALTH_EMPTY_TEXT, RETAIL_HEALTH_EMPTY_TITLE, RETAIL_HEALTH_INSUFFICIENT_TEXT, RETAIL_HEALTH_INSUFFICIENT_TITLE } from './RetailHealthRouteAdapter';
 import { retailHealthAnswer } from '@/lib/retail-health';
 import { AnswerSentence } from './AnswerSentence';
@@ -12,15 +13,20 @@ import type { InsightNextStepHandlers } from '@/lib/insight-next-step';
 import type { MetricFocusV4 } from '@/lib/metric-focus';
 import { fetchInsightDeepDive, fetchRetailMetricFocus, type TemporalSelectionV1 } from '@/lib/presentation-v2';
 import type { Metric, RetailComparison, RetailHealthArtifact } from '@/lib/retail-health';
-import { ChartLegend, SeriesChart, type ValueKind } from './ChartPrimitives';
+import { SeriesChart, type ValueKind } from './ChartPrimitives';
 import { CoverageProvider, FigureChange, SeeWhy, useCoverageText } from './Coverage';
 import { DataTable, DtBody, DtCell, DtColumn, DtHead, DtRow, DtRowHeader } from './DataTable';
 import { InsightCard } from './InsightCard';
+import { RowPager, useRowPage } from './Pager';
+import { NARROW_SHELL_QUERY, useMediaQuery } from './useMediaQuery';
 import { InsightFocusDialog, type InsightFocusSurface } from './InsightFocusDialog';
 import { MetricFocusDialog, type MetricFocusSurface } from './MetricFocusDialog';
 import { useVisibleTabs } from './NextStepContext';
 import { RetailLeakTiles, RetailTileGroups, retailMetricLabel, retailValue } from './RetailTiles';
 import { ScorecardTile } from './ScorecardView';
+import { EvenGrid } from './EvenGrid';
+import { ProductNameTip } from './ProductNameTip';
+import { PRODUCT_NAME_PENDING, productName } from '@/lib/retail-health-product';
 import { windowText } from '@/lib/answer';
 import { sourceIssueText, type OverviewSource } from '@/lib/overview';
 import type { ScorecardPresentation } from '@/lib/presentation-v2';
@@ -94,11 +100,12 @@ export function AdsBesideRetail({ ads }: { readonly ads: OverviewSource<Scorecar
   const tabs = useVisibleTabs();
   const scorecardTab = tabs.find((tab) => tab.tab_id === 'scorecard');
   const productsTab = tabs.find((tab) => tab.tab_id === 'products-and-ads');
-  const link = <>
-    {scorecardTab === undefined ? null : <a className="chip-link" href={scorecardTab.route}>{ADS_BESIDE_RETAIL_COPY.link}</a>}
+  // R2-6: the two link buttons sit below the tiles, as under "Where sales leak".
+  const link = scorecardTab === undefined && productsTab === undefined ? null : <div className="btn-row">
+    {scorecardTab === undefined ? null : <a className="btn" href={scorecardTab.route}>{ADS_BESIDE_RETAIL_COPY.link}</a>}
     {/* Readout A.9: the strip points to Products and ads, the one place ad credit meets each product. */}
-    {productsTab === undefined ? null : <a className="chip-link" href={productsTab.route}>{ADS_BESIDE_RETAIL_COPY.products}</a>}
-  </>;
+    {productsTab === undefined ? null : <a className="btn" href={productsTab.route}>{ADS_BESIDE_RETAIL_COPY.products}</a>}
+  </div>;
   const body = ads !== null && ads.kind === 'served' && ads.presentation.kind === 'parent' && ads.presentation.artifact.outcome === 'complete'
     ? ads.presentation.artifact
     : null;
@@ -106,53 +113,58 @@ export function AdsBesideRetail({ ads }: { readonly ads: OverviewSource<Scorecar
   const tacos = body === null || card === null ? null : body.tacos.find((row) => row.card_id === card.card_id) ?? null;
   let line: string | null = null;
   if (ads === null) line = ADS_BESIDE_RETAIL_COPY.sevenDaysOnly;
-  else if (ads.kind === 'rejected') line = sourceIssueText('the Scorecard');
+  else if (ads.kind !== 'served') line = sourceIssueText('the Scorecard');
   else if (ads.presentation.kind === 'window_unavailable') line = ads.presentation.message;
   else if (card === null) line = ads.presentation.artifact.outcome_text ?? ads.presentation.artifact.scope_text;
+  // R2-6: an h2 with the served window as its caption, the tiles on the page grid (no wrapping
+  // card), then the links, as "Where sales leak".
+  const served = line === null && body !== null && card !== null;
   return <section className="metric-section rh-ads" aria-labelledby="retail-ads-heading" data-slot="rh-ads">
-    <div className="sec-head"><h2 id="retail-ads-heading">{ADS_BESIDE_RETAIL_COPY.heading}</h2></div>
-    {line !== null || body === null || card === null
-      ? <p className="footnote">{line}</p>
-      : <CoverageProvider status={body.evidence_status} subject="Scorecard">
-        <p className="footnote">{windowText(body.period)}</p>
-        <div className="scorecard"><div className="tiles two">
+    <div className="sec-head">
+      <h2 id="retail-ads-heading">{ADS_BESIDE_RETAIL_COPY.heading}</h2>
+      {served ? <span className="sec-cap">{windowText(body.period)}</span> : null}
+    </div>
+    {served
+      ? <CoverageProvider status={body.evidence_status} subject="Scorecard">
+        <EvenGrid kind="tiles">
           <ScorecardTile figure={card.spend} notAvailable={body.not_available_text} slot={`spend:${card.card_id}`} />
           {tacos === null ? null : <ScorecardTile figure={tacos.figure} notAvailable={body.not_available_text} slot={tacos.coverage_slot} />}
-        </div></div>
-      </CoverageProvider>}
+        </EvenGrid>
+      </CoverageProvider>
+      : <p className="footnote">{line}</p>}
     {link}
   </section>;
 }
 
-/* ---------- title band ---------- */
-
-export function RetailHealthBandTitle({ artifact, product = null }: {
-  readonly artifact: RetailHealthArtifact | null;
-  /** The product open in place; detail shares the parent's window and freshness (ADR-125). */
-  readonly product?: string | null;
-}) {
-  return <>
-    <div className="scopes">
-      {product === null ? null : <span className="pill accent wrap">{product}</span>}
-      {artifact === null || artifact.outcome !== 'complete'
-        ? <>
-          <span className="pill">Retail actuals · shipped basis</span>
-          <span className="pill">Reporting window unavailable</span>
-        </>
-        : <>
-          <span className="pill">{artifact.total_count} {artifact.total_count === 1 ? 'product' : 'products'}</span>
-          <span className="pill">Retail actuals · shipped basis</span>
-          <span className="pill">{artifact.distributor_view === 'MANUFACTURING' ? 'Ordered and shipped figures' : 'Shipped figures only'}</span>
-          {artifact.reconciliation === null ? null : artifact.reconciliation.outcome === 'reconciled'
-            ? <span className="pill good">Matches Vendor Central totals · loaded {formatIsoDate(artifact.reconciliation.as_of)}</span>
-            : <span className="pill warn">Totals differ from reported · loaded {formatIsoDate(artifact.reconciliation.as_of)}</span>}
-        </>}
-    </div>
-  </>;
+/* ---------- scope bar ---------- */
+/**
+ * Retail health's scope-bar parts (R2-3): the served comparison window, the scope pills and the
+ * reconciliation as freshness. An open product shares the parent's window and freshness (ADR-125).
+ */
+export function retailHealthScope(artifact: RetailHealthArtifact | null, product: string | null = null): ScopeParts {
+  const productPill = product === null ? null : <span className="pill accent wrap">{product}</span>;
+  if (artifact === null || artifact.outcome !== 'complete') {
+    return {
+      pills: <>{productPill}<span className="pill">Retail actuals · shipped basis</span><span className="pill">Reporting window unavailable</span></>,
+      windowText: null,
+    };
+  }
+  return {
+    freshness: artifact.reconciliation === null ? null : artifact.reconciliation.outcome === 'reconciled'
+      ? <span className="pill good">Matches Vendor Central totals · loaded {formatIsoDate(artifact.reconciliation.as_of)}</span>
+      : <span className="pill warn">Totals differ from reported · loaded {formatIsoDate(artifact.reconciliation.as_of)}</span>,
+    pills: <>
+      {productPill}
+      <span className="pill">{artifact.total_count} {artifact.total_count === 1 ? 'product' : 'products'}</span>
+      <span className="pill">Retail actuals · shipped basis</span>
+      <span className="pill">{artifact.distributor_view === 'MANUFACTURING' ? 'Ordered and shipped figures' : 'Shipped figures only'}</span>
+    </>,
+    prior: artifact.prior_period,
+  };
 }
-
-export function RetailHealthBandTitleSkeleton() {
-  return <span className="skel h-line short" />;
+/** The scope bar's loading parts: one pill-row skeleton beside the control's own. */
+export function retailHealthScopeLoading(): ScopeParts {
+  return { pills: <span className="skel h-line short" /> };
 }
 
 /** The page's skeleton; a loading product names itself, as its h1 and crumb already do. */
@@ -160,9 +172,9 @@ export function RetailHealthSkeleton({ subject = 'retail health' }: { readonly s
   return <div role="status" aria-label={`Loading ${subject}`}>
     {[0, 1].map((section) => <div className="metric-section" aria-hidden="true" key={section}>
       <span className="skel h-label" />
-      <div className="tiles">
+      <EvenGrid kind="tiles">
         {[0, 1, 2, 3].map((item) => <div className="tile static" key={item}><span className="skel h-label" /><span className="skel h-value" /><span className="skel h-line short" /></div>)}
-      </div>
+      </EvenGrid>
     </div>)}
     <div className="panel" aria-hidden="true">
       <span className="skel h-label" />
@@ -206,9 +218,9 @@ function RetailTrend({ artifact }: { readonly artifact: RetailHealthArtifact }) 
       dates={artifact.trend.map((point) => point.date)}
       kind={kind}
       prior={trendSeries(artifact, selected, 'prior')}
+      valuesTable={false}
       zeroBased
     />
-    <ChartLegend prior />
   </section>;
 }
 
@@ -257,6 +269,8 @@ function ProductTable({ artifact, loadingReference, onOpenProduct }: {
   // UX sweep fix 2: one page-level freshness line, each served qualifier once, opening Coverage,
   // instead of a status pill on every row.
   const qualifiers = [...new Set(artifact.rows.flatMap((row) => row.freshness_qualifiers))];
+  // OD-S11: 25 rows a page, 10 when the shell is narrow and rows stack (design-system §5.5).
+  const pager = useRowPage(artifact.rows.length, useMediaQuery(NARROW_SHELL_QUERY));
   return <section className="metric-section" aria-labelledby="retail-products-heading">
     <div className="sec-head"><h2 id="retail-products-heading">Products</h2></div>
     {/* T2L-1: one chip in place of every row's qualifier; the served qualifiers, each once, open beneath it. */}
@@ -280,13 +294,14 @@ function ProductTable({ artifact, loadingReference, onOpenProduct }: {
         </DtRow>
       </DtHead>
       <DtBody>
-        {artifact.rows.map((row) => {
+        {artifact.rows.slice(pager.first, pager.first + pager.size).map((row) => {
           const revenue = rowComparison(row, 'retail_revenue_shipped');
           const reference = row.selection_reference;
+          const shown = productName(row.title, row.child_asin);
           return <DtRow key={row.child_asin}>
             <DtRowHeader className="name">
               {reference === null || onOpenProduct === undefined
-                ? <><strong>{row.title}</strong><span className="sub">{row.child_asin}</span></>
+                ? <><strong>{shown.name}</strong><span className="sub">{shown.caption}</span></>
                 : <button
                   type="button"
                   data-product-row={row.child_asin}
@@ -294,18 +309,22 @@ function ProductTable({ artifact, loadingReference, onOpenProduct }: {
                   disabled={loadingReference !== null}
                   onClick={() => onOpenProduct(row)}
                 >
-                  <span className="link-text">{row.title}</span>
-                  <span className="sub">{row.child_asin}</span>
+                  <span className="link-text">{shown.name}</span>
+                  <span className="sub">{shown.caption}</span>
                 </button>}
             </DtRowHeader>
             <DtCell className="num" label="Shipped revenue" basis={cellBasis('retail_revenue_shipped')}><strong>{revenue === null ? 'Not available' : retailValue('retail_revenue_shipped', revenue.current)}</strong></DtCell>
-            <DtCell className="num" label="Change"><FigureChange change={revenue?.change ?? null} figure={`Shipped revenue, ${row.title}`} slot="retail_revenue_shipped" /></DtCell>
+            <DtCell className="num" label="Change"><FigureChange change={revenue?.change ?? null} figure={`Shipped revenue, ${shown.name ?? row.title}`} slot="retail_revenue_shipped" /></DtCell>
             <DtCell className="num" label="Shipped units" basis={cellBasis('units_shipped')}>{rowCell(row, 'units_shipped')}</DtCell>
             <DtCell className="num" label="Return rate" basis={cellBasis('return_rate')}>{rowCell(row, 'return_rate')}</DtCell>
           </DtRow>;
         })}
       </DtBody>
     </DataTable>
+    {/* F-04 P1: one pop-up explains the unnamed products' caption, outside the table so the
+        table's caption holds text only (WCAG 1.3.1). */}
+    {artifact.rows.some((row) => productName(row.title, row.child_asin).unnamed) ? <p className="footnote name-note" data-slot="rh-name-note">{PRODUCT_NAME_PENDING} <ProductNameTip /></p> : null}
+    <RowPager label="Shipped revenue per product" pager={pager} />
     <p className="footnote">
       {artifact.truncation === null ? '' : `Showing the first ${artifact.truncation} of ${artifact.total_count} products, by shipped revenue. `}
       {onOpenProduct === undefined || artifact.rows.every((row) => row.selection_reference === null)
@@ -431,7 +450,7 @@ export function RetailHealthView({ ads, artifact, closedProduct = null, loadingR
     {/* UI refresh 3.6 (readout A.9): the reads, then every other figure, after the products. */}
     <section className="metric-section" aria-labelledby="retail-insights-heading">
       <div className="sec-head"><h2 id="retail-insights-heading">Insights</h2></div>
-      <div className="narr-row">
+      <EvenGrid kind="cards">
         {insightSlots.map((slot) => <InsightCard
           key={slot.id}
           nextStepHandlers={nextStepHandlers}
@@ -440,7 +459,7 @@ export function RetailHealthView({ ads, artifact, closedProduct = null, loadingR
           slot={slot}
           title={insightTitle(slot.id as InsightSlot['id'])}
         />)}
-      </div>
+      </EvenGrid>
     </section>
     {/* UX sweep fix 4: every other figure, under the same shared groups, in one disclosure. */}
     <details className="about more-figures" data-slot="rh-more">

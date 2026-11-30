@@ -8,8 +8,9 @@
  */
 import { useId, type ReactNode } from 'react';
 
+import { SCOPE_CURRENT_PERIOD, scopeWindowText, type ScopeParts } from './ScopeBar';
 import { AnswerSentence } from './AnswerSentence';
-import { ChangeChip, ChartLegend, SeriesChart } from './ChartPrimitives';
+import { ChangeChip, numberText, SeriesChart, type ChartValue } from './ChartPrimitives';
 import { CoverageProvider, TileAbsence, TileChange } from './Coverage';
 import { useVisibleTabs } from './NextStepContext';
 import { CAMPAIGN_ABSENCE_TITLE } from './CampaignRouteAdapter';
@@ -19,8 +20,13 @@ import {
   RETAIL_HEALTH_INSUFFICIENT_TEXT,
 } from './RetailHealthRouteAdapter';
 import { trendSeries } from './RetailHealthView';
-import { retailMetricLabel, retailValue } from './RetailTiles';
+import { retailHeadline, retailHeadlineExact, retailMetricLabel } from './RetailTiles';
 import { ScorecardTile } from './ScorecardView';
+import { EvenGrid } from './EvenGrid';
+import { StatTile } from './StatTile';
+import { DataTable, DtBody, DtCell, DtColumn, DtHead, DtRow, DtRowHeader } from './DataTable';
+import { Icon } from './Icon';
+import { INSIGHT_TAG_LABELS } from '@/lib/glossary';
 import { formatCurrency, formatIsoDate } from '@/lib/exact-format';
 import { windowText } from '@/lib/answer';
 import { bandWindowText, overviewAnswer, overviewCard, OVERVIEW_PRESET, sourceIssueText, throughLines, type OverviewSource } from '@/lib/overview';
@@ -52,6 +58,15 @@ function BandAbsence({ children, link }: { readonly children: ReactNode; readonl
   return <div className="insight quiet ov-absence" role="status"><p>{children}</p>{link}</div>;
 }
 
+/** A source still loading keeps its band's skeleton, busy on its own (design §5.11). */
+function PendingTile() {
+  return <div className="tile static" aria-busy="true"><span className="skel h-label" aria-hidden="true" /><span className="skel h-value" aria-hidden="true" /><span className="skel h-line short" aria-hidden="true" /></div>;
+}
+
+function PendingLines() {
+  return <div className="ov-pending" aria-hidden="true"><span className="skel h-line" /><span className="skel h-line short" /></div>;
+}
+
 /** A link to a tab this session's manifest lists, with an optional query; never a dead link. */
 function TabLink({ children, query = '', tabId }: { readonly children: ReactNode; readonly query?: string; readonly tabId: string }) {
   const tab = useVisibleTabs().find((candidate) => candidate.tab_id === tabId);
@@ -76,14 +91,14 @@ function retailBody(source: OverviewSource<RetailHealthPresentation>): RetailHea
 }
 
 /** Why the Scorecard band is empty: the served window message, the served outcome, or ABS-OV-1. */
-function scorecardAbsence(source: OverviewSource<ScorecardPresentation>): string {
+function scorecardAbsence(source: Exclude<OverviewSource<ScorecardPresentation>, { readonly kind: 'pending' }>): string {
   if (source.kind === 'rejected') return sourceIssueText('the Scorecard');
   const presentation = source.presentation;
   if (presentation.kind === 'window_unavailable') return presentation.message;
   return presentation.artifact.outcome_text ?? presentation.artifact.not_available_text;
 }
 
-function retailAbsence(source: OverviewSource<RetailHealthPresentation>): string {
+function retailAbsence(source: Exclude<OverviewSource<RetailHealthPresentation>, { readonly kind: 'pending' }>): string {
   if (source.kind === 'rejected') return sourceIssueText('Retail health');
   const presentation: RetailHealthPresentation = source.presentation;
   if (presentation.kind === 'window_unavailable') return `${RETAIL_HEALTH_ABSENCE_TITLE}.`;
@@ -103,15 +118,20 @@ function RetailRevenueTile({ artifact, labelled }: { readonly artifact: RetailHe
   const own = bandWindowText(artifact.period, labelled);
   // A complete body always serves shipped revenue (it is never a declared absence).
   if (revenue === undefined) return null;
-  return <div className="tile" data-slot="ov-tile-retail">
-    <span className="k">{label}</span>
-    <span className="v num">{retailValue('retail_revenue_shipped', revenue.current)}</span>
-    {own === null ? null : <span className="prior" data-slot="ov-tile-retail-window">{own}</span>}
-    <span className="prior">{windowText(artifact.prior_period)}: {retailValue('retail_revenue_shipped', revenue.prior)}</span>
-    <span className="basis">Vendor Central · shipped revenue</span>
+  return <StatTile
+    basis="Vendor Central · shipped revenue"
+    change={<TileChange change={revenue.change} slot="retail_revenue_shipped" />}
+    comparison={<>
+      {own === null ? null : <><span data-slot="ov-tile-retail-window">{own}</span>{' · '}</>}
+      Prior: {retailHeadline('retail_revenue_shipped', revenue.prior)}
+    </>}
+    exact={retailHeadlineExact('retail_revenue_shipped', revenue.current)}
+    label={label}
+    slot="ov-tile-retail"
+    value={retailHeadline('retail_revenue_shipped', revenue.current)}
+  >
     <TileAbsence figure={label} slot="retail_revenue_shipped" />
-    <div className="foot"><TileChange change={revenue.change} slot="retail_revenue_shipped" /></div>
-  </div>;
+  </StatTile>;
 }
 
 function Tiles({ retail, scorecard }: { readonly retail: OverviewSources['retail']; readonly scorecard: OverviewSources['scorecard'] }) {
@@ -120,29 +140,57 @@ function Tiles({ retail, scorecard }: { readonly retail: OverviewSources['retail
   const rh = retailBody(retail);
   const model = card?.headline.models.find((entry) => entry.model === card.headline.default_model) ?? null;
   const tacos = sc === null || card === null ? null : sc.tacos.find((row) => row.card_id === card.card_id) ?? null;
-  return <div className="tiles ov-tiles">
-    {sc === null || card === null
+  return <EvenGrid kind="tiles" className="ov-tiles">
+    {scorecard.kind === 'pending' ? [0, 1, 2].map((item) => <PendingTile key={item} />) : sc === null || card === null
       ? <BandAbsence link={<TabLink tabId="scorecard" query={PRESET_QUERY}>Open Scorecard ›</TabLink>}>{sc === null ? scorecardAbsence(scorecard) : sc.scope_text}</BandAbsence>
       : <CoverageProvider status={sc.evidence_status} subject="Scorecard">
         <ScorecardTile figure={card.spend} notAvailable={sc.not_available_text} slot={`spend:${card.card_id}`} />
         {model === null ? null : <ScorecardTile figure={model.figure} notAvailable={sc.not_available_text} slot={`headline:${card.card_id}`} />}
       </CoverageProvider>}
-    {rh === null
+    {retail.kind === 'pending' ? <PendingTile /> : rh === null
       ? <BandAbsence link={<TabLink tabId="retail-health">Open Retail health ›</TabLink>}>{retailAbsence(retail)}</BandAbsence>
       : <CoverageProvider status={rh.evidence_status} subject="Retail health"><RetailRevenueTile artifact={rh} labelled={sc?.period ?? null} /></CoverageProvider>}
     {sc === null || tacos === null ? null : <CoverageProvider status={sc.evidence_status} subject="Scorecard">
       <ScorecardTile figure={tacos.figure} notAvailable={sc.not_available_text} slot={tacos.coverage_slot} />
     </CoverageProvider>}
-  </div>;
+  </EvenGrid>;
 }
 
+/**
+ * Design §5.6 and §6.1: a chart's "Show exact values", one row a served date, each cell the served value
+ * at its exact scale. Nothing is totalled or rounded here.
+ */
+function ExactValues({ columns, currencyCode, dates, series, title }: {
+  readonly columns: readonly string[];
+  readonly currencyCode: string | null;
+  readonly dates: readonly string[];
+  readonly series: readonly (readonly ChartValue[])[];
+  readonly title: string;
+}) {
+  return <details className="exact">
+    <summary>Show exact values</summary>
+    <div className="scroll" tabIndex={0}>
+      <table>
+        <caption className="sr-only">{title}, exact values</caption>
+        <thead><tr><th scope="col">Date</th>{columns.map((column, index) => <th scope="col" key={index}>{column}</th>)}</tr></thead>
+        <tbody>{dates.map((date, index) => <tr key={date}>
+          <th scope="row">{formatIsoDate(date)}</th>
+          {series.map((values, column) => {
+            const value = values[index];
+            return <td key={column}>{value === null || value === undefined || value === '' ? '—' : numberText(value, 'currency', currencyCode)}</td>;
+          })}
+        </tr>)}</tbody>
+      </table>
+    </div>
+  </details>;
+}
 function SpendChart({ source }: { readonly source: OverviewSources['campaigns'] }) {
   const headingId = useId();
   const served = source.kind === 'served' && source.presentation.kind === 'parent' ? source.presentation.artifact : null;
   const trend = served?.trend ?? null;
-  return <section className="panel ov-chart" aria-labelledby={headingId} data-slot="ov-chart-spend">
+  return <section className="panel ov-chart" aria-labelledby={headingId} data-slot="ov-chart-spend" aria-busy={source.kind === 'pending' ? true : undefined}>
     <h3 id={headingId}>Daily ad spend</h3>
-    {trend === null
+    {source.kind === 'pending' ? <span className="skel h-chart" aria-hidden="true" /> : trend === null
       ? <p className="small dim">{source.kind === 'rejected'
         ? sourceIssueText('Campaigns')
         : served === null ? `${CAMPAIGN_ABSENCE_TITLE}.` : OVERVIEW_NO_SPEND_TREND}</p>
@@ -156,7 +204,13 @@ function SpendChart({ source }: { readonly source: OverviewSources['campaigns'] 
           kind="currency"
           zeroBased
         />
-        <ChartLegend prior={false} />
+        <ExactValues
+          columns={[windowText(trend.period)]}
+          currencyCode={trend.units.spend.currency_code}
+          dates={trend.points.map((point) => point.date)}
+          series={[trend.points.map((point) => point.spend)]}
+          title="Daily ad spend"
+        />
       </>}
   </section>;
 }
@@ -164,9 +218,9 @@ function SpendChart({ source }: { readonly source: OverviewSources['campaigns'] 
 function RetailChart({ source }: { readonly source: OverviewSources['retail'] }) {
   const headingId = useId();
   const rh = retailBody(source);
-  return <section className="panel ov-chart" aria-labelledby={headingId} data-slot="ov-chart-retail">
+  return <section className="panel ov-chart" aria-labelledby={headingId} data-slot="ov-chart-retail" aria-busy={source.kind === 'pending' ? true : undefined}>
     <h3 id={headingId}>Daily shipped sales</h3>
-    {rh === null || rh.trend.length === 0
+    {source.kind === 'pending' ? <span className="skel h-chart" aria-hidden="true" /> : rh === null || rh.trend.length === 0
       ? <p className="small dim">{retailAbsence(source)}</p>
       : <>
         <p className="footnote">{windowText(rh.period)} · prior {windowText(rh.prior_period)} dashed</p>
@@ -179,7 +233,13 @@ function RetailChart({ source }: { readonly source: OverviewSources['retail'] })
           prior={trendSeries(rh, 'retail_revenue_shipped', 'prior')}
           zeroBased
         />
-        <ChartLegend prior />
+        <ExactValues
+          columns={[windowText(rh.period), `Prior ${windowText(rh.prior_period)}`]}
+          currencyCode={rh.trend[0]?.current[0]?.units.currency_code ?? null}
+          dates={rh.trend.map((point) => point.date)}
+          series={[trendSeries(rh, 'retail_revenue_shipped', 'current'), trendSeries(rh, 'retail_revenue_shipped', 'prior')]}
+          title="Daily shipped sales"
+        />
       </>}
   </section>;
 }
@@ -190,37 +250,51 @@ function OwnWindow({ labelled, period, slot }: { readonly labelled: LabelledWind
   return own === null ? null : <p className="footnote" data-slot={slot}>{own}</p>;
 }
 
-/** "16.62 USD per first-time purchase" from the served cost, or its served absence. */
+/** "16.62 USD" from the served cost per first-time purchase, or its served absence. */
 export function costText(cost: NewCustomersFigure, notAvailable: string): string {
-  if (cost.display_value !== null && cost.currency_code !== null) return `${formatCurrency(cost.display_value, cost.currency_code)} per first-time purchase`;
+  if (cost.display_value !== null && cost.currency_code !== null) return formatCurrency(cost.display_value, cost.currency_code);
   return cost.absence?.text ?? notAvailable;
 }
+/** The New customers table's browser-owned column names (design §6.1). */
+export const OVERVIEW_NTB_COLUMNS = { channel: 'Channel', cost: 'Cost per first-time purchase', share: 'First-time buyer share' } as const;
 
 function NewCustomersBand({ labelled, source }: { readonly labelled: LabelledWindow; readonly source: OverviewSources['newCustomers'] }) {
   const headingId = useId();
   const served = source.kind === 'served' && source.presentation.kind === 'parent' ? source.presentation.artifact : null;
   const market = served !== null && served.outcome === 'complete' && served.markets.length === 1 ? served.markets[0] ?? null : null;
   let absence: string | null = null;
-  if (source.kind === 'rejected') absence = sourceIssueText('New customers');
+  if (source.kind === 'pending') absence = null;
+  else if (source.kind === 'rejected') absence = sourceIssueText('New customers');
   else if (source.presentation.kind === 'window_unavailable') absence = source.presentation.message;
   else if (market === null) absence = source.presentation.artifact.outcome_text ?? source.presentation.artifact.scope_text;
-  return <section className="card section" aria-labelledby={headingId}>
+  return <section className="card section ov-ntb-card" aria-labelledby={headingId} aria-busy={source.kind === 'pending' ? true : undefined}>
     <h2 id={headingId}>New customers by channel</h2>
-    {market === null
+    {source.kind === 'pending' ? <PendingLines /> : market === null
       ? <p className="small dim" role="status">{absence}</p>
       : <>
         {served === null ? null : <OwnWindow period={served.period} labelled={labelled} slot="ov-ntb-window" />}
+        <DataTable
+          captionHidden
+          className="ov-ntb"
+          title="First-time buyer share and cost per channel"
+        >
+          <DtHead><DtRow>
+            <DtColumn>{OVERVIEW_NTB_COLUMNS.channel}</DtColumn>
+            <DtColumn className="num">{OVERVIEW_NTB_COLUMNS.share}</DtColumn>
+            <DtColumn className="num">{OVERVIEW_NTB_COLUMNS.cost}</DtColumn>
+          </DtRow></DtHead>
+          <DtBody>{market.new_to_brand.rows.map((row, index) => <DtRow key={row.ad_product_key} data-slot={`ov-ntb-${row.ad_product_key}`}>
+            <DtRowHeader><span className={`ch-dot d${(index % 5) + 1}`} aria-hidden="true" />{row.ad_product_label}</DtRowHeader>
+            <DtCell className="num" label={OVERVIEW_NTB_COLUMNS.share}>
+              <span className="cell2">
+                <strong className="num">{row.ntb_revenue_share.display_text ?? row.ntb_revenue_share.absence?.text ?? served?.page_text.not_available_text}</strong>
+                {row.ntb_revenue_share_change.change === null ? null : <ChangeChip change={row.ntb_revenue_share_change.change} />}
+              </span>
+            </DtCell>
+            <DtCell className="num" label={OVERVIEW_NTB_COLUMNS.cost} data-slot={`ov-ntb-${row.ad_product_key}-cost`}>{costText(row.cost_per_ntb_purchase, served?.page_text.not_available_text ?? '')}</DtCell>
+          </DtRow>)}</DtBody>
+        </DataTable>
         <p className="small dim">Share of ad-credited sales from first-time buyers ({market.new_to_brand.share_basis}). Not added across channels.</p>
-        <ul className="ov-ntb">
-          {market.new_to_brand.rows.map((row) => <li key={row.ad_product_key} data-slot={`ov-ntb-${row.ad_product_key}`}>
-            <span>{row.ad_product_label}</span>
-            <span className="ov-ntb-v">
-              <strong className="num">{row.ntb_revenue_share.display_text ?? row.ntb_revenue_share.absence?.text ?? served?.page_text.not_available_text}</strong>
-              {row.ntb_revenue_share_change.change === null ? null : <ChangeChip change={row.ntb_revenue_share_change.change} />}
-              <span className="ov-ntb-cost" data-slot={`ov-ntb-${row.ad_product_key}-cost`}>{costText(row.cost_per_ntb_purchase, served?.page_text.not_available_text ?? '')}</span>
-            </span>
-          </li>)}
-        </ul>
       </>}
     <p className="ov-links">
       <TabLink tabId="new-customers" query={PRESET_QUERY}>See new customers ›</TabLink>
@@ -237,24 +311,52 @@ function WhatChanged({ retail, scorecard }: { readonly retail: OverviewSources['
   // T2L-4: one card per source, as the mockup draws it: the Scorecard's first served finding.
   const cards = (sc?.insight_cards ?? []).slice(0, 1);
   const movers = rh?.insights.find((slot) => slot.id === 'retail-movers' && slot.state === 'filled') ?? null;
-  if (cards.length === 0 && movers === null) return null;
-  return <section className="card section" aria-labelledby={headingId}>
+  const pending = scorecard.kind === 'pending' || retail.kind === 'pending';
+  if (cards.length === 0 && movers === null && !pending) return null;
+  // F-17: the cards sit on the page grid under an h2, with no card around them; each carries its
+  // sentence-case badge (design §5.14): a Scorecard finding is a ranked fact.
+  return <section className="section" aria-labelledby={headingId} aria-busy={pending ? true : undefined}>
     <h2 id={headingId}>What changed</h2>
-    <div className="insights">
-      {cards.map((card) => <article key={`${card.finding_id}:${card.channel}`} className="insight" data-slot="ov-changed">
-        <span className="kind">{card.kind_label} · Scorecard</span>
-        <h3>{card.headline}</h3>
+    {cards.length === 0 && movers === null ? <PendingLines /> : null}
+    <EvenGrid kind="cards" className="insights">
+      {cards.map((card) => <article key={`${card.finding_id}:${card.channel}`} className="narr-card fact" data-slot="ov-changed">
+        <div className="purpose"><h3>{card.kind_label} · Scorecard</h3><span className="tag observed">{INSIGHT_TAG_LABELS.observed}</span></div>
+        <p>{card.headline}</p>
         <TabLink tabId="scorecard" query={PRESET_QUERY}>Open Scorecard ›</TabLink>
       </article>)}
-      {movers === null ? null : <article className="insight" data-slot="ov-changed">
-        <span className="kind">Observed · Retail health</span>
-        <h3>{movers.text}</h3>
+      {movers === null ? null : <article className={movers.output_class === 'observed' ? 'narr-card fact' : 'narr-card reading'} data-slot="ov-changed">
+        <div className="purpose"><h3>Largest product changes · Retail health</h3><span className={`tag ${movers.output_class}`}>{INSIGHT_TAG_LABELS[movers.output_class]}</span></div>
+        <p>{movers.text}</p>
         <TabLink tabId="retail-health">Open Retail health ›</TabLink>
       </article>}
-    </div>
+    </EvenGrid>
   </section>;
 }
 
+/** "Look next" (design §6.1): link cards to the tabs this session lists, each under its question. */
+const LOOK_NEXT: readonly { readonly tabId: string; readonly title: string }[] = [
+  { tabId: 'reach', title: 'Who your ads reached' },
+  { tabId: 'retention', title: 'Do new customers come back?' },
+  { tabId: 'demand-forecast', title: 'What demand to plan for' },
+];
+function LookNext() {
+  const headingId = useId();
+  const tabs = useVisibleTabs();
+  const shown = LOOK_NEXT.flatMap((entry) => {
+    const tab = tabs.find((candidate) => candidate.tab_id === entry.tabId);
+    return tab === undefined ? [] : [{ ...entry, route: tab.route, question: tab.question ?? tab.description }];
+  });
+  if (shown.length === 0) return null;
+  return <nav className="section ov-pointers" aria-labelledby={headingId}>
+    <h2 id={headingId}>Look next</h2>
+    <EvenGrid kind="cards" className="links">
+      {shown.map((entry) => <a className="lcard" href={entry.route} key={entry.tabId}>
+        <span className="lcard-t"><strong>{entry.title}</strong>{entry.question === null ? null : <span className="lcard-s">{entry.question}</span>}</span>
+        <Icon name="open" />
+      </a>)}
+    </EvenGrid>
+  </nav>;
+}
 function Trust({ sources }: { readonly sources: OverviewSources }) {
   const headingId = useId();
   const sc = sources.scorecard.kind === 'served' && sources.scorecard.presentation.kind === 'parent' ? sources.scorecard.presentation : null;
@@ -270,7 +372,8 @@ function Trust({ sources }: { readonly sources: OverviewSources }) {
   ]);
   const reconciliation = rh?.artifact.reconciliation ?? null;
   const boundary = [...(sc?.artifact.boundary ?? []), ...(rh === null ? [] : [rh.artifact.boundary])];
-  return <section className="card section" aria-labelledby={headingId}>
+  const pending = Object.values(sources).some((source) => source.kind === 'pending');
+  return <section className="card section" aria-labelledby={headingId} aria-busy={pending ? true : undefined}>
     <h2 id={headingId}>Can you rely on these?</h2>
     <ul className="ov-trust">
       {reconciliation === null ? null : <li className={reconciliation.outcome === 'reconciled' ? 'ok' : undefined} data-slot="ov-trust-reconciled">{reconciliation.outcome === 'reconciled'
@@ -302,12 +405,19 @@ function capitalised(text: string): string {
 }
 
 export function OverviewView({ sources }: { readonly sources: OverviewSources }) {
+  const answerHeadingId = useId();
   const sc = scorecardBody(sources.scorecard);
   const rh = retailBody(sources.retail);
+  // The answer names the Scorecard and Retail health figures, so it waits for both to settle.
+  const answerPending = sources.scorecard.kind === 'pending' || sources.retail.kind === 'pending';
   return <div className="scorecard overview">
-    {/* UI refresh 3.8: the tab's question leads the page from navigation, so the band doesn't repeat it. */}
-    <section className="card section">
-      <AnswerSentence answer={overviewAnswer(sc, rh)} />
+    {/* UI refresh 3.8: the tab's question leads the page from navigation, so the band doesn't repeat it.
+        F-17: the answer, tiles and charts sit on the page grid, with no card around them. */}
+    <section className="section ov-answer" aria-labelledby={answerHeadingId}>
+      {/* F-21: the band's charts are card titles (h3) under a section title (h2), visually hidden
+          because the tab's question already leads the page. */}
+      <h2 className="sr-only" id={answerHeadingId}>Answer</h2>
+      {answerPending ? <div aria-busy="true"><PendingLines /></div> : <AnswerSentence answer={overviewAnswer(sc, rh)} />}
       {/* Readout A.1 ov-basis: the headline return's served basis, under the answer. */}
       {headlineBasis(sc) === null ? null : <p className="answer-basis" data-slot="ov-basis">{headlineBasis(sc)}</p>}
       <Tiles retail={sources.retail} scorecard={sources.scorecard} />
@@ -319,30 +429,24 @@ export function OverviewView({ sources }: { readonly sources: OverviewSources })
     </section>
     <NewCustomersBand labelled={sc?.period ?? null} source={sources.newCustomers} />
     <WhatChanged retail={sources.retail} scorecard={sources.scorecard} />
-    <nav className="ov-pointers" aria-label="Where to look next">
-      <TabLink tabId="reach">Who your ads reached ›</TabLink>
-      <TabLink tabId="retention">Do new customers come back? ›</TabLink>
-    </nav>
+    <LookNext />
     <Trust sources={sources} />
   </div>;
 }
 
-/** The fixed window label beside the h1: the Scorecard's served window and prior, or nothing. */
-export function OverviewBandTitle({ scorecard }: { readonly scorecard: ServedScorecard | null }) {
+/** The scope bar's fixed window: the Scorecard's served window and prior (R2-3), or none. */
+export function overviewScope(scorecard: ServedScorecard | null): ScopeParts | null {
   if (scorecard === null) return null;
-  const prior = scorecard.artifact.prior_period;
-  return <div className="scopes">
-    <span className="pill" data-slot="ov-scope">7 days · {windowText(scorecard.artifact.period)}{prior === null ? '' : ` vs ${windowText(prior)}`}</span>
-  </div>;
+  return { label: SCOPE_CURRENT_PERIOD, windowText: scopeWindowText(scorecard.artifact.period, scorecard.artifact.prior_period) };
 }
 
 export function OverviewSkeleton() {
-  return <div role="status" aria-label="Loading Overview">
-    <div className="card section" aria-hidden="true">
+  return <div role="status" aria-label="Loading Growth check">
+    <div className="section" aria-hidden="true">
       <span className="skel h-label" />
-      <div className="tiles">{[0, 1, 2, 3].map((item) => <div className="tile static" key={item}><span className="skel h-label" /><span className="skel h-value" /></div>)}</div>
-      <span className="skel h-chart" />
+      <EvenGrid kind="tiles">{[0, 1, 2, 3].map((item) => <div className="tile static" key={item}><span className="skel h-label" /><span className="skel h-value" /></div>)}</EvenGrid>
+      <div className="panel"><span className="skel h-label" /><span className="skel h-chart" /></div>
     </div>
-    <p className="loading-note"><span className="spin" aria-hidden="true" />Loading Overview…</p>
+    <p className="loading-note"><span className="spin" aria-hidden="true" />Loading Growth check…</p>
   </div>;
 }

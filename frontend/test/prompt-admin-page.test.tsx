@@ -91,8 +91,8 @@ afterEach(() => {
 test('renders a plain-language unauthorized prompt administration state without registry calls', () => {
   render(<PromptAdminPage />);
 
-  assert.ok(screen.getByRole('heading', { name: 'Not authorized' }));
-  assert.ok(screen.getByText('You do not have permission to manage governed prompts.'));
+  assert.ok(screen.getByRole('heading', { name: "You don't have access to Prompt administration" }));
+  assert.ok(screen.getByText('Ask your Adlytics administrator for prompt-management access.'));
   assert.equal(callApi.mock.calls.length, 0);
 });
 

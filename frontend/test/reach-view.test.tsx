@@ -8,6 +8,7 @@ import { afterEach, test } from 'vitest';
 import { FREQUENCY_HEADING, FUNNEL_HEADING, frequencyLead, ReachAndFunnelView, reachChangeText, reachDisplayText, reachFigureText, SHOW_COUNTS } from '../components/ReachAndFunnelView';
 import { reachAnswer } from '../lib/reach';
 import { parseReachAndFunnelArtifact } from '../lib/reach';
+import { CUSTOMER_METRIC_LABELS, INSIGHT_TAG_LABELS } from '../lib/glossary';
 import {
   cloneReachFixture,
   reachChangeUnavailableFixture,
@@ -61,7 +62,8 @@ test('renders the complete surface in section order using only served display te
   assert.ok(container.textContent?.includes('2000 served'));
   // C6: without a served prior label every served prior is named as the previous period.
   const priors = [...container.querySelectorAll('.reach-prior')].map((node) => node.textContent);
-  assert.equal(priors.length, 6);
+  // Three group count tiles, three share tiles and three account cells (design §6.4).
+  assert.equal(priors.length, 9);
   assert.ok(priors.every((text) => text?.startsWith('Previous month: ')), priors.join(' | '));
   assert.ok(priors.includes('Previous month: 29.00%'));
   assert.ok(priors.includes('Previous month: 2900 served'));
@@ -100,6 +102,7 @@ test('every served prior carries the served prior period label in the tiles and 
   const { container } = render(<ReachAndFunnelView artifact={parseReachAndFunnelArtifact(reachCompleteFineFixture)} priorPeriodLabel="August 2026" />);
   const priors = [...container.querySelectorAll('.reach-prior')].map((node) => node.textContent);
   assert.deepEqual(priors, [
+    'August 2026: 2900 served', 'August 2026: 3900 served', 'August 2026: 4900 served',
     'August 2026: 29.00%', 'August 2026: 25.00%', 'August 2026: 21.00%',
     'August 2026: 2900 served', 'August 2026: 3900 served', 'August 2026: 4900 served',
   ]);
@@ -198,8 +201,8 @@ test('renders every page and section absence without leaking a machine key', () 
 test('matching insight dialogs lead with all served caveats and restore keyboard focus', async () => {
   const user = userEvent.setup();
   view();
-  assert.ok(screen.getByRole('button', { name: 'Read more: Overlap between DSP and sponsored ads' }));
-  const funnelOpener = screen.getByRole('button', { name: 'Read more: Association, not cause' });
+  assert.ok(screen.getByRole('button', { name: 'Read more about overlap between DSP and sponsored ads' }));
+  const funnelOpener = screen.getByRole('button', { name: 'Read more about association, not cause' });
   await user.click(funnelOpener);
   let dialog = screen.getByRole('dialog');
   const body = dialog.querySelector('.dialog-body');
@@ -208,7 +211,7 @@ test('matching insight dialogs lead with all served caveats and restore keyboard
   await user.keyboard('{Escape}');
   assert.equal(document.activeElement, funnelOpener);
 
-  const frequencyOpener = screen.getByRole('button', { name: 'Read more: Frequency' });
+  const frequencyOpener = screen.getByRole('button', { name: 'Read more about frequency' });
   await user.click(frequencyOpener);
   dialog = screen.getByRole('dialog');
   assertInOrder(dialog.querySelector('.dialog-body')?.firstElementChild?.textContent ?? '', FREQUENCY_CAVEAT);
@@ -240,7 +243,8 @@ function responseStrings(value: unknown, into = new Set<string>()): Set<string> 
 const BROWSER_COPY = new Set([
   'Overlap between DSP and sponsored ads', 'Signed-in shoppers', 'All shoppers incl. devices', 'Full funnel by exposure group',
   'Insights', 'Frequency', 'About these figures', 'Association, not cause', 'Not available',
-  'Read more ›', 'Show values', 'Purchaser rate by number of ads seen', 'Ads seen',
+  // R2-1: each insight's visible Read more and its decorative chevron.
+  'Read more', '›', 'Show values', 'Purchaser rate by number of ads seen', 'Ads seen',
   'Purchaser rate', 'Return per channel by frequency', 'Channel', 'Return on ad spend, all Amazon ads',
   'Previous month:', 'Purchase rate compared with sponsored-only shoppers',
   // OD-UX-7: the caveat disclosure's summary (ADR-102 amendment).
@@ -256,6 +260,9 @@ test('a same-response copy walk refuses invented or borrowed visible text', () =
   for (const line of [...allowed]) for (const unit of ['count', 'multiplier'] as const) allowed.add(reachDisplayText(line, unit));
   for (const line of [...allowed]) allowed.add(reachChangeText(line));
   for (const line of BROWSER_COPY) allowed.add(line);
+  // The glossary's customer labels and the insight badges are browser-owned copy (UI refresh D5, design §5.14).
+  for (const line of CUSTOMER_METRIC_LABELS) allowed.add(line);
+  for (const line of Object.values(INSIGHT_TAG_LABELS)) allowed.add(line);
   // The answer sentence is a fixed template over served values (UI refresh 1.5), pinned by its builder's tests.
   allowed.add(reachAnswer(parseReachAndFunnelArtifact(fixture), reachFigureText).text);
   // Fixed lines over served strings: the frequency lead, the return row's bucket names, the
@@ -300,9 +307,8 @@ test('the frequency section opens with the served return at its first and last b
   const first = parsed.buckets[0]!;
   const last = parsed.buckets[parsed.buckets.length - 1]!;
   assert.equal(container.querySelector('[data-slot="rf-freq-lead"]')?.textContent, `Sales per ad dollar, all Amazon ads: ${reachFigureText(first.platform_return)} at ${first.label}, ${reachFigureText(last.platform_return)} at ${last.label}.`);
-  // Each overlap segment is named with its served count (not colour only), and the counts table folds.
-  const legend = [...container.querySelectorAll('[data-slot="rf-bar-legend"] li')].map((item) => item.textContent);
-  assert.equal(legend.length, 3);
+  // Each overlap segment is named with its served count in a group tile (not colour only), and the counts table folds.
+  assert.equal(container.querySelectorAll('[data-slot^="rf-group-"]').length, 3);
   assert.equal(container.querySelector('[data-slot="rf-counts"] summary')?.textContent, SHOW_COUNTS);
   // T2L-2: the tallest served rate fills the bar space (zero-based, scaled to the served maximum).
   const heights = [...container.querySelectorAll('.reach-bar')].map((bar) => (bar as HTMLElement).style.height);

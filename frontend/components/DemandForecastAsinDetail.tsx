@@ -6,6 +6,7 @@ import {
   askQuestions,
   detailAnswer,
   displayTargets,
+  figureHeadline,
   figureNumber,
   figureText,
   INFO,
@@ -41,11 +42,14 @@ import {
   ScopeCard,
   StaleBanner,
   WeekControl,
+  weekWindowText,
   type Loaded,
 } from './DemandForecastScope';
+import { EvenGrid } from './EvenGrid';
 import { InfoTip } from './InfoTip';
 import { PageAbsence } from './PageAbsence';
 import { StateCallout } from './StatePanels';
+import { StatTile } from './StatTile';
 
 /**
  * One product's stored forecast, in place of the list (design S2 to S4; forecasting LLD "Demand
@@ -96,12 +100,9 @@ export function DemandForecastAsinDetail({ detail, itemCount, onBack, onRetrySta
   return (
     <div className="df-product">
       <p className="df-asin">ASIN {detail.asin}{detail.title_truncated ? <span className="sr-only">, name shortened</span> : null}</p>
-      <ScopeCard>
-        <div className="df-pills">
-          <FreshnessPill freshness={detail.freshness} provenance={provenance} status={status} onRetryStatus={onRetryStatus}/>
-        </div>
-        {forecast ? <WeekControl horizon={horizon} viewWeeks={viewWeeks} onViewWeeks={onViewWeeks}/> : null}
-        {recent === null ? null : (
+      <ScopeCard
+        control={forecast ? <WeekControl horizon={horizon} viewWeeks={viewWeeks} onViewWeeks={onViewWeeks}/> : null}
+        filters={recent === null ? null : (
           <div className="df-measures">
             <div className="seg" role="group" aria-label="Measure">
               {displayTargets.map((target) => (
@@ -111,7 +112,9 @@ export function DemandForecastAsinDetail({ detail, itemCount, onBack, onRetrySta
             <InfoTip title={INFO.measures.title}>{INFO.measures.text}</InfoTip>
           </div>
         )}
-      </ScopeCard>
+        freshness={<FreshnessPill freshness={detail.freshness} provenance={provenance} status={status} onRetryStatus={onRetryStatus}/>}
+        windowText={forecast ? weekWindowText(horizon, viewWeeks) : null}
+      />
       {detail.freshness.state === 'stale' ? <StaleBanner freshness={detail.freshness} provenance={provenance} status={readyStatus(status)}/> : null}
       {forecast
         ? <Forecast detail={detail} horizon={horizon} measure={measure} row={row} viewWeeks={viewWeeks}/>
@@ -120,21 +123,16 @@ export function DemandForecastAsinDetail({ detail, itemCount, onBack, onRetrySta
   );
 }
 
-function Tile({ children, sub, title, tip }: {
+/** One forecast tile (design-system §5.3): its info pop-up names the concept it shows. */
+function Tile({ children, exact = null, sub, title, tip }: {
   readonly children: string;
+  readonly exact?: string | null;
   readonly sub: string | null;
   readonly title: string;
   readonly tip: { readonly title: string; readonly text: string };
 }) {
-  return (
-    <div className="tile static">
-      <div className="k"><span>{title}</span><InfoTip title={tip.title} className="end">{tip.text}</InfoTip></div>
-      <div className="v">{children}</div>
-      {sub === null ? null : <div className="prior">{sub}</div>}
-    </div>
-  );
+  return <StatTile basis={sub} exact={exact} info={tip.text} infoTitle={tip.title} label={title} value={children} />;
 }
-
 /** S2: a forecast measure. */
 function Forecast({ detail, horizon, measure, row, viewWeeks }: {
   readonly detail: DemandForecastDetail;
@@ -156,6 +154,7 @@ function Forecast({ detail, horizon, measure, row, viewWeeks }: {
   const likely = bands.p50[at];
   const high = bands.p90[at];
   const code = row.currency_code;
+  const money = moneyTargets.includes(measure);
   const accuracy = row.accuracy;
   const scored = accuracy !== null && accuracy.weeks_scored > 0;
   const recent = detail.recent_weeks ?? [];
@@ -167,13 +166,14 @@ function Forecast({ detail, horizon, measure, row, viewWeeks }: {
   return (
     <>
       <AnswerSentence answer={detailAnswer(detail, measure, viewWeeks)}/>
-      <div className="tiles detail-tiles">
-        <Tile title="Likely total" tip={INFO.total} sub={`${viewWeeks} weeks from ${formatIsoDateRangeShort(first, first)}`}>
-          {figureText(total, measure, code)}
+      {/* S5: a money total reads in whole units on the tiles, its exact value in the pop-up. */}
+      <EvenGrid kind="tiles" className="detail-tiles">
+        <Tile title="Likely total" tip={INFO.total} sub={`${viewWeeks} weeks from ${formatIsoDateRangeShort(first, first)}`} exact={money ? figureNumber(total, measure, code) : null}>
+          {money ? figureHeadline(total, measure, code) : figureText(total, measure, code)}
         </Tile>
         {low === undefined || likely === undefined || high === undefined ? null : (
-          <Tile title={`Week of ${formatIsoDate(last)}`} tip={INFO.range} sub={`Low ${figureNumber(low, measure, code)} · High ${figureNumber(high, measure, code)} · last week of the view`}>
-            {`Likely ${figureNumber(likely, measure, code)}`}
+          <Tile title={`Week of ${formatIsoDate(last)}`} tip={INFO.range} sub={`Low ${figureHeadline(low, measure, code)} · High ${figureHeadline(high, measure, code)} · last week of the view`} exact={money ? figureNumber(likely, measure, code) : null}>
+            {`Likely ${figureHeadline(likely, measure, code)}`}
           </Tile>
         )}
         <Tile title="Inside the range in testing" tip={INFO.tested(accuracy, measure)} sub={`Made by ${modelCopy[model]}`}>
@@ -182,7 +182,7 @@ function Forecast({ detail, horizon, measure, row, viewWeeks }: {
         {detail.stockout_weeks_last_13 === null ? null : (
           <Tile title="Weeks shipped less than ordered" tip={INFO.short} sub="of the last 13 weeks">{String(detail.stockout_weeks_last_13)}</Tile>
         )}
-      </div>
+      </EvenGrid>
       <section className="df-chart-block" aria-labelledby="df-chart-title">
         <h2 id="df-chart-title" className="df-h">{measureCopy[measure]} by week: recent history and {viewWeeks}-week forecast</h2>
         <ForecastBandLegend

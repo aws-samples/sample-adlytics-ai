@@ -6,7 +6,7 @@
  * 12). It keeps Retail health's own window control and URL, because both read the same preset.
  */
 import { ProductsAndAdsView } from './ProductsAndAdsView';
-import { RetailHealthBandTitle, RetailHealthBandTitleSkeleton, RetailHealthSkeleton } from './RetailHealthView';
+import { RetailHealthSkeleton, retailHealthScope, retailHealthScopeLoading } from './RetailHealthView';
 import { RETAIL_HEALTH_ABSENCE_NO_PERIOD, RETAIL_HEALTH_ABSENCE_OTHER_PERIODS, RETAIL_HEALTH_ABSENCE_TITLE } from './RetailHealthRouteAdapter';
 import { PresentationRequestError, PresentationResponseError, type PresentationErrorClass } from '@/lib/presentation';
 import { anyPresetAvailable, fetchProductsAndAdsPresentationV2, type TemporalSelectionV1 } from '@/lib/presentation-v2';
@@ -27,8 +27,8 @@ export const productsAndAdsRouteAdapter: V2RouteAdapter<ProductsAndAdsParent, ne
     message: anyPresetAvailable(parent.temporal) ? RETAIL_HEALTH_ABSENCE_OTHER_PERIODS : RETAIL_HEALTH_ABSENCE_NO_PERIOD,
     title: RETAIL_HEALTH_ABSENCE_TITLE,
   }),
-  bandTitle: (state) => <RetailHealthBandTitle artifact={'parent' in state && state.parent.kind === 'parent' ? state.parent.artifact : null} />,
-  bandTitleLoading: () => <RetailHealthBandTitleSkeleton />,
+  scope: (state) => retailHealthScope('parent' in state && state.parent.kind === 'parent' ? state.parent.artifact : null),
+  scopeLoading: retailHealthScopeLoading,
   loadParent: (session: string, selection: TemporalSelectionV1 | undefined, signal: AbortSignal) => fetchProductsAndAdsPresentationV2(session, selection, signal),
   pageIssueClass,
   pageContext: (parent) => (parent.kind === 'parent' && parent.artifact.outcome === 'complete' ? parent.page_context : null),

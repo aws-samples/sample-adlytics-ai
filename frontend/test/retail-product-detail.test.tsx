@@ -19,7 +19,7 @@ import { PAGE_HEADING_ID } from '../components/Dialog';
 import { VisibleTabsContext } from '../components/NextStepContext';
 import { PresentationV2RouteController } from '../components/PresentationV2RouteController';
 import { retailHealthRouteAdapter } from '../components/RetailHealthRouteAdapter';
-import { RetailProductDetailView } from '../components/RetailProductDetailView';
+import { ProductScopeLead, RetailProductDetailView } from '../components/RetailProductDetailView';
 import {
   fetchRetailHealthPresentationV2,
   fetchRetailHealthProductV2,
@@ -75,7 +75,6 @@ test('detail shows the shared tile groups and per-channel ad rows with no total 
   const detail = child();
   render(<RetailProductDetailView
     artifact={detail.artifact}
-    neighbours={{ index: 0, next: () => undefined, previous: null, total: 2 }}
     onBack={back}
     selectionReference={parentResponse.page.artifact.rows[0]!.selection_reference}
     temporalSelection={{ kind: 'preset', preset_id: '7d' }}
@@ -87,8 +86,11 @@ test('detail shows the shared tile groups and per-channel ad rows with no total 
   assert.deepEqual(rows.map((row) => within(row).getByRole('rowheader').textContent), ['Amazon DSP', 'Sponsored Products']);
   assert.equal(within(table).queryByText(/total/i), null);
   assert.ok(screen.getByText(/aren.t added across channels/));
-  assert.ok(screen.getByText('1 of 2 products'));
-  assert.equal((screen.getByRole('button', { name: 'Previous product' }) as HTMLButtonElement).disabled, true);
+  // Design §6.8: previous and next sit in the header row above the scope bar.
+  const lead = render(<ProductScopeLead asin={detail.artifact.product.child_asin} neighbours={{ index: 0, next: () => undefined, previous: null, total: 2 }} unnamed={false} />);
+  assert.ok(within(lead.container).getByText('1 of 2 products'));
+  assert.equal((within(lead.container).getByRole('button', { name: 'Previous product' }) as HTMLButtonElement).disabled, true);
+  lead.unmount();
   // Each daily chart is zero-based and carries its exact served values (ADR-118 decision 7).
   for (const [name, points, unit] of [
     ['Shipped revenue by day', detail.artifact.sales_daily, 'currency'],
@@ -114,8 +116,7 @@ test('the Repeat purchase pointer renders from the manifest tab repeat-purchase-
   const view = (tabId: string) => <VisibleTabsContext.Provider value={[repeatPurchaseTab(tabId)]}>
     <RetailProductDetailView
       artifact={child().artifact}
-      neighbours={{ index: 0, next: () => undefined, previous: null, total: 2 }}
-      onBack={() => undefined}
+        onBack={() => undefined}
       selectionReference={parentResponse.page.artifact.rows[0]!.selection_reference}
       temporalSelection={{ kind: 'preset', preset_id: '7d' }}
     />
@@ -132,8 +133,7 @@ test('the Gateway products pointer renders now that the committed manifest lists
   const view = (tabs: readonly ManifestTab[]) => <VisibleTabsContext.Provider value={tabs}>
     <RetailProductDetailView
       artifact={child().artifact}
-      neighbours={{ index: 0, next: () => undefined, previous: null, total: 2 }}
-      onBack={() => undefined}
+        onBack={() => undefined}
       selectionReference={parentResponse.page.artifact.rows[0]!.selection_reference}
       temporalSelection={{ kind: 'preset', preset_id: '7d' }}
     />
@@ -155,7 +155,7 @@ test('a product without ad purchases says why, in the server words, instead of a
     ...artifact,
     ad_attributed: { ...(artifact.ad_attributed as object), reason, reason_code: 'missing_current_publication', rows: [] },
   });
-  render(<RetailProductDetailView artifact={absent} neighbours={null} onBack={() => undefined} selectionReference="v2_AAAA" temporalSelection={{ kind: 'preset', preset_id: '7d' }} />);
+  render(<RetailProductDetailView artifact={absent} onBack={() => undefined} selectionReference="v2_AAAA" temporalSelection={{ kind: 'preset', preset_id: '7d' }} />);
   assert.equal(screen.queryByRole('table', { name: /credits to ads/ }), null);
   assert.ok(screen.getByText(reason));
 });

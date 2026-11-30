@@ -121,6 +121,7 @@ The words customer pages show for a governed metric whose served label is jargon
 | `revenue_per_glance_view` | Revenue per product page view |
 | `amazon_margin_proxy` | Amazon's margin on your products (not yours) |
 | `purchaser_rate_index_vs_sponsored_only` | Purchase rate compared with sponsored-only shoppers |
+| `overlap_share`, `overlap_share_all_ids`, `dsp_only_reach_share` (Reach tiles; the served qualifiers read in each tile's pop-up) | Share that saw both; Share that saw both, all ID types; Share reached by DSP only |
 | Insight output classes `observed`, `perspective`, `hypothesis` | Fact, Reading, Idea to check |
 
 Fixed page words that aren't metric labels change in the component that renders them (cross-cutting §2.1). The served string stays in the artifact.

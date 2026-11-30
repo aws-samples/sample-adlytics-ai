@@ -52,15 +52,15 @@ function answered() {
 async function ask(text: string) {
   const user = userEvent.setup();
   await user.type(screen.getByRole('textbox', { name: 'Ask the workspace' }), text);
-  await user.click(screen.getByRole('button', { name: 'Submit' }));
+  await user.click(screen.getByRole('button', { name: 'Send' }));
 }
 
 test('a current page shows the server label and its starter questions (ADR-120)', () => {
   const view = render(panel(page(LIVE)));
 
   const chip = view.container.querySelector('.ctx');
-  assert.equal(chip?.textContent, `Using this page: ${LABEL}`);
-  assert.equal(chip?.getAttribute('title'), `Using this page: ${LABEL}`);
+  assert.equal(chip?.textContent, `Answers use: ${LABEL}`);
+  assert.equal(chip?.getAttribute('title'), `Answers use: ${LABEL}`);
   const group = screen.getByRole('group', { name: 'Starter questions' });
   assert.deepEqual([...group.querySelectorAll('button')].map((button) => button.textContent), STARTERS);
   assert.ok(screen.getByText("Ask about what's on this page. Answers name their own window."));
@@ -145,10 +145,10 @@ test('the chip Refresh button shows the refreshing state, then the fresh page, k
   await act(async () => release(FRESH));
   // The page publishes its fresh context, and the chip names it again.
   view.rerender(panel(page(FRESH)));
-  assert.equal(view.container.querySelector('.ctx')?.textContent, `Using this page: ${LABEL}`);
+  assert.equal(view.container.querySelector('.ctx')?.textContent, `Answers use: ${LABEL}`);
   assert.ok(document.activeElement === region, 'focus stays on the chip region');
   assert.ok(refreshNotice(view.container) === notice, 'the live region is the same node');
-  assert.equal(notice.textContent, `Using this page: ${LABEL}`);
+  assert.equal(notice.textContent, `Answers use: ${LABEL}`);
 });
 
 test('a failed chip Refresh keeps focus on the chip and announces the failure', async () => {

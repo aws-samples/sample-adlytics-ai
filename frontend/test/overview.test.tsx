@@ -2,11 +2,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, test } from 'vitest';
 
 import { VisibleTabsContext } from '@/components/NextStepContext';
 import { overviewRouteAdapter } from '@/components/OverviewRouteAdapter';
+import { PresentationV2RouteController } from '@/components/PresentationV2RouteController';
 import { OverviewView, sourceIssueText, type OverviewSources } from '@/components/OverviewView';
 import { bandWindowText, overviewAnswer, throughLines } from '@/lib/overview';
 import {
@@ -62,18 +63,23 @@ test('every band renders its own served source, with the answer from served stri
       + 'Shipped retail sales rose 100.0% in Aug 13–19, 2026. Ad spend rose 11.1% in Sep 9–15, 2026.',
   );
   const tiles = container.querySelector('.ov-tiles') as HTMLElement;
-  assert.ok(within(tiles).getByText('1,000.00 USD'));
+  // S5: tile money totals read in whole units; the multiplier keeps its served places.
+  assert.ok(within(tiles).getByText('1,000 USD'));
   assert.ok(within(tiles).getByText('3.96×'));
-  assert.ok(within(tiles).getByText('30.00 USD'));
+  assert.ok(within(tiles).getByText('30 USD'));
   assert.ok(within(tiles).getByText('Ad spend as a share of shipped sales'));
   assert.ok(container.querySelector('[data-slot="ov-chart-spend"] svg'));
   assert.ok(container.querySelector('[data-slot="ov-chart-retail"] svg'));
+  // Design §6.1: each chart keeps "Show exact values", every cell a served value in its currency.
+  const spendValues = within(container.querySelector('[data-slot="ov-chart-spend"]') as HTMLElement).getByRole('table', { name: 'Daily ad spend, exact values' });
+  const spendCells = [...spendValues.querySelectorAll('tbody td')].map((cell) => cell.textContent ?? '');
+  assert.ok(spendCells.length > 0 && spendCells.every((text) => text.endsWith(' USD')), spendCells.join('|'));
   // New customers by channel: each served share, never a total row.
-  const ntb = [...container.querySelectorAll('.ov-ntb li')].map((row) => row.textContent);
+  const ntb = [...container.querySelectorAll('.ov-ntb tbody tr')].map((row) => row.textContent);
   assert.equal(ntb.length, 4);
   assert.ok(ntb[0]?.startsWith('Amazon DSP41.00%'));
   // The served cost per first-time purchase sits beside each share (UX sweep fix 5).
-  assert.ok(ntb[0]?.endsWith('35.08 USD per first-time purchase'));
+  assert.ok(ntb[0]?.endsWith('35.08 USD'));
   assert.ok(ntb.every((row) => !/total/i.test(row ?? '')));
   // What changed: the served Scorecard headlines and the served retail movers text.
   assert.ok(screen.getByText('Sponsored Products ROAS rose 0.50×'));
@@ -97,9 +103,9 @@ test('each band shows its own absence when its source is rejected, and the other
     const { container, unmount } = view(sources);
     assert.ok(screen.getAllByText(text).length >= 1, key);
     // Every other band still shows its served figures.
-    if (key !== 'scorecard') assert.ok(within(container.querySelector('.ov-tiles') as HTMLElement).getByText('1,000.00 USD'), key);
+    if (key !== 'scorecard') assert.ok(within(container.querySelector('.ov-tiles') as HTMLElement).getByText('1,000 USD'), key);
     if (key !== 'retail') assert.ok(screen.getByText('Fictional Product FICTA changed by 10.00 USD.'), key);
-    if (key !== 'newCustomers') assert.equal(container.querySelectorAll('.ov-ntb li').length, 4, key);
+    if (key !== 'newCustomers') assert.equal(container.querySelectorAll('.ov-ntb tbody tr').length, 4, key);
     if (key !== 'campaigns') assert.ok(container.querySelector('[data-slot="ov-chart-spend"] svg'), key);
     unmount();
   }
@@ -180,4 +186,82 @@ test('the adapter asks every source for 7 days and settles each on its own', asy
   // The assistant reads the Scorecard's served page context.
   assert.equal(overviewRouteAdapter.pageContext(parent, null)?.label, parent.scorecard.kind === 'served' && parent.scorecard.presentation.kind === 'parent' ? parent.scorecard.presentation.page_context.label : null);
   assert.equal(overviewRouteAdapter.renderTemporalControl, false);
+});
+/* ---------- Design §5.11, R2-2: each source renders as it settles ---------- */
+type Held = { resolve: (response: Response) => void };
+/** Hold each source's request until the test settles it; returns the four held responses. */
+function holdSources(): Map<string, Held & { session: string }> {
+  const held = new Map<string, Held & { session: string }>();
+  document.cookie = 'adl_csrf=csrf; path=/';
+  Object.defineProperty(globalThis, 'fetch', { configurable: true, value: (input: unknown, init?: RequestInit) => {
+    const id = new URL(String(input), 'http://localhost').pathname.split('/').filter(Boolean).pop() ?? '';
+    const session = String((JSON.parse(String(init?.body)) as Json).session_id);
+    return new Promise<Response>((resolve) => { held.set(id, { resolve, session }); });
+  } });
+  return held;
+}
+async function serve(held: Map<string, Held & { session: string }>, id: string) {
+  const request = held.get(id)!;
+  await act(async () => request.resolve(new Response(JSON.stringify({ ...fixture(BODIES[id]!), session_id: request.session }), { status: 200 })));
+}
+async function fail(held: Map<string, Held & { session: string }>, id: string) {
+  await act(async () => held.get(id)!.resolve(new Response('{}', { status: 503 })));
+}
+function page() {
+  return render(<VisibleTabsContext.Provider value={TABS}>
+    <PresentationV2RouteController adapter={overviewRouteAdapter} sessionId="conversation-fictional" />
+  </VisibleTabsContext.Provider>);
+}
+const busy = (container: HTMLElement, selector: string) => container.querySelector(selector)?.getAttribute('aria-busy') === 'true';
+test('Retail health settling first renders its band while the other three keep their busy skeletons', async () => {
+  const main = document.createElement('main');
+  main.id = 'main-content';
+  document.body.append(main);
+  const held = holdSources();
+  const { container } = page();
+  await waitFor(() => assert.equal(held.size, 4));
+  assert.equal(main.getAttribute('aria-busy'), 'true');
+  assert.equal(container.querySelector('[data-slot="ov-tile-retail"]') === null, true);
+  await serve(held, 'retail-health');
+  await waitFor(() => assert.ok(container.querySelector('[data-slot="ov-tile-retail"]') !== null));
+  // Design §5.11: the page stays busy while any source is still loading.
+  assert.equal(main.getAttribute('aria-busy'), 'true');
+  assert.ok(container.querySelector('[data-slot="ov-chart-retail"] svg') !== null);
+  assert.ok(within(container.querySelector('[data-slot="ov-chart-retail"]') as HTMLElement).getByRole('table', { name: 'Daily shipped sales, exact values' }));
+  assert.equal(busy(container, '[data-slot="ov-chart-retail"]'), false);
+  // Scorecard (three tiles), Campaigns (the spend chart) and New customers keep their skeletons.
+  assert.equal(container.querySelectorAll('.ov-tiles > .tile[aria-busy="true"]').length, 3);
+  assert.equal(busy(container, '[data-slot="ov-chart-spend"]'), true);
+  assert.equal(container.querySelector('[data-slot="ov-chart-spend"] svg') === null, true);
+  const ntb = screen.getByRole('heading', { level: 2, name: 'New customers by channel' }).closest('section');
+  assert.equal(ntb?.getAttribute('aria-busy'), 'true');
+  // One rejection shows that band's part error; no page error.
+  await fail(held, 'campaigns');
+  await waitFor(() => assert.ok(screen.getByText(sourceIssueText('Campaigns'))));
+  assert.equal(busy(container, '[data-slot="ov-chart-spend"]'), false);
+  assert.equal(screen.queryByRole('alert') === null, true);
+  await serve(held, 'scorecard');
+  assert.equal(main.getAttribute('aria-busy'), 'true');
+  await serve(held, 'new-customers');
+  await waitFor(() => assert.equal(container.querySelectorAll('[aria-busy="true"]').length, 0));
+  await waitFor(() => assert.equal(main.hasAttribute('aria-busy'), false));
+  main.remove();
+  assert.ok(within(container.querySelector('.ov-tiles') as HTMLElement).getByText('3.96×'));
+  assert.equal(container.querySelectorAll('.ov-ntb tbody tr').length, 4);
+});
+test('the page error shows only once all four sources are rejected', async () => {
+  const held = holdSources();
+  const { container } = page();
+  await waitFor(() => assert.equal(held.size, 4));
+  await fail(held, 'scorecard');
+  await fail(held, 'retail-health');
+  await fail(held, 'new-customers');
+  await waitFor(() => assert.ok(screen.getByText(sourceIssueText('New customers'))));
+  assert.equal(screen.queryByRole('alert') === null, true);
+  assert.equal(busy(container, '[data-slot="ov-chart-spend"]'), true);
+  await fail(held, 'campaigns');
+  const alert = await screen.findByRole('alert');
+  assert.equal(alert.querySelector('h2')?.textContent, "We couldn't load Growth check");
+  assert.equal(alert.querySelector('p')?.textContent, 'Try again in a moment.');
+  assert.equal(container.querySelector('.ov-tiles') === null, true);
 });

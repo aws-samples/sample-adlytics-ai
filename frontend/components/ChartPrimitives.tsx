@@ -10,8 +10,10 @@
  * cycle.
  */
 
+import { useId, useState, type KeyboardEvent, type PointerEvent } from 'react';
+
 import type { Change } from '@/lib/change';
-import { displayFigure, formatCanonicalDecimal, formatCount, formatCurrency, formatIsoDate } from '@/lib/exact-format';
+import { displayFigure, formatCanonicalDecimal, formatCompactTick, formatCount, formatCurrency, formatIsoDate } from '@/lib/exact-format';
 
 import { Icon } from './Icon';
 
@@ -75,7 +77,7 @@ export function ChangeChip({ change }: { readonly change: Change | null }) {
 /* ---------- charts: every plotted number is a returned server value ---------- */
 
 /** A null value is a typed-absent day (ADR-087): the line breaks there instead of reading 0. */
-type ChartValue = number | string | null;
+export type ChartValue = number | string | null;
 
 interface ChartSeries {
   readonly kind: 'current' | 'prior';
@@ -96,12 +98,15 @@ function chartLayout(series: readonly ChartSeries[], zeroBased = false): {
   readonly mid: number;
   readonly min: number;
   readonly points: (values: readonly ChartValue[]) => string[];
+  /** A value's y in the plot's own coordinates. */
+  readonly y: (value: number) => number;
 } | null {
   const parsed = series.map((entry) => entry.values.filter((value) => value !== null).map((value) => Number(value)));
   if (parsed.length === 0 || parsed.some((values) => values.length === 0 || values.some((value) => !Number.isFinite(value)))) return null;
   const domain = parsed.flat();
   const min = zeroBased ? Math.min(0, ...domain) : Math.min(...domain);
   const max = zeroBased ? Math.max(0, ...domain) : Math.max(...domain);
+  const y = (value: number) => (max === min ? (CHART.top + CHART.bottom) / 2 : CHART.top + ((max - value) * (CHART.bottom - CHART.top)) / (max - min));
   return {
     max,
     mid: (max + min) / 2,
@@ -111,18 +116,12 @@ function chartLayout(series: readonly ChartSeries[], zeroBased = false): {
       const runs: string[][] = [[]];
       values.forEach((value, index) => {
         if (value === null) { runs.push([]); return; }
-        const x = chartX(index, values.length);
-        const y = max === min ? (CHART.top + CHART.bottom) / 2 : CHART.top + ((max - Number(value)) * (CHART.bottom - CHART.top)) / (max - min);
-        runs[runs.length - 1]?.push(`${x},${y}`);
+        runs[runs.length - 1]?.push(`${chartX(index, values.length)},${y(Number(value))}`);
       });
       return runs.filter((run) => run.length > 0).map((run) => run.join(' '));
     },
+    y,
   };
-}
-
-function axisNumber(value: number, kind: ValueKind, currencyCode: string | null): string {
-  const canonical = Number.isInteger(value) ? String(value) : value.toFixed(2);
-  return numberText(kind === 'count' && !Number.isInteger(value) ? value.toFixed(2) : canonical, kind === 'count' && !Number.isInteger(value) ? 'currency' : kind, kind === 'currency' ? currencyCode : null);
 }
 
 /** Each run of defined days; a run of one day renders as a visible dot. */
@@ -140,15 +139,54 @@ function SeriesRun({ className, layoutPoints }: { readonly className: string; re
   return <line className={`${className} point`} x1={x} x2={x} y1={y} y2={y} />;
 }
 
-export function SeriesChart({ ariaLabel, currencyCode, current, dates, kind, prior, zeroBased = false }: {
+/** The series' names, in the legend, the end labels and the point read-out. */
+const SERIES_NAMES = { current: 'Current window', prior: 'Aligned prior window' } as const;
+/** How the plot's point read-out is used, for its `aria-describedby`. */
+export const CHART_READOUT_HELP = 'Use the Left and Right arrow keys to read each value. Home and End jump to the first and last.';
+/** The help's last sentence, only where the call site renders the chart's exact values table (§5.6). */
+export const CHART_TABLE_HELP = 'The exact values table lists every value.';
+/** The least gap, in percent of the plot's height, between two end labels. */
+const END_LABEL_GAP = 12;
+
+/** One series' served value at a point, or "Not available" for a typed-absent point. */
+function pointText(value: ChartValue | undefined, kind: ValueKind, currencyCode: string | null): string {
+  return value === null || value === undefined || value === '' ? 'Not available' : numberText(value, kind, currencyCode);
+}
+
+/** Each series' end label height (percent of the plot), at its last defined value, pushed apart where they would touch. */
+function endLabels(series: readonly ChartSeries[], y: (value: number) => number): readonly { readonly kind: ChartSeries['kind']; readonly top: number }[] {
+  const ends = series.flatMap((entry) => {
+    const last = [...entry.values].reverse().find((value) => value !== null);
+    return last === undefined ? [] : [{ kind: entry.kind, top: (y(Number(last)) / CHART.height) * 100 }];
+  }).sort((left, right) => left.top - right.top);
+  return ends.reduce<{ kind: ChartSeries['kind']; top: number }[]>((placed, end) => {
+    const previous = placed[placed.length - 1];
+    placed.push(previous !== undefined && end.top - previous.top < END_LABEL_GAP ? { ...end, top: previous.top + END_LABEL_GAP } : end);
+    return placed;
+  }, []);
+}
+
+/**
+ * A served time series (design-system §5.6): compact axis ticks, the current window in --data-1 and
+ * the prior dashed in --data-prior. The plot is one tab stop: Left, Right, Home, End or the pointer
+ * move a guide and a read-out of each series' served value, mirrored one line per move in a polite
+ * live region; Escape hides it. With a prior, a card wider than 560 px labels the line ends and
+ * hides the legend; at 560 px or less the legend shows (container query, R2-11). Positions are SVG
+ * attributes and classes, never a style attribute (CSP). `valuesTable` is false where the call
+ * site renders no exact values table, so the help doesn't point at one.
+ */
+export function SeriesChart({ ariaLabel, currencyCode, current, dates, kind, prior, valuesTable = true, zeroBased = false }: {
   readonly ariaLabel: string;
   readonly currencyCode: string | null;
   readonly current: readonly ChartValue[];
   readonly dates: readonly string[];
   readonly kind: ValueKind;
+  readonly valuesTable?: boolean;
   readonly prior?: readonly ChartValue[];
   readonly zeroBased?: boolean;
 }) {
+  const helpId = useId();
+  const [index, setIndex] = useState<number | null>(null);
   const series: ChartSeries[] = prior === undefined
     ? [{ kind: 'current', values: current }]
     : [{ kind: 'current', values: current }, { kind: 'prior', values: prior }];
@@ -158,30 +196,80 @@ export function SeriesChart({ ariaLabel, currencyCode, current, dates, kind, pri
   if (layout === null || firstDate === undefined || lastDate === undefined) {
     return <p className="state-note"><span className="badge">No trend</span>This reporting window does not include chartable values for this metric. Review the exact values below or choose another available window.</p>;
   }
+  const count = dates.length;
+  const at = index === null ? null : Math.min(Math.max(index, 0), count - 1);
+  const atDate = at === null ? undefined : dates[at];
+  const rows = at === null ? [] : series.map((entry) => ({ kind: entry.kind, text: pointText(entry.values[at], kind, currencyCode) }));
+  const live = atDate === undefined ? '' : `${formatIsoDate(atDate)}: ${rows.map((row) => `${SERIES_NAMES[row.kind]} ${row.text}`).join(', ')}`;
+  const guideX = at === null ? null : chartX(at, count);
+  const move = (next: number) => setIndex(Math.min(Math.max(next, 0), count - 1));
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'ArrowRight') move(at === null ? 0 : at + 1);
+    else if (event.key === 'ArrowLeft') move(at === null ? count - 1 : at - 1);
+    else if (event.key === 'Home') move(0);
+    else if (event.key === 'End') move(count - 1);
+    else if (event.key === 'Escape' && at !== null) { event.stopPropagation(); setIndex(null); }
+    else return;
+    event.preventDefault();
+  };
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    if (box.width <= 0) return;
+    move(Math.round(((event.clientX - box.left) / box.width) * (count - 1)));
+  };
+  const ends = prior === undefined ? [] : endLabels(series, layout.y);
   // The labels repeat what the image's accessible name and the exact values table carry, so
   // they're hidden from assistive technology, as they were when they were SVG text in the image.
-  return <div className="series-chart">
-    <div className="y-axis" aria-hidden="true">
-      <span className="axis-label">{axisNumber(layout.max, kind, currencyCode)}</span>
-      <span className="axis-label">{axisNumber(layout.mid, kind, currencyCode)}</span>
-      <span className="axis-label">{axisNumber(layout.min, kind, currencyCode)}</span>
+  return <div className="chart-box">
+    <div className={ends.length > 1 ? 'series-chart has-end' : 'series-chart'}>
+      <div className="y-axis" aria-hidden="true">
+        <span className="axis-label">{formatCompactTick(layout.max, kind, kind === 'currency' ? currencyCode : null)}</span>
+        <span className="axis-label">{formatCompactTick(layout.mid, kind, kind === 'currency' ? currencyCode : null)}</span>
+        <span className="axis-label">{formatCompactTick(layout.min, kind, kind === 'currency' ? currencyCode : null)}</span>
+      </div>
+      <div
+        className="plot"
+        tabIndex={0}
+        role="group"
+        aria-label={ariaLabel}
+        aria-describedby={helpId}
+        onKeyDown={onKeyDown}
+        onPointerMove={onPointerMove}
+        onPointerLeave={() => setIndex(null)}
+        onBlur={() => setIndex(null)}
+      >
+        <svg className="chart" viewBox={`0 0 1000 ${CHART.height}`} preserveAspectRatio="none" role="img" aria-label={ariaLabel}>
+          {[CHART.top, (CHART.top + CHART.bottom) / 2, CHART.bottom].map((y) => <line key={y} className="grid" x1={CHART.left} x2={CHART.right} y1={y} y2={y} />)}
+          {prior === undefined ? null : <SeriesShape className="series prior" runs={layout.points(prior)} />}
+          <SeriesShape className="series" runs={layout.points(current)} />
+          {guideX === null ? null : <line className="guide" x1={guideX} x2={guideX} y1={CHART.top} y2={CHART.bottom} />}
+        </svg>
+        {atDate === undefined || guideX === null ? null : <div className={guideX > 500 ? 'readout left' : 'readout right'} aria-hidden="true">
+          <strong>{formatIsoDate(atDate)}</strong>
+          {rows.map((row) => <span className="r" key={row.kind}><i className={row.kind === 'prior' ? 'sw prior' : 'sw'} />{SERIES_NAMES[row.kind]}: <b>{row.text}</b></span>)}
+        </div>}
+        <span className="sr-only" aria-live="polite">{live}</span>
+        <span className="sr-only" id={helpId}>{valuesTable ? `${CHART_READOUT_HELP} ${CHART_TABLE_HELP}` : CHART_READOUT_HELP}</span>
+      </div>
+      {ends.length > 1 ? <svg className="end-labels" aria-hidden="true" focusable="false">
+        {ends.map((end) => <g key={end.kind}>
+          <line className={end.kind === 'prior' ? 'series prior' : 'series'} x1="0" x2="14" y1={`${end.top}%`} y2={`${end.top}%`} />
+          <text x="20" y={`${end.top}%`} dominantBaseline="middle">{SERIES_NAMES[end.kind]}</text>
+        </g>)}
+      </svg> : null}
+      <div className="x-axis" aria-hidden="true">
+        <span className="axis-label">{formatIsoDate(firstDate)}</span>
+        <span className="axis-label">{formatIsoDate(lastDate)}</span>
+      </div>
     </div>
-    <svg className="chart" viewBox={`0 0 1000 ${CHART.height}`} preserveAspectRatio="none" role="img" aria-label={ariaLabel}>
-      {[CHART.top, (CHART.top + CHART.bottom) / 2, CHART.bottom].map((y) => <line key={y} className="grid" x1={CHART.left} x2={CHART.right} y1={y} y2={y} />)}
-      {prior === undefined ? null : <SeriesShape className="series prior" runs={layout.points(prior)} />}
-      <SeriesShape className="series" runs={layout.points(current)} />
-    </svg>
-    <div className="x-axis" aria-hidden="true">
-      <span className="axis-label">{formatIsoDate(firstDate)}</span>
-      <span className="axis-label">{formatIsoDate(lastDate)}</span>
-    </div>
+    <ChartLegend prior={prior !== undefined} />
   </div>;
 }
 
 export function ChartLegend({ prior }: { readonly prior: boolean }) {
   return <p className="legend">
-    <span><i aria-hidden="true" />Current window</span>
-    {prior ? <span><i className="prior" aria-hidden="true" />Aligned prior window</span> : null}
+    <span><i aria-hidden="true" />{SERIES_NAMES.current}</span>
+    {prior ? <span><i className="prior" aria-hidden="true" />{SERIES_NAMES.prior}</span> : null}
   </p>;
 }
 

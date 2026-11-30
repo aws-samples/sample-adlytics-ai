@@ -6,13 +6,13 @@
  * insight dialog, the "Show Latest measured week" action, loading, absence states, the copy walk
  * and axe. Each passing case sits beside its failing control.
  */
-import { newCustomersAnswer } from '../lib/new-customers';
+import { formatBasisOperands, newCustomersAnswer } from '../lib/new-customers';
 import assert from 'node:assert/strict';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { test, vi } from 'vitest';
 import { newCustomersRouteAdapter } from '@/components/NewCustomersRouteAdapter';
-import { NewCustomersSkeleton, NewCustomersView, newCustomersFigureText } from '@/components/NewCustomersView';
+import { NewCustomersSkeleton, NewCustomersView, newCustomersFigureText, newCustomersScope } from '@/components/NewCustomersView';
 import { PresetStepContext, VisibleTabsContext } from '@/components/NextStepContext';
 import { PageAbsence } from '@/components/PageAbsence';
 import { PresentationV2RouteController } from '@/components/PresentationV2RouteController';
@@ -62,14 +62,15 @@ function rowHeaders(region: HTMLElement): string[] {
   return within(region).getAllByRole('rowheader').map((cell) => cell.firstChild?.textContent ?? '');
 }
 
-test('the sections render in the LLD order with the server scope band and texts', () => {
+test('the sections render in the LLD order with the server scope text and texts', () => {
   const artifact = artifactOf(rolling);
   const view = render(<NewCustomersView artifact={artifact} />);
   const headings = within(view.container).getAllByRole('heading', { level: 2 }).map((node) => node.textContent);
-  assert.deepEqual(headings, ['New-to-brand purchases', 'Insights', 'New buyers', 'Gateway products']);
-  const scope = view.container.querySelector('.scope-band');
-  assert.equal(scope?.textContent, artifact.scope_text);
-  assert.equal(scope?.getAttribute('aria-live'), 'polite');
+  // Design §6.6: the tiles first, then the new-to-brand and gateway cards, then the insights.
+  assert.deepEqual(headings, ['New buyers', 'New-to-brand purchases', 'Gateway products', 'Insights']);
+  // The served scope line is the scope bar's text, announced when a window change replaces it.
+  // R2-3: the bar builds its text from the served windows; the served scope line is its note.
+  assert.deepEqual(newCustomersScope(artifact), { live: true, note: artifact.scope_text, prior: artifact.prior_period });
   // UI refresh 3.5: the one disclosure of the served boundary is "How we count".
   assert.ok(screen.getByText('How we count'));
   // The step-1 table's columns are the served ones, change in share included on a rolling preset.
@@ -107,7 +108,9 @@ test('a calendar preset draws no change column and shows the tiles with their ba
   assert.equal(within(step).queryByRole('columnheader', { name: /Change in share/ }), null);
   const tiles = artifact.markets[0]?.new_buyers;
   assert.ok(screen.getByText(formatCount(tiles?.new_buyers?.value ?? '')));
-  assert.ok(screen.getByText(tiles?.cost_basis ?? ''));
+  // F-11: the served operands read in the figures' own format.
+  // The basis clamps on the tile and reads in full in the tile's pop-up.
+  assert.equal(screen.getAllByText(formatBasisOperands(tiles?.cost_basis ?? '')).length, 2);
   // Paired control: the rolling preset draws the column.
   const view = render(<NewCustomersView artifact={artifactOf(rolling)} />);
   assert.ok(within(view.container).getAllByRole('columnheader', { name: /Change in share/ }).length > 0);
@@ -115,15 +118,20 @@ test('a calendar preset draws no change column and shows the tiles with their ba
 
 test('the tiles read the ratified no-new-buyers copy: 0 new buyers and the cost not available', () => {
   const view = render(<NewCustomersView artifact={artifactOf(tileNoNewBuyers)} />);
-  const tiles = view.container.querySelectorAll('.tiles.two .tile');
+  const tiles = view.container.querySelectorAll('.eg-grid.tiles .tile');
   assert.equal(tiles[0]?.querySelector('.v')?.textContent, '0');
-  assert.equal(tiles[1]?.querySelector('.v')?.textContent, 'Not availableNo new buyers in Week of 14–20 Sep 2026.');
+  // §5.3: "Not available" in the value slot, the served reason in the basis slot.
+  assert.equal(tiles[1]?.querySelector('.v')?.textContent, 'Not available');
+  assert.equal(tiles[1]?.querySelector('.basis.reason')?.textContent, 'No new buyers in Week of 14–20 Sep 2026.');
   // The per-channel table still renders beneath the tiles.
   assert.ok(screen.getByRole('region', { name: 'New buyers per channel' }));
   // Paired control: returned new buyers show a figure for the cost.
   const returned = render(<NewCustomersView artifact={artifactOf(week)} />);
-  assert.notEqual(returned.container.querySelectorAll('.tiles.two .tile')[1]?.querySelector('.reason'), undefined);
-  assert.equal(returned.container.querySelectorAll('.tiles.two .tile')[1]?.querySelector('.reason'), null);
+  // F-11: the basis operands read in the figures' own format.
+  const costBasis = returned.container.querySelectorAll('.eg-grid.tiles .tile')[1]?.querySelector('.basis')?.textContent ?? '';
+  assert.match(costBasis, /· [0-9]{1,3}(,[0-9]{3})*\.[0-9]{2} USD ÷ [0-9]{1,3}(,[0-9]{3})*$/);
+  assert.notEqual(returned.container.querySelectorAll('.eg-grid.tiles .tile')[1]?.querySelector('.reason'), undefined);
+  assert.equal(returned.container.querySelectorAll('.eg-grid.tiles .tile')[1]?.querySelector('.reason') === null, true);
 });
 
 test('a per-channel row reads the ratified copy beside a numeric row and a row not returned', () => {
@@ -139,8 +147,8 @@ test('a per-channel row reads the ratified copy beside a numeric row and a row n
 
 test('tiles not returned read "too few shoppers, or none" in both, never "withheld"', () => {
   const view = render(<NewCustomersView artifact={artifactOf(tilesNotReturned)} />);
-  const tiles = [...view.container.querySelectorAll('.tiles.two .tile')];
-  assert.deepEqual(tiles.map((tile) => tile.querySelector('.v')?.textContent), [
+  const tiles = [...view.container.querySelectorAll('.eg-grid.tiles .tile')];
+  assert.deepEqual(tiles.map((tile) => `${tile.querySelector('.v')?.textContent}${tile.querySelector('.basis.reason')?.textContent}`), [
     'Not availabletoo few shoppers, or none',
     'Not availabletoo few shoppers, or none',
   ]);
@@ -162,7 +170,7 @@ test('no ad spend, no channels and the per-channel delivery states read their se
     const view = render(<NewCustomersView artifact={artifactOf(fixture)} />);
     assert.ok(within(view.container).getByText(line));
     // The tiles render while the per-channel delivery is late.
-    assert.equal(view.container.querySelectorAll('.tiles.two .tile').length, 2);
+    assert.equal(view.container.querySelectorAll('.eg-grid.tiles .tile').length, 2);
     // NC-GATE-105: its "See why" names the coverage entry it explains, never the tiles'.
     assert.ok(within(view.container).getByRole('button', { name: 'See why: New buyers per channel' }));
     assert.equal(within(view.container).queryByRole('button', { name: 'See why: New buyers' }), null);
@@ -179,7 +187,7 @@ test('late tiles read their line with no table, and See why opens the coverage s
     const view = render(<NewCustomersView artifact={artifactOf(fixture)} />);
     // Once on the page outside the answer sentence, which may lead with the same served line.
     assert.equal(within(view.container).getAllByText(line, { exact: false }).filter((node) => node.closest('[data-slot="answer"]') === null).length, 1);
-    assert.equal(view.container.querySelector('.tiles.two'), null);
+    assert.equal(view.container.querySelector('.eg-grid.tiles') === null, true);
     assert.equal(within(view.container).queryByRole('region', { name: 'New buyers per channel' }), null);
     const why = within(view.container).getByRole('button', { name: 'See why: New buyers' });
     await user.click(why);
@@ -229,22 +237,23 @@ test('gateway coverage and no-purchase texts render in place of the list', () =>
 test('a pointer line renders only when its tab is in the session manifest', () => {
   const artifact = artifactOf(rolling);
   const without = render(<NewCustomersView artifact={artifact} />);
-  assert.equal(without.container.querySelector('.pointer'), null);
+  assert.equal(without.container.querySelector('a.lcard'), null);
   without.unmount();
   const withTabs = render(<VisibleTabsContext.Provider value={[AUDIENCES, RETENTION]}><NewCustomersView artifact={artifact} /></VisibleTabsContext.Provider>);
-  const lines = [...withTabs.container.querySelectorAll('.pointer')];
-  assert.deepEqual(lines.map((line) => line.textContent), [
+  const lines = [...withTabs.container.querySelectorAll('a.lcard')];
+  // Design §6.6: each pointer is a link card, its served link text over its served lead.
+  assert.deepEqual(lines.map((line) => `${line.querySelector('.lcard-s')?.textContent} ${line.querySelector('strong')?.textContent}.`), [
     'Which audience segments your buyers belong to is on Reach and audiences › Audiences.',
     'Whether new customers buy again is on Customers › Retention.',
   ]);
-  assert.deepEqual(lines.map((line) => line.querySelector('a')?.getAttribute('href')), ['/audiences/', '/retention/']);
+  assert.deepEqual(lines.map((line) => line.getAttribute('href')), ['/audiences/', '/retention/']);
   withTabs.unmount();
   const one = render(<VisibleTabsContext.Provider value={[RETENTION]}><NewCustomersView artifact={artifact} /></VisibleTabsContext.Provider>);
-  assert.equal(one.container.querySelectorAll('.pointer').length, 1);
+  assert.equal(one.container.querySelectorAll('a.lcard').length, 1);
   one.unmount();
   // NC-GATE-104: the link is the served href, never rewritten from the manifest's route.
   const moved = render(<VisibleTabsContext.Provider value={[tab('retention', 'Retention', '/elsewhere/')]}><NewCustomersView artifact={artifact} /></VisibleTabsContext.Provider>);
-  assert.equal(moved.container.querySelector('.pointer a')?.getAttribute('href'), '/retention/');
+  assert.equal(moved.container.querySelector('a.lcard')?.getAttribute('href'), '/retention/');
   moved.unmount();
   // NC-19: the committed route manifest serves both adjacent customer-question destinations.
   const committed = visibleHubs({}).flatMap((hub) => hub.tabs);
@@ -252,8 +261,8 @@ test('a pointer line renders only when its tab is in the session manifest', () =
   assert.ok(committed.some((candidate) => candidate.tab_id === 'retention'));
   assert.ok(committed.some((candidate) => candidate.tab_id === 'audiences'));
   const shipped = render(<VisibleTabsContext.Provider value={committed}><NewCustomersView artifact={artifact} /></VisibleTabsContext.Provider>);
-  assert.equal(shipped.container.querySelectorAll('.pointer').length, 2);
-  assert.deepEqual([...shipped.container.querySelectorAll('.pointer a')].map((link) => link.getAttribute('href')), ['/audiences/', '/retention/']);
+  assert.equal(shipped.container.querySelectorAll('a.lcard').length, 2);
+  assert.deepEqual([...shipped.container.querySelectorAll('a.lcard')].map((link) => link.getAttribute('href')), ['/audiences/', '/retention/']);
 });
 
 test('the page context is the served envelope\'s on a complete body and absent otherwise (N24)', () => {
@@ -283,9 +292,11 @@ test('a served error shows the page error with Try again, and Try again asks onc
   });
   render(<PresentationV2RouteController adapter={newCustomersRouteAdapter} sessionId={session} />);
   const alert = await screen.findByRole('alert');
-  assert.ok(within(alert).getByText('This page cannot be shown safely right now.'));
-  // No figure, scope band or section renders beside the error.
-  assert.equal(document.querySelector('.scope-band'), null);
+  // Design §5.12: the failure-scoped page error, with no claim about the data.
+  assert.ok(within(alert).getByText('Try again in a moment.'));
+  assert.equal(within(alert).queryByText(/safely/) === null, true);
+  // No figure, scope bar or section renders beside the error.
+  assert.equal(document.querySelector('.scope-bar') === null, true);
   assert.equal(document.querySelector('table'), null);
   assert.deepEqual(paths, ['/api/presentation/new-customers']);
   // Paired: once the source answers, Try again renders the page from the served body.
@@ -301,7 +312,7 @@ test('the insight card opens its dialog with the served provenance and returns f
   const artifact = artifactOf(rolling);
   render(<NewCustomersView artifact={artifact} />);
   const card = artifact.insight_cards[0];
-  const open = screen.getByRole('button', { name: `Read more: ${card?.title ?? ''}` });
+  const open = screen.getByRole('button', { name: `Read more about ${card?.title ?? ''}` });
   await user.click(open);
   const dialog = screen.getByRole('dialog');
   assert.ok(within(dialog).getByText(card?.body ?? ''));
@@ -316,7 +327,7 @@ test('the insight card opens its dialog with the served provenance and returns f
   assert.equal(within(quiet.container).queryByRole('button', { name: /^Read more/ }), null);
   // T1L-5: its served reason already reads in the scope line, so no Insights section repeats it.
   assert.equal(within(quiet.container).queryByRole('heading', { name: 'Insights' }), null);
-  assert.equal(quiet.container.querySelector('.scope-band')?.textContent?.includes(artifactOf(week).insights.absence_reason ?? '-'), true);
+  assert.equal(String(newCustomersScope(artifactOf(week)).note ?? '').includes(artifactOf(week).insights.absence_reason ?? '-'), true);
 });
 
 test('"Show Latest measured week" selects that preset through the date control path', async () => {
@@ -362,9 +373,10 @@ test('a load that fails after "Show Latest measured week" drops the arrival focu
 test('a calendar preset\'s quiet insight says nothing was compared; a quiet rolling one names its threshold', () => {
   for (const fixture of [week, month]) {
     const view = render(<NewCustomersView artifact={artifactOf(fixture)} />);
-    // T1L-5: the calendar reason reads once, in the scope line, not again as a quiet card.
-    assert.equal(view.container.querySelector('.insight.quiet'), null);
-    assert.equal(view.container.textContent?.split('No comparison for calendar periods.').length, 2);
+    // T1L-5: the calendar reason reads once, in the scope bar's served text, not again as a quiet card.
+    assert.equal(view.container.querySelector('.insight.quiet') === null, true);
+    assert.equal(view.container.textContent?.includes('No comparison for calendar periods.'), false);
+    assert.equal(String(newCustomersScope(artifactOf(fixture)).note ?? '').split('No comparison for calendar periods.').length, 2);
     assert.equal(view.container.textContent?.includes('equal prior window'), false);
     view.unmount();
   }
@@ -385,7 +397,7 @@ test('two marketplaces repeat every section per marketplace, each named', async 
   }
   const titles = artifact.insight_cards.map((card) => card.title);
   assert.equal(new Set(titles).size, titles.length);
-  for (const title of titles) assert.ok(screen.getByRole('button', { name: `Read more: ${title}` }));
+  for (const title of titles) assert.ok(screen.getByRole('button', { name: `Read more about ${title}` }));
   const axe = await import('axe-core');
   const results = await axe.default.run(view.container, AXE_RULES);
   assert.deepEqual(results.violations.map((violation) => violation.id), []);
@@ -414,7 +426,7 @@ test('the empty body and the page-level window states show the server text and n
     // ADR-139: the controller renders the adapter's absence through PageAbsence.
     const shown = render(<PageAbsence {...newCustomersRouteAdapter.absence(presentation)} />);
     assert.ok(within(shown.container).getByText(presentation.message));
-    assert.equal(shown.container.querySelector('.scope-band'), null);
+    assert.equal(shown.container.querySelector('.scope-bar') === null, true);
     shown.unmount();
   }
 });
@@ -440,6 +452,9 @@ function servedFigures(artifact: NewCustomersArtifact | null): Set<string> {
     for (const row of market.new_to_brand.rows) [row.ntb_purchases, row.ntb_revenue, row.ntb_revenue_share, row.cost_per_ntb_purchase].forEach(add);
     add(market.new_buyers.new_buyers);
     add(market.new_buyers.cost_per_new_buyer);
+    // F-11: a served basis line with its operands regrouped, as the tile shows it.
+    if (market.new_buyers.cost_basis !== null) shown.add(formatBasisOperands(market.new_buyers.cost_basis));
+    if (market.new_buyers.per_channel?.cost_basis != null) shown.add(formatBasisOperands(market.new_buyers.per_channel.cost_basis));
     for (const row of market.new_buyers.per_channel?.rows ?? []) [row.new_buyers, row.cost_per_new_buyer].forEach(add);
     for (const entry of market.gateway) for (const row of entry.rows) shown.add(formatCount(String(row.ntb_purchases)));
   }
@@ -462,7 +477,7 @@ function strayTexts(container: HTMLElement, served: ReadonlySet<string>): string
 
 // The words the browser writes on a served page: the shared card's opener and the shared
 // "See why" control (the Scorecard LLD's browser-owned copy).
-const BROWSER_OWNED = new Set(['Read more ›', 'See why', 'How we count']);
+const BROWSER_OWNED = new Set(['Read more', '›', 'See why', 'How we count']);
 const WALKED = {
   empty, gatewayNotCovered, gatewayNotMeasured, month, noAdSpend, noChannels, perChannelMissing, perChannelPending, rolling, rowNoNewBuyers,
   rollingQuiet, stepOneAbsences, thirty, tileNoNewBuyers, tilesMissing, tilesNotReturned, tilesPending, twoMarketplaces, week,

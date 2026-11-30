@@ -15,10 +15,11 @@ import { InsightFocusDialog, type InsightDialogSlot, type InsightFocusSurface } 
 import { VisibleTabsContext } from '@/components/NextStepContext';
 import { PageAbsence } from '@/components/PageAbsence';
 import { scorecardRouteAdapter } from '@/components/ScorecardRouteAdapter';
-import { CHANNEL_NEW_CUSTOMERS_ABSENT, SCORECARD_CARD_COPY, ScorecardControlsSkeleton, ScorecardSkeleton, ScorecardView, whatChangedCards } from '@/components/ScorecardView';
+import { ScopeBar } from '@/components/ScopeBar';
+import { CHANNEL_NEW_CUSTOMERS_ABSENT, SCORECARD_CARD_COPY, ScorecardControlsSkeleton, ScorecardSkeleton, ScorecardView, scorecardScope, whatChangedCards } from '@/components/ScorecardView';
 import { newCustomersPresentationV2, type NewCustomersPresentation } from '@/lib/presentation-v2';
 import newCustomers7d from './fixtures/new-customers-7d-v2.json';
-import { formatCurrency, formatRatio } from '@/lib/exact-format';
+import { formatCurrency, formatRatio, headlineMoney } from '@/lib/exact-format';
 import { bindingByRoute } from '@/lib/page-bindings';
 import { parsePresentationResultCalendarV2, scorecardPresentationV2 } from '@/lib/presentation-v2';
 import { PROVENANCE_READINGS } from '@/lib/provenance';
@@ -55,20 +56,22 @@ const NEW_CUSTOMERS: ManifestTab = {
   tab_id: 'new-customers',
 };
 
-test('one card: the tiles are spend, its share of retail sales and networks; what changed skips the cards\' share sentences', () => {
+test('one card: the tiles are spend, the once-counted return and its share of retail sales; networks are a header pill', () => {
   const artifact = artifactOf(weekly);
   const view = render(<ScorecardView artifact={artifact} />);
-  const tiles = [...view.container.querySelectorAll('[data-slot="sc-tiles"] .tile .k')].map((node) => node.textContent);
+  const tiles = [...view.container.querySelectorAll('[data-slot="sc-tiles"] .tile .k .t-l')].map((node) => node.textContent);
   assert.equal(tiles[0], 'Ad spend');
   assert.ok(tiles.includes('Ad spend as a share of shipped sales'));
-  // The headline figure isn't repeated as a tile: the answer states it.
-  assert.equal(tiles.includes('Return on ad spend, each sale counted once'), false);
+  // Design §6.2: the once-counted return is a tile; the served networks line is a header pill.
+  assert.equal(tiles.includes('Return on ad spend, each sale counted once'), true);
+  assert.equal(tiles.length, 3);
+  assert.ok(view.container.querySelector('[data-slot="sc-networks"]'));
   const expected = whatChangedCards(artifact.insight_cards).map((card) => card.headline);
   const shown = [...view.container.querySelectorAll('[data-slot="sc-changed"] .insight h3')].map((node) => node.textContent);
   assert.deepEqual(shown, expected);
-  // The ranking follows what changed, in its closed disclosure.
+  // Design §6.2: the ranking is an open card before what changed.
   const order = [...view.container.querySelectorAll('[data-slot="sc-changed"], .rank-block')].map((node) => node.className);
-  assert.deepEqual(order, ['section', 'about rank-block']);
+  assert.deepEqual(order, ['card section rank-block', 'section']);
 });
 
 test('what changed keeps served order: other findings first, then the first spend-share sentence, at most three', () => {
@@ -82,18 +85,19 @@ test('what changed keeps served order: other findings first, then the first spen
   assert.equal(whatChangedCards([card('a', '1'), card('b', '2'), card('c', '3'), card(share, 'd')]).length, 3);
 });
 
-test('the sections render in the tab order with the server scope band and texts', () => {
+test('the sections render in the tab order with the server scope text and texts', () => {
   const artifact = artifactOf(weekly);
   const view = render(<ScorecardView artifact={artifact} />);
   const headings = within(view.container).getAllByRole('heading', { level: 2 }).map((node) => node.textContent);
   assert.deepEqual(headings, [
     'Amazon · US marketplace · USD',
     'What each channel does for you',
-    // UI refresh 3.1 (readout A.2): what changed follows the cards; the retail tiles sit in the card.
+    // Design §6.2: the ranking card follows the channel cards, then what changed.
+    artifact.cards[0]!.ranking.heading,
     'What changed',
   ]);
-  assert.equal(view.container.querySelector('.scope-band')?.textContent, artifact.scope_text);
-  assert.equal(view.container.querySelector('.scope-band')?.getAttribute('aria-live'), 'polite');
+  // R2-3: the bar builds its text from the served windows; the served scope line is its note.
+  assert.deepEqual(scorecardScope(artifact), { live: true, note: artifact.scope_text, prior: artifact.prior_period });
   assert.ok(screen.getByText('Sponsored Products leads under all three models.'));
   // T2L-3: with one card the table's foot no longer repeats the cards' "why" line.
   assert.equal(screen.queryByText(/Attributed sales aren't added across channels/), null);
@@ -147,28 +151,29 @@ test('the highlighted channel row is outlined and tagged; an unknown channel hig
 test('a pointer line renders only when its tab is in the session manifest', () => {
   const artifact = artifactOf(weekly);
   const without = render(<ScorecardView artifact={artifact} />);
-  assert.equal(without.container.querySelector('.pointer'), null);
+  assert.equal(without.container.querySelector('a.lcard'), null);
   without.unmount();
   const withTab = render(<VisibleTabsContext.Provider value={[NEW_CUSTOMERS]}>
     <ScorecardView artifact={artifact} />
   </VisibleTabsContext.Provider>);
-  const link = within(withTab.container.querySelector('.pointer') as HTMLElement).getByRole('link');
+  // Design §6.2: each pointer is a link card, its served link text over its served lead.
+  const link = withTab.container.querySelector('a.lcard') as HTMLElement;
   assert.equal(link.getAttribute('href'), '/new-customers/');
-  assert.equal(link.textContent, 'Customers › New customers');
+  assert.equal(link.querySelector('strong')?.textContent, 'Customers › New customers');
   // The simulator line stays hidden without its tab.
-  assert.equal(withTab.container.querySelectorAll('.pointer').length, 1);
+  assert.equal(withTab.container.querySelectorAll('a.lcard').length, 1);
   withTab.unmount();
   // N30: the committed route manifest now lists New customers, so its line renders from it.
   const committed = visibleHubs({}).flatMap((hub) => hub.tabs);
   const shipped = render(<VisibleTabsContext.Provider value={committed}><ScorecardView artifact={artifact} /></VisibleTabsContext.Provider>);
-  const shippedLinks = [...shipped.container.querySelectorAll('.pointer a')];
+  const shippedLinks = [...shipped.container.querySelectorAll('a.lcard')];
   assert.deepEqual(shippedLinks.map((node) => node.getAttribute('href')), ['/new-customers/']);
 });
 
 test('an insight card opens its dialog with its own figures and returns focus on close', async () => {
   const user = userEvent.setup();
   render(<ScorecardView artifact={artifactOf(weekly)} />);
-  const opener = screen.getByRole('button', { name: /Read more: Sponsored Products ROAS rose/ });
+  const opener = screen.getByRole('button', { name: /Read more about Sponsored Products ROAS rose/ });
   await user.click(opener);
   const dialog = screen.getByRole('dialog');
   // The shared dialog, exactly per the insight contract §3 (slice 9a decision F11a): the
@@ -189,7 +194,7 @@ test('a calendar month shows no change chips and names its period', () => {
   const artifact = artifactOf(monthly);
   const view = render(<ScorecardView artifact={artifact} />);
   assert.equal(view.container.querySelectorAll('.chg').length, 0);
-  assert.match(view.container.querySelector('.scope-band')?.textContent ?? '', /No comparison for calendar periods/);
+  assert.match(String(scorecardScope(artifact).note ?? ''), /No comparison for calendar periods/);
   // Paired: the 7-day body shows its served change chips.
   view.unmount();
   const rolling = render(<ScorecardView artifact={artifactOf(weekly)} />);
@@ -215,11 +220,11 @@ test('the served empty body shows its server outcome text and no figures', () =>
   const status = within(view.container).getByRole('status');
   assert.equal(status.querySelector('p')?.textContent, artifact.outcome_text);
   assert.equal(view.container.querySelector('table'), null);
-  assert.equal(view.container.querySelector('.scope-band'), null);
+  assert.deepEqual(scorecardScope(artifact), { windowText: null });
   view.unmount();
-  // Paired: the complete body shows its scope band and tables, and no outcome callout.
+  // Paired: the complete body has its scope text and tables, and no outcome callout.
   const complete = render(<ScorecardView artifact={artifactOf(weekly)} />);
-  assert.ok(complete.container.querySelector('.scope-band'));
+  assert.equal(scorecardScope(artifactOf(weekly)).note, artifactOf(weekly).scope_text);
   assert.ok(complete.container.querySelector('table'));
   assert.equal(complete.container.querySelector('.callout'), null);
 });
@@ -353,7 +358,7 @@ test('two marketplaces: each insight card names its marketplace, and arrival tag
   assert.deepEqual([...view.container.querySelectorAll('.insights .kind')].map((node) => node.textContent), [
     'Channel mover · United Kingdom marketplace', 'Channel mover · US marketplace', 'Spend share · United Kingdom marketplace',
   ]);
-  assert.ok(screen.getByRole('button', { name: 'Read more: Sponsored Products ROAS rose 0.50× · US marketplace' }));
+  assert.ok(screen.getByRole('button', { name: 'Read more about Sponsored Products ROAS rose 0.50× · US marketplace' }));
   // Campaigns can't be scoped to a marketplace, so no card offers a step.
   assert.equal(view.container.querySelectorAll('.insights .next').length, 0);
   // DSP is in both marketplaces' cards and the step names no marketplace: no row is tagged.
@@ -457,7 +462,11 @@ function servedFigures(artifact: NetworkScorecardArtifact | null): Set<string> {
     for (const [value, display] of [[figure.value, figure.display_value], [figure.prior_value, figure.prior_display_value]] as const) {
       if (value === null) continue;
       if (figure.format === 'percent') shown.add(ratePercentText(value));
-      else if (display !== null && figure.format === 'currency' && figure.currency_code !== null) shown.add(formatCurrency(display, figure.currency_code));
+      else if (display !== null && figure.format === 'currency' && figure.currency_code !== null) {
+        shown.add(formatCurrency(display, figure.currency_code));
+        // S5: a tile shows a money total in whole units, rounded once from the exact served value.
+        shown.add(headlineMoney(figure.metric, value, figure.currency_code, display));
+      }
       else if (display !== null) shown.add(formatRatio(display));
     }
   };
@@ -509,7 +518,7 @@ function renderRoute(fixture: unknown) {
 // Scorecard LLD "Browser-owned copy": the only words the browser writes on a served page.
 // Plus the glossary's customer labels for served metric labels (UI refresh D5).
 // The channel cards' words (UI refresh 2.3) are declared once in ScorecardView and the LLD.
-const ALLOWLIST = new Set(['Read more ›', '›', ...CUSTOMER_METRIC_LABELS, ...Object.values(SCORECARD_CARD_COPY), CHANNEL_NEW_CUSTOMERS_ABSENT]);
+const ALLOWLIST = new Set(['Read more', '›', 'Exact value:', ...CUSTOMER_METRIC_LABELS, ...Object.values(SCORECARD_CARD_COPY), CHANNEL_NEW_CUSTOMERS_ABSENT]);
 const WALKED = { absentCell, alsoChanged, defaultBody, emptyBody, modelSensitive, monthly, needsVendor, noCredit, noDsp, noPeriod, pending, twoAlsoChanged, twoMarketplaces, weekly };
 
 test('every visible text is exactly a string or figure its own response served, or allowlisted', () => {
@@ -580,7 +589,7 @@ test('an Also changed dialog claims no card basis, and every dialog keeps the se
   assert.ok(chipKeepsTitle(rowDialog, row.title));
   await user.keyboard('{Escape}');
   // Paired: an insight card's dialog still shows the served line its card was written from.
-  await user.click(screen.getByRole('button', { name: `Read more: ${card.title}` }));
+  await user.click(screen.getByRole('button', { name: `Read more about ${card.title}` }));
   const cardDialog = screen.getByRole('dialog');
   assert.notEqual(artifact.insights.evidence_line, null);
   assert.equal(evidenceLine(cardDialog), artifact.insights.evidence_line);
@@ -612,7 +621,8 @@ test('an Also changed dialog claims no card basis, and every dialog keeps the se
 });
 
 test('the loading state keeps the window control and scope line in place, as shapes only', () => {
-  const view = render(<><ScorecardControlsSkeleton /><ScorecardSkeleton /></>);
+  // The controller draws the control's shapes inside the scope bar, whose text is a skeleton line.
+  const view = render(<><ScopeBar control={<ScorecardControlsSkeleton />} /><ScorecardSkeleton /></>);
   // One shape per declared preset, the divider before the first calendar preset, no text.
   const options = view.container.querySelectorAll('.controls-skel .dc-wide .seg-opt');
   assert.equal(options.length, 4);

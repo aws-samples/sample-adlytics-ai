@@ -127,22 +127,8 @@ export function useIndexShards(context: PartContext, count: number) {
   return { load, shards };
 }
 
-/** Previous/Next for one paged table, with the server's paging text verbatim. */
-export function Pager({ label, page, pageCount, pagingText, onPage }: {
-  readonly label: string;
-  readonly page: number;
-  readonly pageCount: number;
-  readonly pagingText: string | null;
-  readonly onPage: (page: number) => void;
-}) {
-  if (pageCount < 2) return null;
-  return <div className="pager">
-    <button type="button" aria-label={`Previous segments, ${label}`} disabled={page === 0} onClick={() => onPage(page - 1)}>Previous</button>
-    {pagingText === null ? null : <span>{pagingText}</span>}
-    <button type="button" aria-label={`Next segments, ${label}`} disabled={page + 1 >= pageCount} onClick={() => onPage(page + 1)}>Next</button>
-  </div>;
-}
-
+/** The pager moved to the shared `Pager.tsx` (design-system §5.5); re-exported so imports keep working. */
+export { Pager } from './Pager';
 /** The failed state: the browser's row with a retry. */
 export function PartFailed({ onRetry }: { readonly onRetry: () => void }) {
   return <div className="callout" role="status"><p>{AUD_PAGE_FETCH_FAILED}</p><button type="button" onClick={onRetry}>Try again</button></div>;

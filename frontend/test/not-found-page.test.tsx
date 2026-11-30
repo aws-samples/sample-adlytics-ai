@@ -79,26 +79,30 @@ test('the page: h1, one sentence, "Go to {root tab}" and the customer hubs only'
   const root = screen.getByRole('link', { name: 'Go to Growth check' });
   assert.equal(root.getAttribute('href'), '/');
   assert.equal(root.className, 'btn primary');
+  // Design §5.10: each hub is a link card in the even grid, with its first tab's question.
   const hubs = screen.getByRole('heading', { level: 2, name: 'Hubs' }).nextElementSibling as HTMLElement;
+  assert.equal(hubs.className, 'eg');
   assert.deepEqual(
-    within(hubs).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')]),
+    within(hubs).getAllByRole('link').map((link) => [link.querySelector('strong')?.textContent, link.querySelector('.lcard-s')?.textContent, link.getAttribute('href')]),
     [
-      ['Overview', '/'],
-      ['Performance', '/scorecard/'],
-      ['Reach and audiences', '/reach/'],
-      ['Customers', '/new-customers/'],
-      ['Retail health', '/retail-health/'],
+      ['Overview', 'Is your advertising growing your business?', '/'],
+      ['Performance', 'Is my ad spend paying back?', '/scorecard/'],
+      ['Reach and audiences', 'Who do my ads reach?', '/reach/'],
+      ['Customers', 'How many, at what cost?', '/new-customers/'],
+      ['Retail health', 'Are my products selling?', '/retail-health/'],
     ],
   );
   // The operator hub stays in the session's navigation, never in the page's hub list.
   assert.ok(screen.getByRole('list', { name: 'Operators' }));
 });
 
-test('signed in: the full shell, the docked assistant with no context line, and Sign out', () => {
+test('signed in: the full shell, the docked assistant with no context line, and Sign out in the Account menu', async () => {
+  const user = userEvent.setup();
   render(<AppShell pathname={PATH} sessionId="conversation-fictional"><NotFoundPage /></AppShell>);
   assert.equal(screen.getByRole('complementary', { name: 'Assistant' }).dataset.pageLabel, 'none');
   assert.ok(screen.getByRole('button', { name: 'Assistant' }));
-  assert.ok(screen.getByRole('button', { name: 'Sign out' }));
+  await user.click(screen.getByRole('button', { name: 'Account' }));
+  assert.ok(screen.getByRole('menuitem', { name: 'Sign out' }));
   assert.ok(screen.getByRole('link', { name: 'Skip to assistant' }));
   assert.equal(screen.queryByRole('button', { name: 'Sign in' }), null);
   assert.deepEqual(
@@ -114,6 +118,7 @@ test('the brief signed-out shell: no assistant, Assistant toggle or Sign out, no
   assert.equal(screen.queryByRole('complementary', { name: 'Assistant' }), null);
   assert.equal(screen.queryByRole('button', { name: 'Assistant' }), null);
   assert.equal(screen.queryByRole('button', { name: 'Sign out' }), null);
+  assert.equal(screen.queryByRole('button', { name: 'Account' }), null);
   assert.equal(screen.queryByRole('link', { name: 'Skip to assistant' }), null);
   assert.ok(screen.getByRole('link', { name: 'Skip to main content' }));
   assert.ok(screen.getByRole('button', { name: 'Theme: System' }));
@@ -169,7 +174,7 @@ test('the application renders the signed-in 404 shell once the session is verifi
   render(<ApplicationController><NotFoundPage /></ApplicationController>);
   await waitFor(() => assert.ok(screen.getByRole('complementary', { name: 'Assistant' })));
   assert.ok(screen.getByRole('heading', { level: 1, name: 'Page not found' }));
-  assert.ok(screen.getByRole('button', { name: 'Sign out' }));
+  assert.ok(screen.getByRole('button', { name: 'Account' }));
   assert.equal(screen.queryByRole('button', { name: 'Sign in' }), null);
 });
 
@@ -177,7 +182,9 @@ test('a manifest route still waits for the session and says when it has ended', 
   navigation.pathname = '/campaigns/';
   session.fetchSession.mockRejectedValue(new session.SessionExpiredError('expired'));
   render(<ApplicationController><p>Campaigns page</p></ApplicationController>);
-  await waitFor(() => assert.ok(screen.getByText('Your session has ended.')));
+  // Design §6.12: the sign-in card, with the brand's one line and Sign in.
+  await waitFor(() => assert.ok(screen.getByText('Retail-media analytics for your Amazon vendor business')));
+  assert.ok(screen.getByRole('button', { name: 'Sign in' }));
   assert.equal(screen.queryByText('Campaigns page'), null);
   assert.equal(screen.queryByRole('navigation', { name: 'Hubs' }), null);
 });
