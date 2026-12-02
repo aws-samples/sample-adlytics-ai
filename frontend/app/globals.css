@@ -589,6 +589,7 @@ table.dt thead th .basis { display: block; white-space: normal; font-weight: 400
 .series-chart .end-gutter { grid-column: 3; grid-row: 1; position: relative; min-width: 0; }
 .end-gutter .end-sizer { display: flex; flex-direction: column; padding: 0 2px 0 20px; font-size: var(--size-label); white-space: nowrap; visibility: hidden; }
 .end-gutter .end-labels { position: absolute; inset: 0; }
+.end-gutter .end-label { position: absolute; left: 0; display: inline-flex; align-items: center; gap: 6px; transform: translateY(-50%); font-size: var(--size-label); color: var(--text); white-space: nowrap; }
 @container chart (max-width: 560px) {
   .series-chart.has-end { grid-template-columns: auto minmax(0, 1fr); }
   .series-chart .end-labels, .series-chart .end-gutter { display: none; }
@@ -1571,6 +1572,11 @@ textarea.prompt-text:focus-visible { outline: 2px solid var(--ai); outline-offse
 .retail-health details.rh-fresh ul { margin: 6px 0; padding-left: 18px; }
 .products-ads .channel-seg { margin: 8px 0; }
 .products-ads .pa-absent .reason { color: var(--text-dim); font-size: var(--size-caption); white-space: normal; }
+/* The label flows as text, so its pop-up button follows the last word inside the cell; as an
+   inline-flex box it filled the cell and pushed the button past the table's edge. */
+.products-ads table.dt td.pa-absent > .reason { display: inline; }
+/* Room for a label's first two words, so "Not measured yet" breaks once, not after every word. */
+.products-ads table.dt td.pa-absent { min-width: 8em; }
 .scorecard .answer-basis { font-size: var(--size-body-sm); color: var(--text-dim); margin: -4px 0 8px; }
 /* ---------- demand forecast (forecasting LLD "Demand forecast page") ---------- */
 /* What each colour means on this page. Aliases of the theme tokens only. */
