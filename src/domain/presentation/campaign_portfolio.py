@@ -24,6 +24,12 @@ from domain.presentation.campaign_attribution import (
     safe_campaign_display_signature_from_payload,
     safe_campaign_display_signature_payload,
 )
+from domain.presentation.campaign_spend_response import (
+    SPEND_RESPONSE_KEY,
+    CampaignSpendResponseBlock,
+    spend_response_block_from_payload,
+    spend_response_block_payload,
+)
 from domain.presentation.change import (
     CHANGE_KEY,
     PERCENTAGE_KEY,
@@ -653,6 +659,20 @@ def campaign_roster_shard_count(entries: int) -> int:
 def campaign_roster_shard_identity(filter_id: str, shard: int) -> PresetArtifactSiblingIdentity:
     """Return one roster shard's sibling identity: the bake writes it and the serve reads it."""
     return PresetArtifactSiblingIdentity(CAMPAIGN_ROSTER_ORDERING, shard, filter_id)
+
+
+CAMPAIGN_SPEND_RESPONSE_ORDERING: Final = "spend-response"
+"""The sibling ordering curve shards are written under: `all/spend-response/segment-N`."""
+
+
+def curve_shard_identity(shard: int) -> PresetArtifactSiblingIdentity:
+    """Return one curve shard's sibling identity: the bake writes it and the route reads it.
+
+    Every filter's block names the same shards (ADR-164), so they sit under All channels.
+    """
+    return PresetArtifactSiblingIdentity(
+        CAMPAIGN_SPEND_RESPONSE_ORDERING, shard, ALL_CHANNELS_FILTER_ID
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -1454,6 +1474,9 @@ class CampaignPortfolioArtifact:
     return_lists: CampaignReturnLists | None = None
     """The whole population's highest and lowest Attributed ROAS campaigns, on a complete
     portfolio only. Every segment of the body carries its parent's lists unchanged."""
+    spend_response: CampaignSpendResponseBlock | None = None
+    """The filter's spend response block (ADR-164), over its own fitted span; `None` when the
+    bake made none. Every segment of the body carries its parent's block unchanged."""
 
     @property
     def filter_id(self) -> str:
@@ -2029,6 +2052,7 @@ def campaign_portfolio_artifact_payload(artifact: CampaignPortfolioArtifact) -> 
             }
         ),
         RETURN_LISTS_KEY: _return_lists_payload(artifact.return_lists),
+        SPEND_RESPONSE_KEY: spend_response_block_payload(artifact.spend_response),
     }
 
 
@@ -2481,6 +2505,7 @@ _ARTIFACT_FIELDS: Final = frozenset(
         CHANNEL_FILTER_KEY,
         CHANNEL_VIEW_KEY,
         RETURN_LISTS_KEY,
+        SPEND_RESPONSE_KEY,
         "evidence",
         "insights",
         "kind",
@@ -2500,17 +2525,24 @@ _ARTIFACT_FIELDS: Final = frozenset(
 _RETURN_ENTRY_FIELDS: Final = frozenset({"attributed_roas", "signature", "spend"})
 
 
-def campaign_portfolio_artifact_superseded(value: object) -> bool:
-    """Whether a decoded body or page record is a Campaigns artifact baked before format 14.
+_SUPERSEDED_FIELD_SETS: Final = (
+    _ARTIFACT_FIELDS - {SPEND_RESPONSE_KEY},
+    _ARTIFACT_FIELDS - {SPEND_RESPONSE_KEY, RETURN_LISTS_KEY},
+)
+"""Format 14 (no spend response block) and format 13 (no return lists either)."""
 
-    Such a body has every current field but the return lists, and is never decoded: a deploy
-    that bumps the format leaves the retained body in place until the page's next bake, and
-    until then the page is its not-yet-published absence. Any other shape is not superseded; it
-    stays malformed.
+
+def campaign_portfolio_artifact_superseded(value: object) -> bool:
+    """Whether a decoded body or page record is a Campaigns artifact baked before format 15.
+
+    Such a body has every current field but the spend response block (format 14), or but that
+    and the return lists (format 13), and is never decoded: a deploy that bumps the format
+    leaves the retained body in place until the page's next bake, and until then the page is
+    its not-yet-published absence. Any other shape is not superseded; it stays malformed.
     """
     return (
         isinstance(value, dict)
-        and frozenset(cast("dict[str, object]", value)) == _ARTIFACT_FIELDS - {RETURN_LISTS_KEY}
+        and frozenset(cast("dict[str, object]", value)) in _SUPERSEDED_FIELD_SETS
         and cast("dict[str, object]", value).get("kind") == "campaign_portfolio"
     )
 
@@ -2543,14 +2575,15 @@ def _return_lists_from_payload(value: object) -> CampaignReturnLists | None:
 def campaign_portfolio_artifact_from_payload(
     value: object,
 ) -> CampaignPortfolioArtifact:
-    """Decode and re-attest the exact V2 campaign portfolio parent contract (render format 14).
+    """Decode and re-attest the exact V2 campaign portfolio parent contract (render format 15).
 
     Every body carries `evidence_status` (null on an empty or insufficient portfolio),
-    `channel_filter`, `channel_view` and `return_lists` (null unless complete). The retained
+    `channel_filter`, `channel_view`, `return_lists` (null unless complete) and
+    `spend_response` (null when the bake made none). The retained
     reads of format-6 comparisons without a change key, format-7 bodies without the coverage key
     and format-10 bodies without a channel filter retired in the integration change: the API, a
     full re-bake and the browser deploy together (owner revision, 2026-10-08), so each is
-    refused like any other contract error. A body baked before format 14 is never decoded
+    refused like any other contract error. A body baked before format 15 is never decoded
     either: `campaign_portfolio_artifact_superseded` names it, and serving shows the page's
     not-yet-published absence until the next bake replaces it.
     """
@@ -2710,6 +2743,7 @@ def campaign_portfolio_artifact_from_payload(
         _channel_view_from_payload(item[CHANNEL_VIEW_KEY]),
         shards,
         _return_lists_from_payload(item[RETURN_LISTS_KEY]),
+        spend_response_block_from_payload(item[SPEND_RESPONSE_KEY]),
     )
     # ADR-119 decision 4: the block is null only on an empty or insufficient portfolio.
     if result.outcome is CampaignPortfolioOutcome.COMPLETE and result.evidence_status is None:

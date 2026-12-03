@@ -1532,10 +1532,10 @@ def test_v2_campaign_preset_serve_mints_row_capabilities_from_the_custody_manife
 
 
 @pytest.mark.covers("ADR-070")
-def test_a_row_from_a_page_served_before_render_format_14_is_unavailable_never_a_500(
+def test_a_row_from_a_page_served_before_render_format_15_is_unavailable_never_a_500(
     presentation_module: _PresentationModule,
 ) -> None:
-    """A page record minted before the deploy has no return lists; its rows don't redeem.
+    """A page record minted before the deploy has no spend response block; its rows don't redeem.
 
     The refusal is the parent check's: it reads no catalog, where a current record's row passes
     that check and goes on to the campaign lookup.
@@ -1571,7 +1571,7 @@ def test_a_row_from_a_page_served_before_render_format_14_is_unavailable_never_a
     assert len(catalog.lookup_calls) == 1
     parent = pages.artifact_records[0]
     earlier = parent.artifact.payload
-    del earlier["return_lists"]
+    del earlier["spend_response"]
     pages.artifact_records[0] = replace(
         parent,
         artifact=PageArtifact(

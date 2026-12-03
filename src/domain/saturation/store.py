@@ -224,8 +224,6 @@ def shard_search_cap(population: int, policy: SpendResponsePolicy) -> int:
 
 _EVIDENCE_KEYS: Final = frozenset(
     {
-        "campaign",
-        "marketplace",
         "span_start",
         "span_end",
         "currency",
@@ -258,11 +256,13 @@ def _iso(value: date | None) -> str | None:
 
 
 def record_payload(record: SpendResponseRecord) -> dict[str, object]:
-    """Encode one stored record exactly as the shard decoder reads it."""
+    """Encode one stored record exactly as the shard decoder reads it, without its key.
+
+    A curve shard is a public sibling body, which never carries a canonical selector: the
+    campaign and marketplace are its custody rows', aligned to the entries (ADR-164).
+    """
     evidence = record.evidence
     payload: dict[str, object] = {
-        "campaign": evidence.campaign,
-        "marketplace": evidence.marketplace,
         "span_start": evidence.span.start.isoformat(),
         "span_end": evidence.span.end.isoformat(),
         "currency": evidence.currency,
@@ -293,7 +293,11 @@ def record_payload(record: SpendResponseRecord) -> dict[str, object]:
 def curve_shard_payload(
     records: tuple[SpendResponseRecord, ...], shard: int, revision: str
 ) -> dict[str, object]:
-    """Encode one curve shard of a bake revision: its records in key order."""
+    """Encode one curve shard of a bake revision: its records in key order.
+
+    The shard's custody rows name the entries' campaigns in the same order
+    (`curve_shard_keys`).
+    """
     if not records:
         raise ValueError("a curve shard holds at least one record.")
     ordered = sorted(records, key=lambda record: record.evidence.key)
@@ -349,8 +353,13 @@ def _numbers(value: object, where: str) -> array[float]:
     return array("d", (_number(item, where) for item in cast("list[object]", value)))
 
 
-def record_from_payload(value: object, digits: int) -> SpendResponseRecord:
-    """Decode one stored record, refusing anything the bake wouldn't write."""
+def curve_shard_keys(records: tuple[SpendResponseRecord, ...]) -> tuple[CampaignKey, ...]:
+    """Return the keys of a shard's entries, in entry order: what its custody rows name."""
+    return tuple(sorted(record.evidence.key for record in records))
+
+
+def record_from_payload(value: object, digits: int, key: CampaignKey) -> SpendResponseRecord:
+    """Decode one stored record for the campaign its custody row names, refusing anything else."""
     if not isinstance(value, Mapping):
         raise ValueError("spend-response record is not an object.")
     value = cast("Mapping[str, object]", value)
@@ -361,8 +370,8 @@ def record_from_payload(value: object, digits: int) -> SpendResponseRecord:
     item = _object(value, keys, "spend-response record")
     currency = item["currency"]
     evidence = CurveEvidence(
-        campaign=_text(item["campaign"], "campaign"),
-        marketplace=_text(item["marketplace"], "marketplace"),
+        campaign=key[0],
+        marketplace=key[1],
         span=SpendResponseSpan(
             date.fromisoformat(_text(item["span_start"], "span_start")),
             date.fromisoformat(_text(item["span_end"], "span_end")),
@@ -399,15 +408,22 @@ def record_from_payload(value: object, digits: int) -> SpendResponseRecord:
 
 @dataclass(frozen=True, slots=True)
 class CurveShardRequest:
-    """Which curve shard a read expects: its index, its bake revision and the stored precision."""
+    """Which curve shard a read expects: its index, revision, precision and custody keys.
+
+    `keys` are the shard custody rows' `(campaign, marketplace)`, in row order: entry `i` is
+    the record of `keys[i]`.
+    """
 
     shard: int
     revision: str
     digits: int
+    keys: tuple[CampaignKey, ...]
 
     def __post_init__(self) -> None:
         if isinstance(self.shard, bool) or self.shard < 0 or not self.revision.strip():
             raise ValueError("a curve shard request names a shard and a revision.")
+        if not self.keys or list(self.keys) != sorted(set(self.keys)):
+            raise ValueError("a curve shard's custody keys are distinct and in key order.")
 
 
 def curve_shard_from_payload(
@@ -425,10 +441,10 @@ def curve_shard_from_payload(
     entries = item["entries"]
     if not isinstance(entries, list) or not entries:
         raise ValueError("curve shard holds no entries.")
-    records = tuple(
-        record_from_payload(entry, request.digits) for entry in cast("list[object]", entries)
+    listed = cast("list[object]", entries)
+    if len(listed) != len(request.keys):
+        raise ValueError("curve shard entries are not aligned to its custody rows.")
+    return tuple(
+        record_from_payload(entry, request.digits, key)
+        for entry, key in zip(listed, request.keys, strict=True)
     )
-    keys = [record.evidence.key for record in records]
-    if keys != sorted(set(keys)):
-        raise ValueError("curve shard entries are not distinct and in key order.")
-    return records

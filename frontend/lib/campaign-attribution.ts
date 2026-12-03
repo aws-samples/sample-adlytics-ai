@@ -1971,10 +1971,12 @@ export function parseCampaignPortfolioArtifact(value: unknown): CampaignPortfoli
   // integration change (owner revision, 2026-10-08), so each fails `exact` like any other drift.
   // Render format 14 adds `return_lists`; a body without it fails `exact` (the server never
   // serves one: it shows the page's absence until the next bake).
+  // Render format 15 adds `spend_response` (ADR-164), the filter's spend response block, which
+  // `lib/spend-response.ts` parses for its dialog; a format-14 body fails `exact` likewise.
   const item = exact(value, [
     EVIDENCE_STATUS_KEY, 'channel_filter', 'channel_view',
     'evidence', 'insights', 'kind', 'outcome', 'pagination', 'period', 'prior_period', 'reason_codes',
-    'return_lists', 'roster', 'rows', 'sort', 'total_count', 'totals', 'trend',
+    'return_lists', 'roster', 'rows', 'sort', 'spend_response', 'total_count', 'totals', 'trend',
   ]);
   if (
     item.kind !== 'campaign_portfolio' ||

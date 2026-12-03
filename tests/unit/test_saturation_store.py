@@ -31,6 +31,7 @@ from domain.saturation.store import (
     StoredCurve,
     Withheld,
     curve_shard_from_payload,
+    curve_shard_keys,
     curve_shard_payload,
     shard_count,
     shard_of,
@@ -48,7 +49,15 @@ LINEAR = fit_campaign(stepped_series(b=1.0, campaign="campaign:b"), POLICY)
 
 def _decoded(records: tuple[StoredCurve | Withheld, ...]) -> tuple[StoredCurve | Withheld, ...]:
     payload = json.loads(json.dumps(curve_shard_payload(records, 3, "rev-1")))
-    return curve_shard_from_payload(payload, CurveShardRequest(3, "rev-1", DIGITS))
+    return curve_shard_from_payload(payload, _request(curve_shard_keys(records)))
+
+
+def _request(
+    keys: tuple[tuple[str, str], ...] = (CURVE.evidence.key,),
+    shard: int = 3,
+    revision: str = "rev-1",
+) -> CurveShardRequest:
+    return CurveShardRequest(shard, revision, DIGITS, keys)
 
 
 def test_a_stored_curve_keeps_its_draws_and_residuals_as_float_arrays() -> None:
@@ -83,8 +92,12 @@ def _entry_with(**changes: object) -> dict[str, object]:
     ("payload", "request_"),
     [
         pytest.param(_payload() | {"kind": "campaign_roster_shard"}, None, id="wrong_kind"),
-        pytest.param(_payload(), CurveShardRequest(3, "rev-2", DIGITS), id="wrong_revision"),
-        pytest.param(_payload(), CurveShardRequest(4, "rev-1", DIGITS), id="wrong_shard"),
+        pytest.param(_payload(), _request(revision="rev-2"), id="wrong_revision"),
+        pytest.param(_payload(), _request(shard=4), id="wrong_shard"),
+        pytest.param(
+            _payload(), _request((CURVE.evidence.key, LINEAR.evidence.key)), id="fewer_entries"
+        ),
+        pytest.param(_entry_with(campaign="campaign:a"), None, id="canonical_key_in_body"),
         pytest.param(_payload() | {"extra": 1}, None, id="extra_shard_key"),
         pytest.param(_entry_with(extra=1), None, id="extra_entry_key"),
         pytest.param(_entry_with(b=0.123456789), None, id="unrounded"),
@@ -97,15 +110,19 @@ def test_a_shard_that_is_not_exactly_the_one_baked_is_refused(
     payload: dict[str, object], request_: CurveShardRequest | None
 ) -> None:
     with pytest.raises(ValueError):
-        curve_shard_from_payload(payload, request_ or CurveShardRequest(3, "rev-1", DIGITS))
+        curve_shard_from_payload(payload, request_ or _request())
 
 
-def test_shard_entries_out_of_key_order_are_refused() -> None:
-    payload = json.loads(json.dumps(curve_shard_payload((CURVE, LINEAR), 3, "rev-1")))
-    payload["entries"].reverse()
+def test_custody_keys_out_of_key_order_are_refused() -> None:
     with pytest.raises(ValueError, match="key order"):
-        curve_shard_from_payload(payload, CurveShardRequest(3, "rev-1", DIGITS))
+        _request((LINEAR.evidence.key, CURVE.evidence.key))
+
+
+def test_a_shard_body_names_no_campaign_and_its_custody_keys_name_each_entry() -> None:
+    payload = curve_shard_payload((LINEAR, CURVE), 3, "rev-1")
     assert payload["kind"] == CURVE_SHARD_KIND
+    assert "campaign:a" not in json.dumps(payload) and "campaign:b" not in json.dumps(payload)
+    assert curve_shard_keys((LINEAR, CURVE)) == (("campaign:a", "US"), ("campaign:b", "US"))
 
 
 def test_ten_thousand_campaigns_find_a_shard_count_within_the_search_cap() -> None:

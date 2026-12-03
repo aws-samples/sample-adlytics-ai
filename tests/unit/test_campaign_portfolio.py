@@ -1138,14 +1138,22 @@ def test_the_codec_refuses_a_reordered_or_unequal_return_list(
 
 
 @pytest.mark.covers("ADR-070")
-def test_only_a_format_13_body_is_superseded() -> None:
-    """A body without the return lists is the page's absence; any other drift stays malformed."""
+@pytest.mark.covers("ADR-164")
+def test_only_a_format_14_or_13_body_is_superseded() -> None:
+    """A body without the spend response block (and the return lists) is the page's absence."""
     payload = campaign_portfolio_artifact_payload(complete_portfolio(PERIOD, _ranked_population(3)))
     assert not campaign_portfolio_artifact_superseded(payload)
-    earlier = {key: value for key, value in payload.items() if key != "return_lists"}
+    format_14 = {key: value for key, value in payload.items() if key != "spend_response"}
+    assert campaign_portfolio_artifact_superseded(format_14)
+    earlier = {key: value for key, value in format_14.items() if key != "return_lists"}
     assert campaign_portfolio_artifact_superseded(earlier)
-    with pytest.raises(ValueError, match="fields are not exact"):
-        campaign_portfolio_artifact_from_payload(earlier)
+    # A format-15 body missing only the return lists is a mixed shape: malformed.
+    assert not campaign_portfolio_artifact_superseded(
+        {key: value for key, value in payload.items() if key != "return_lists"}
+    )
+    for superseded in (format_14, earlier):
+        with pytest.raises(ValueError, match="fields are not exact"):
+            campaign_portfolio_artifact_from_payload(superseded)
     # Another missing key, or another kind, is not a superseded format: it is malformed.
     assert not campaign_portfolio_artifact_superseded(
         {key: value for key, value in earlier.items() if key != "roster"}

@@ -177,6 +177,9 @@ DEEP_INPUT_REVISIONS: Final[tuple[tuple[str, str], ...]] = (
     # Saturation v1 slice 2 (ADR-164): QualifierKind gains the five spend-response qualifiers;
     # deep inputs are unchanged. Named .12-03.2 because .1 may name a dev integration closure.
     ("2026-12-03.2", "fdf462144a57e450d8f222b9279423d5043c1f91f7e0c99f345b74240dbdf747"),
+    # Saturation v1 slice 4a (ADR-164, Campaigns render format 15): each Campaigns body carries
+    # its filter's spend response block; deep inputs are unchanged.
+    ("2026-12-03.3", "211c0741059a6ad9f73aee4f4c9342f148d6c8f97b5255da26b0796968b95b29"),
 )
 DEEP_INPUT_REVISION: Final[str] = DEEP_INPUT_REVISIONS[-1][0]
 """The revision every deep cache key carries (``#DEEPINPUT#<revision>``)."""

@@ -1933,7 +1933,7 @@ def _portfolio_direction_extract(
 ) -> Callable[[dict[str, object]], tuple[str, Decimal, Decimal | None] | None]:
     def extract(payload: dict[str, object]) -> tuple[str, Decimal, Decimal | None] | None:
         if campaign_portfolio_artifact_superseded(payload):
-            # A sibling preset baked before render format 14 is unpublished: no direction.
+            # A sibling preset baked before render format 15 is unpublished: no direction.
             return None
         try:
             artifact = campaign_portfolio_artifact_from_payload(payload)
@@ -3448,7 +3448,7 @@ def _v2_campaign_preset_parent_response(
     except json.JSONDecodeError:
         raise _malformed_artifact() from None
     if campaign_portfolio_artifact_superseded(payload):
-        # A body baked before render format 14 is this preset's not-yet-published absence, as a
+        # A body baked before render format 15 is this preset's not-yet-published absence, as a
         # missing pointer is, until the page's next bake replaces it (never decoded, never 500).
         unserved = PresetArtifactPointerRosterResult(
             roster.request,
@@ -7333,7 +7333,7 @@ def _retail_body_superseded() -> DomainError:
 
 
 def _campaign_body_superseded() -> DomainError:
-    """Refuse a dialog over a Campaigns body baked before render format 14: it is unpublished."""
+    """Refuse a dialog over a Campaigns body baked before render format 15: it is unpublished."""
     return DomainError(
         PRESENTATION_UNAVAILABLE, "No campaign results are published for this period."
     )
@@ -8274,7 +8274,7 @@ def _validated_campaign_capability(
     if parent.artifact.artifact_type == CAMPAIGN_PORTFOLIO_ARTIFACT_TYPE and (
         campaign_portfolio_artifact_superseded(parent.artifact.payload)
     ):
-        # A page served before render format 14 holds no redeemable row after the deploy.
+        # A page served before render format 15 holds no redeemable row after the deploy.
         raise _selection_unavailable()
     try:
         parent_model = (

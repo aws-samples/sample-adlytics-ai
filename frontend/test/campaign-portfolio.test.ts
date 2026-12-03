@@ -212,6 +212,7 @@ function insufficientArtifact(): Record<string, unknown> {
     pagination: null,
     reason_codes: ['missing_catalog'],
     return_lists: null,
+    spend_response: null,
     roster: { channels: [], entries: [], marketplaces: [] },
     rows: [],
     total_count: 0,

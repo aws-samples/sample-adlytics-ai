@@ -155,16 +155,13 @@ class EstateSpendResponse:
     """A filter population's spend response block.
 
     Counts cover the whole population; `readouts` lists published curves only, ordered by span
-    spend descending then campaign key, at most `serving.list_max`. `revision` and `shards` are
-    set by the bake when it writes the curve shards of its revision. An unavailable block holds
+    spend descending then campaign key, at most `serving.list_max`. An unavailable block holds
     no figure, only its reason.
     """
 
     status: BlockStatus
     variant: str
     unavailable_reason: Unavailable | None = None
-    revision: str | None = None
-    shards: int | None = None
     span: SpendResponseSpan | None = None
     freshness: FreshnessStatus | None = None
     currency: str | None = None

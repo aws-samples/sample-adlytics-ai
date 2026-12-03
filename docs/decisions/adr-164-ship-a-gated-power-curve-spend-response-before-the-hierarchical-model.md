@@ -47,6 +47,20 @@ as the demand forecast does ([ADR-157](adr-157-show-chronos-2-only-where-it-beat
    line with a net spend total, never a combined sales total (Q2).
 6. **Labels.** Every figure is labelled attributed, not incremental; a projection; its range; and
    the spend range and weeks it was fitted on.
+7. **Served block and curve shards (render format 15).** Each Campaigns filter body carries a
+   `spend_response` block naming campaigns by display signature only; a curve shard body carries
+   no canonical selector, and its custody rows name its entries' campaigns in order. A refused
+   or failed read with a span still stores every campaign as `history_unavailable`; only a read
+   that can't run, no settled week at all, or no shard count within the search cap makes the
+   block `unavailable`, and none of these refuses the Campaigns page.
+8. **Bake-source pin (pending owner decision D-5).** The 52-week reads grow each Campaigns
+   `BAKE_SOURCE#` pin item by about 240 KB per marketplace, so two marketplaces pass DynamoDB's
+   400,000 B item limit and three pass the pin transaction's 4,000,000 B; campaign count doesn't
+   matter. Today's pin bakes up to five marketplaces, so a smaller codec or paging inside the
+   transaction would make larger estates fail closed, and both are rejected. The proposed fix
+   stores each row's reads content-addressed under `bake-reads/` in the existing artifact bucket
+   with only the digest in the item; until it is decided the production bake doesn't run the
+   spend-response reads.
 
 ## Consequences
 

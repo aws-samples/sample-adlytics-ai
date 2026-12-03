@@ -139,7 +139,7 @@
         {
           "absence_class": "generation-pending",
           "absence_reason": "This insight could not be generated just now; it retries automatically and appears on a later view.",
-          "artifact_revision": "sha256:4c5dba271ed4a0b83966317198a33c8e6101fcf2c1a6a990618a0fc02f7da768",
+          "artifact_revision": "sha256:6fbee3894fbfd0cc8ca1b1ddad1bf54bac5a8c87551912c751483b8dcfb6c06b",
           "evidence_line": null,
           "id": "contribution",
           "output_class": "perspective",
@@ -150,7 +150,7 @@
         {
           "absence_class": "evaluated-quiet",
           "absence_reason": "No campaign moved against the portfolio's direction enough to call out in this view.",
-          "artifact_revision": "sha256:4c5dba271ed4a0b83966317198a33c8e6101fcf2c1a6a990618a0fc02f7da768",
+          "artifact_revision": "sha256:6fbee3894fbfd0cc8ca1b1ddad1bf54bac5a8c87551912c751483b8dcfb6c06b",
           "evidence_line": null,
           "id": "divergence",
           "output_class": "perspective",
@@ -161,7 +161,7 @@
         {
           "absence_class": "generation-pending",
           "absence_reason": "This insight could not be generated just now; it retries automatically and appears on a later view.",
-          "artifact_revision": "sha256:4c5dba271ed4a0b83966317198a33c8e6101fcf2c1a6a990618a0fc02f7da768",
+          "artifact_revision": "sha256:6fbee3894fbfd0cc8ca1b1ddad1bf54bac5a8c87551912c751483b8dcfb6c06b",
           "evidence_line": null,
           "id": "exposure",
           "output_class": "perspective",
@@ -170,7 +170,7 @@
           "text": null
         },
         {
-          "artifact_revision": "sha256:4c5dba271ed4a0b83966317198a33c8e6101fcf2c1a6a990618a0fc02f7da768",
+          "artifact_revision": "sha256:6fbee3894fbfd0cc8ca1b1ddad1bf54bac5a8c87551912c751483b8dcfb6c06b",
           "evidence_line": "Server-ranked absolute changes.",
           "id": "movers",
           "output_class": "observed",
@@ -391,7 +391,7 @@
         ]
       },
       "roster": {
-        "revision": "eab7ee00554bce2eafdb575e3e7e03c15e6765d90f649b087d3547e7ad576963",
+        "revision": "8ffbb32ced2105ff13664bd585420c10be629ecabf078b6e5441543009a7276c",
         "shards": 1
       },
       "rows": [
@@ -812,6 +812,7 @@
         "direction": "desc",
         "field": "spend"
       },
+      "spend_response": null,
       "total_count": 2,
       "totals": [
         {

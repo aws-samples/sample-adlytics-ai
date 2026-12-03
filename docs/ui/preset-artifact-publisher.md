@@ -352,6 +352,13 @@ changes only code, so the backfill above doesn't fire: the next Campaigns public
 every preset. Deploy it shortly before a Campaigns delivery lands, and check the page after that bake.
 A browser tab loaded before the deploy holds the format-13 decoder and refuses the new body until it
 reloads.
+**Updating to Campaigns render format 15 (spend response block, 2026-12-03).** Each Campaigns body
+carries its filter's `spend_response` block ([ADR-164](../decisions/adr-164-ship-a-gated-power-curve-spend-response-before-the-hierarchical-model.md)),
+null while the bake fits no curve, and the bake writes its stored records as curve-shard siblings
+(`all/spend-response/segment-N`) whose custody rows name each entry's campaign. A format-14 or
+format-13 body is the page's window absence until the next bake, exactly as the format-14 update
+above describes. A change to `contracts/saturation/campaign-spend-response.yaml` also bumps the
+format, because a policy change alone never re-bakes.
 
 **Updating to Retail health render format 12 (Products and ads part, 2026-10-27).** Each Retail
 health publication also writes one Products and ads part beside its product-detail children

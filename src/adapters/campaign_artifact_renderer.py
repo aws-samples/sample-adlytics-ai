@@ -100,15 +100,29 @@ from domain.presentation.campaigns import (
 )
 from domain.presentation.change import ChangeSemantics
 from domain.presentation.compared_metrics import presentation_change_semantics, presentation_labels
+from domain.saturation.fit import fit_estate
+from domain.saturation.policy import SpendResponsePolicy, Unavailable
+from domain.saturation.store import SpendResponseRecord
+from domain.saturation.weekly import (
+    SpendResponseSpan,
+    WeeklyReads,
+    WeeklySumsValue,
+    join_weekly,
+    resolve_span,
+    unavailable_series,
+    unread_series,
+)
 from domain.semantics.analytical_resolution import EntityAlias
 from domain.semantics.compatibility import MeasurementBasis
 from domain.semantics.identity import CampaignKey
+from domain.shared_kernel.errors import ValidationError
 from domain.shared_kernel.provenance import Suppression
 from domain.shared_kernel.values import DateRange
 from ports.outbound.publication_selection import (
     PresentationEvidenceInspectionPlan,
     PresentationEvidenceInspectionPort,
     PresentationEvidenceInspectionRequest,
+    PresentationEvidenceInspectionResult,
 )
 
 
@@ -123,6 +137,11 @@ class CampaignArtifactRenderInput:
     capabilities: tuple[CampaignSelectionCapability, ...]
     channel_order: tuple[str, ...] = ()
     """Governed channel keys in taxonomy order, the order channel filters are offered in."""
+    spend_response: SpendResponsePolicy | None = None
+    """The spend-response policy, given only by a bake that fits curves (ADR-164); None fits
+    none and the bake's bodies carry no block."""
+    coverage_intervals: tuple[DateRange, ...] = ()
+    """The page source's published coverage, from which the fitted span is resolved."""
 
     def __post_init__(self) -> None:
         if not self.selections or len(self.capabilities) != len(self.selections):
@@ -157,6 +176,26 @@ class CampaignArtifactRenderResult:
 
 
 @dataclass(frozen=True, slots=True)
+class SpendResponseFit:
+    """The bake's stored spend-response records over its whole population (ADR-164).
+
+    `records` follow the population's selection order. `unavailable` names why no record can
+    be stored at all (the reads couldn't run, or no settled week exists); a refused or failed
+    read with a span is still a fit, with every campaign `history_unavailable`.
+    """
+
+    span: SpendResponseSpan | None
+    records: tuple[SpendResponseRecord, ...]
+    freshness: FreshnessStatus | None = None
+    currency: str | None = None
+    unavailable: Unavailable | None = None
+
+    def __post_init__(self) -> None:
+        if (self.unavailable is None) == (self.span is None or not self.records):
+            raise ValueError("a spend-response fit holds its records, or only why it can't.")
+
+
+@dataclass(frozen=True, slots=True)
 class CampaignPortfolioRenderResult:
     """A portfolio-only reduction and the exact publication identities that produced it."""
 
@@ -164,6 +203,8 @@ class CampaignPortfolioRenderResult:
     publication_identities: tuple[str, ...]
     siblings: tuple[CampaignPortfolioArtifact, ...] = ()
     """Every channel filter sibling after All channels, in option order (ADR-127)."""
+    spend_response: SpendResponseFit | None = None
+    """The population's spend-response fit, when the render input asked for one."""
 
     def __post_init__(self) -> None:
         if self.portfolio is not None and not self.publication_identities:
@@ -223,22 +264,85 @@ class CampaignArtifactRenderer:
                 query_batch_max_concurrency=self.tooling.query_batch_max_concurrency,
             ),
         )
-        identities = tuple(
-            sorted(
-                {
-                    publication.publication_id.value
-                    for slot in inspection.slots
-                    if slot.bound is not None
-                    for publication in slot.bound.all_publications
-                }
-            )
-        )
+        identities = _bound_identities(inspection)
         if not identities:
             return CampaignPortfolioRenderResult(None, ())
         filters = self.reduce_filters(portfolio_batch, executed, request, subsets)
         if filters is None:
             return CampaignPortfolioRenderResult(None, identities)
-        return CampaignPortfolioRenderResult(filters[0], identities, filters[1:])
+        if request.spend_response is None:
+            return CampaignPortfolioRenderResult(filters[0], identities, filters[1:])
+        fit, read = self._spend_response(request, request.spend_response)
+        return CampaignPortfolioRenderResult(
+            filters[0], tuple(sorted({*identities, *read})), filters[1:], fit
+        )
+
+    def _spend_response(
+        self, request: CampaignArtifactRenderInput, policy: SpendResponsePolicy
+    ) -> tuple[SpendResponseFit, tuple[str, ...]]:
+        """Fit every campaign once over the span from published coverage (ADR-164).
+
+        The span is resolved before any read and read exactly. Too few span weeks reads
+        nothing: every campaign is `too_few_settled_weeks`. A read with no bound publication,
+        or one that fails acceptance, leaves every campaign `history_unavailable`; a read that
+        can't run at all is `read_refused`, and the portfolio is never refused for it. Returns
+        the fit and the publication identities the reads bound.
+        """
+        population = tuple(
+            (item.campaign.value, item.marketplace.value) for item in request.selections
+        )
+        span = resolve_span(
+            request.coverage_intervals,
+            policy,
+            self.measurements.spend_response_restatement_days(),
+        )
+        if span is None:
+            return SpendResponseFit(None, (), unavailable=Unavailable.READ_REFUSED), ()
+        if not span.readable(policy):
+            return SpendResponseFit(span, fit_estate(unread_series(population, span), policy)), ()
+        try:
+            prepared = self.measurements.spend_response_batch(
+                span, frozenset(population), policy.weeks.max_weeks
+            )
+            inspection = self.evidence.inspect(
+                PresentationEvidenceInspectionRequest(
+                    plans=tuple(
+                        PresentationEvidenceInspectionPlan(plan.role, plan.logical)
+                        for plan in prepared.plans
+                    ),
+                    contracts=prepared.contracts,
+                    now=prepared.now,
+                )
+            )
+            executed = execute_presentation_batch(
+                prepared,
+                inspection,
+                MeasurementExecutionTooling(
+                    queries=self.tooling.queries,
+                    query_batch_max_concurrency=self.tooling.query_batch_max_concurrency,
+                ),
+            )
+        except ValidationError:
+            return SpendResponseFit(span, (), unavailable=Unavailable.READ_REFUSED), ()
+        spend, sales = (slot.folded for slot in executed.slots)
+        if spend is None or sales is None:
+            series = unavailable_series(population, span)
+            return SpendResponseFit(span, fit_estate(series, policy)), _bound_identities(inspection)
+        joined = join_weekly(
+            WeeklyReads(
+                span,
+                population,
+                cast("FoldResult[WeeklySumsValue]", spend),
+                cast("FoldResult[WeeklySumsValue]", sales),
+            ),
+            policy,
+        )
+        return (
+            SpendResponseFit(
+                span, fit_estate(joined.series, policy), joined.freshness, joined.currency
+            ),
+            _bound_identities(inspection),
+        )
 
     def render(self, request: CampaignArtifactRenderInput) -> CampaignArtifactRenderResult | None:
         """Return only an all-complete portfolio/detail/delivery rendering.
@@ -1354,6 +1458,20 @@ def _viewability_answer(
             return None
         rows[cast("tuple[str, ...]", key)] = value
     return Viewability(rows, tuple(day for day in days if day not in covered))
+
+
+def _bound_identities(inspection: PresentationEvidenceInspectionResult) -> tuple[str, ...]:
+    """Every publication identity an inspection bound, deduplicated and sorted."""
+    return tuple(
+        sorted(
+            {
+                publication.publication_id.value
+                for slot in inspection.slots
+                if slot.bound is not None
+                for publication in slot.bound.all_publications
+            }
+        )
+    )
 
 
 def _combined_batch(batches: tuple[PreparedMeasurementBatch, ...]) -> PreparedMeasurementBatch:

@@ -63,6 +63,10 @@ _BAKED_SEMANTICS: tuple[tuple[int, int, str], ...] = (
     # Retail health carries its trend and spark as daily series; the roster is unchanged.
     # pragma: allowlist nextline secret (A-ENTROPY-IDENTIFIER-001)
     (14, 13, "7c69615cd2b11fb41d17cebea43721d6675dec6f2599ed0da7ae8c9cbde6a312"),
+    # ADR-164: Campaigns bakes each filter's spend response block and its curve shards; the
+    # roster is unchanged.
+    # pragma: allowlist nextline secret (A-ENTROPY-IDENTIFIER-001)
+    (15, 13, "7c69615cd2b11fb41d17cebea43721d6675dec6f2599ed0da7ae8c9cbde6a312"),
 )
 """Each (formats, roster) pair the bakers have rendered, oldest first. Append a row (never edit
 one) whenever a render format moves, and with both formats bumped when the digest changes."""
