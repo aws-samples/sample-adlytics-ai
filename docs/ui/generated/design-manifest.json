@@ -76,7 +76,7 @@
         },
         {
           "path": "docs/ui/retail-health/operational-design.md",
-          "sha256_prefix": "f9a1b559"
+          "sha256_prefix": "bbb718d0"
         },
         {
           "path": "docs/ui/retail-health/low-level-design.md",
@@ -201,7 +201,7 @@
         },
         {
           "path": "docs/ui/new-customers/low-level-design.md",
-          "sha256_prefix": "5cbc1a7d"
+          "sha256_prefix": "f99c4c8e"
         },
         {
           "path": "docs/ui/new-customers/mockup.html",
@@ -373,7 +373,7 @@
         },
         {
           "path": "docs/ui/retention/low-level-design.md",
-          "sha256_prefix": "95ab3e10"
+          "sha256_prefix": "27e1a6d6"
         },
         {
           "path": "docs/ui/retention/mockup.html",

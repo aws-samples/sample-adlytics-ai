@@ -940,9 +940,10 @@ class NewCustomersArtifactRenderer:
                     continue
                 identity = titles.get(asin)
                 if identity is None:
-                    # No effective title is governed for it: the product shows its ASIN.
+                    # No effective title is governed for it: the product shows its upper-case
+                    # ASIN, as on Retail health (ADR-086 §16, owner S7 2026-12-03).
                     shown = asin.removeprefix(_ASIN_PREFIX)
-                    listed[shown] = (shown, int(value))
+                    listed[shown] = (shown.upper(), int(value))
                 else:
                     listed[identity.child_asin] = (identity.title, int(value))
             total = totals.get(pair)

@@ -138,6 +138,15 @@ the selection's latest `retrieved_at`.**
     window's end has no name in that window, and Retail health then shows it under its ASIN with
     every figure, as New customers does, instead of withholding the page
     (docs/ui/retail-health/operational-design.md §2).
+    **Amended 2026-12-03 (owner decision S7, "S7 go"; amends B-2):** one product has one name
+    across the app. A product first observed after a window's end is named in that window by its
+    current (`is_current`) title, whatever that row's `valid_from`, and is its own parent there.
+    A product with an identity effective by the window end keeps that identity, so rollups use the
+    window-effective parent ASIN. The upper-case ASIN is shown only when no title exists at all.
+    Dev's titles landed after Retail health's window end, so the page named 43 products by ASIN
+    while Demand forecast named them by title. The rule lives in
+    `CanonicalRetailProductHierarchy.hierarchy` and so covers Retail health, Products and ads and
+    New customers.
 17. **Data is fixed before display (owner decision #8, 2026-10-05).** The 2026-10-04 UX review
     found returns above shipped units (F16), an implausibly small prior retail week (F11) and one
     CTR on every campaign (F24). They were artifacts of the earlier dev generation, and the page

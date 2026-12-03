@@ -780,6 +780,21 @@ def test_the_gateway_is_ranked_in_the_query_and_counts_every_listed_product(
     assert ranked.max_rows == 10 * len(LABELS.ad_products)
 
 
+def test_an_untitled_gateway_product_shows_its_upper_case_asin_as_retail_health_does() -> None:
+    """Owner S7 (2026-12-03): no title anywhere shows the upper-case ASIN once; the key is kept."""
+    queries = NewCustomersQueries(
+        PERIOD, gateway={(SP, "amazon_asin:b0gate0003"): 4, (SP, "amazon_asin:B0GATE0001"): 2}
+    )
+    result = _renderer(queries).render_new_customers(ROLLING)
+    assert result.artifact is not None
+    (market,) = result.artifact.markets
+    entry = next(item for item in market.gateway if item.ad_product_key == SP[1])
+    assert [(row.asin, row.title) for row in entry.rows] == [
+        ("b0gate0003", "B0GATE0003"),
+        ("B0GATE0001", "B0GATE0001"),
+    ]
+
+
 @pytest.mark.covers("ADR-152")
 def test_a_gateway_population_amazon_withheld_bakes_nothing() -> None:
     """Paired with the ordinary bake: a withheld population is incomplete evidence."""

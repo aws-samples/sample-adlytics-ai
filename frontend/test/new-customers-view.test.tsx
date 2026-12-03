@@ -219,6 +219,27 @@ test('gateway products show one channel at a time and switch with no request', a
   fetchSpy.mockRestore();
 });
 
+test('an untitled gateway product shows its ASIN once, whatever the case of its key', async () => {
+  // Owner S7 (2026-12-03): the server bakes an untitled product's title as the upper-case ASIN
+  // while its key keeps the source case; the caption repeats nothing.
+  const user = userEvent.setup();
+  const artifact = artifactOf(rolling);
+  const market = artifact.markets[0];
+  const sp = market?.gateway[1];
+  const [titled] = sp?.rows ?? [];
+  if (market === undefined || sp === undefined || titled === undefined) throw new Error('expected a Sponsored Products row');
+  const untitled = { ...titled, asin: 'b0gate0009', title: 'B0GATE0009' };
+  const control = { ...titled, asin: 'B0GATE0008', title: 'Fictional Gateway Eight' };
+  const gateway = market.gateway.map((entry, index) => (index === 1 ? { ...entry, rows: [untitled, control] } : entry));
+  render(<NewCustomersView artifact={{ ...artifact, markets: [{ ...market, gateway }] }} />);
+  await user.click(within(screen.getByRole('group', { name: 'Channel' })).getByRole('radio', { name: 'Sponsored Products' }));
+  const region = screen.getByRole('region', { name: 'Products new-to-brand shoppers bought first, Sponsored Products' });
+  const [first, second] = within(region).getAllByRole('rowheader');
+  assert.equal(first?.textContent, 'B0GATE0009');
+  assert.equal(first?.querySelector('.sub'), null);
+  // Paired control: a titled product keeps its ASIN caption.
+  assert.equal(second?.querySelector('.sub')?.textContent, 'B0GATE0008');
+});
 test('gateway coverage and no-purchase texts render in place of the list', () => {
   for (const [fixture, line] of [
     [gatewayNotCovered, 'Gateway products are measured from 15 Sep 2026.'],

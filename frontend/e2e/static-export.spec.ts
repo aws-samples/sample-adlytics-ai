@@ -240,8 +240,10 @@ test('/scorecard/ renders a version-2 calendar presentation from the static expo
   // A heading only the complete served body carries: the strict decoder accepted the fixture.
   await expect(page.getByRole('heading', { level: 2, name: 'Amazon · US marketplace · USD' })).toBeVisible();
   expect(await page.locator('script:not([src])').count()).toBe(0);
-  await expect.poll(() => accepts.length).toBe(1);
-  expect(accepts).toEqual(['application/vnd.adlytics.presentation-v2+json']);
+  // The Scorecard reads its own page and, for the same preset, New customers (its first-time
+  // buyers card); both are V2 reads, and the Scorecard route is read once.
+  await expect.poll(() => accepts.length).toBe(2);
+  expect(accepts).toEqual(['application/vnd.adlytics.presentation-v2+json', 'application/vnd.adlytics.presentation-v2+json']);
   expect(bodies).toHaveLength(1);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
@@ -301,7 +303,8 @@ test('/reach/ renders the manifest-owned calendar page, proves narrow overflow a
 
   expect(response?.ok()).toBe(true);
   await expect(page.getByRole('heading', { level: 1, name: 'Reach and funnel' })).toBeVisible();
-  await expect(page.getByText('How many shoppers your ads reached, how often, and what they did next')).toBeVisible();
+  // The header leads with the manifest-owned tab question (AppShell `lead-q`).
+  await expect(page.locator('main p.desc.lead-q')).toHaveText('Who do my ads reach?');
   await expect(page.getByRole('radio', { name: /Latest measured month/ })).toBeChecked();
   await expect(page.getByRole('heading', { level: 2, name: 'Overlap between DSP and sponsored ads' })).toBeVisible();
   await expect.poll(() => accepts.length).toBe(1);
@@ -417,7 +420,7 @@ test('/retention/ renders monthly, quarterly and status states with blocking acc
   await page.setViewportSize({ height: 900, width: 1440 });
   const ends = await page.locator('.retention-curve').first().evaluate((card) => {
     const edge = card.getBoundingClientRect().right;
-    return [...card.querySelectorAll('.end-labels text')].map((label) => label.getBoundingClientRect()).filter((box) => box.width > 0).map((box) => box.right <= edge);
+    return [...card.querySelectorAll('.end-labels .end-label')].map((label) => label.getBoundingClientRect()).filter((box) => box.width > 0).map((box) => box.right <= edge);
   });
   expect(ends).toEqual([true, true, true]);
 
@@ -505,7 +508,7 @@ test('/retention/ renders monthly, quarterly and status states with blocking acc
   await page.reload();
   for (const market of ['US', 'UK'] as const) {
     await expect(page.getByRole('heading', { level: 2, name: `${market} marketplace` })).toBeVisible();
-    await expect(page.getByRole('region', { name: `${market} marketplace By cohort: bought again in that period` })).toBeVisible();
+    await expect(page.getByRole('region', { exact: true, name: `${market} marketplace By cohort` })).toBeVisible();
   }
   await captureState('two-market');
 });
@@ -587,6 +590,8 @@ test('/audiences/ renders paid-unavailable, paid, DSP and campaign-reason states
     delivery.profiled_buyers_total = 120; delivery.profiled_buyers_total_text = '120'; delivery.profiled_exposed_total = 2400; delivery.profiled_exposed_total_text = '2400'; delivery.period_text = null;
     delivery.paid_state = { expected_after: '2026-10-16', feature_observed: true, latest_available_period: { end: '2026-09-30', start: '2026-09-01' }, period_published: true };
     delivery.insights = structuredClone(dspDelivery.insights);
+    // A returned delivery serves at least one page (scale limits v3 paging).
+    delivery.page_count = dspDelivery.page_count; delivery.paging_text = dspDelivery.paging_text;
   }
   paid!.rows = (paid!.deliveries as Record<string, unknown>[]).flatMap((delivery) => (dsp!.rows as Record<string, unknown>[]).map((row) => ({ ...structuredClone(row), profile_path: delivery.profile_path })));
   await page.reload();
@@ -618,6 +623,8 @@ test('/audiences/ renders paid-unavailable, paid, DSP and campaign-reason states
   await page.reload();
   const campaignSection = page.getByRole('heading', { name: 'DSP campaigns by segment' }).locator('..');
   await expect(monthScope).toBeVisible();
+  // The campaigns card folds into its closed disclosure (audiences LLD); opening it puts the card under axe.
+  await page.locator('[data-slot="au-campaigns"] > summary').click();
   await expect(campaignSection).toBeVisible();
   expect(await monthScope.evaluate((scope) => {
     const section = document.querySelector('.audience-campaigns');
@@ -630,15 +637,17 @@ test('/audiences/ renders paid-unavailable, paid, DSP and campaign-reason states
   await expect(page.getByRole('radio', { name: 'Amazon audience segments (paid)' })).toBeChecked();
   const totalReason = "Not available: this month's profiled total didn't come back, so no share or index is computed.";
   const inMarketRow = page.getByRole('table', { name: /In-market/ }).getByRole('row', { name: /Segment 41001/ });
-  const expectOneReason = async () => {
+  // Every other cell reads "Not available", described by the one reason (design-system §5.5): the
+  // all-buyers view's bars column included, so its header has a data cell (axe th-has-data-cells).
+  const expectOneReason = async (others: number) => {
     await expect(inMarketRow.getByText(totalReason, { exact: true })).toHaveCount(1);
-    await expect(inMarketRow.locator('td[aria-describedby] > span[aria-hidden="true"]')).toHaveCount(2);
+    await expect(inMarketRow.locator('td[aria-describedby] > span.reason')).toHaveText(Array<string>(others).fill('Not available'));
   };
-  await expectOneReason();
+  await expectOneReason(3);
   await captureState('in-roster-unavailable');
   await page.getByRole('radio', { name: 'New-to-brand buyers' }).click();
   await expect(page.getByRole('columnheader', { name: 'New-to-brand buyers' })).toHaveCount(2);
-  await expectOneReason();
+  await expectOneReason(2);
   await expect(inMarketRow).not.toContainText('16');
   await captureState('in-roster-unavailable-new-to-brand');
 });
@@ -675,7 +684,7 @@ test('campaign window recovery keeps internal response codes out of the command 
   await mockAuthenticatedV2(page);
   await page.goto('/campaigns/');
   // The absence callout's paragraph; the persistent status region repeats it for announcement.
-  await expect(page.locator('main section.callout p').getByText('Campaign reporting is unavailable for the selected period.')).toBeVisible();
+  await expect(page.locator('main section.callout p').getByText('No campaign results are published for this period.')).toBeVisible();
   await expect(page.locator('body')).not.toContainText('fictional_window_unavailable');
   await expect(page.locator('body')).not.toContainText('reason_code');
 });
@@ -794,14 +803,15 @@ for (const absence of ABSENCES) {
   });
 }
 
-test('/campaigns/ renders its unchanged browser absence copy in light and dark, axe-clean with contrast', async ({ page }) => {
+test('/campaigns/ renders its catalog browser absence copy in light and dark, axe-clean with contrast', async ({ page }) => {
   await mockAuthenticatedV2(page);
   await page.goto('/campaigns/');
-  const callout = page.locator('main section.callout').filter({ has: page.getByRole('heading', { level: 2, name: 'Campaign portfolio is unavailable for this period' }) });
+  // Catalog ABS-CAMP-1 (`docs/ui/page-absence-copy.md`): the served control has available presets.
+  const callout = page.locator('main section.callout').filter({ has: page.getByRole('heading', { level: 2, name: 'No campaign results for this period' }) });
   await expect(callout).toBeVisible();
-  await expect(callout.locator('p')).toHaveText('Campaign reporting is unavailable for the selected period. Choose another available period to view campaign results.');
+  await expect(callout.locator('p')).toHaveText('No campaign results are published for this period. Choose another period above.');
   await expect(page.locator('main .state-note')).toHaveCount(0);
-  await expect(page.locator(PAGE_STATUS)).toHaveText(/^Campaign portfolio is unavailable for this period\. Campaign reporting/);
+  await expect(page.locator(PAGE_STATUS)).toHaveText('No campaign results for this period. No campaign results are published for this period. Choose another period above.');
   for (const theme of ['light', 'dark'] as const) {
     await page.locator('html').evaluate((element, next) => { element.dataset.theme = next; }, theme);
     const results = await new AxeBuilder({ page }).options({ rules: { 'color-contrast': { enabled: true } } }).analyze();

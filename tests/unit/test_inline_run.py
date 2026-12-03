@@ -885,7 +885,7 @@ def test_exact_replay_reuses_the_persisted_run_identity_and_head(
     assert second.flow_id == first.flow_id
     spans = [item for item in exporter.get_finished_spans() if item.name == TABLE_INLINE_RUN]
     assert len(spans) == 2
-    assert {dict(s.attributes or {})["flow_id"] for s in spans} == {RUN_FLOW}
+    assert [dict(s.attributes or {})["flow_id"] for s in spans] == [RUN_FLOW, RUN_FLOW]
 
 
 # --- Refusals -------------------------------------------------------------------------------------

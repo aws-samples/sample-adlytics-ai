@@ -284,7 +284,7 @@ function GatewayProducts({ market, text }: { readonly market: NewCustomersMarket
           </DtHead>
           <DtBody>
             {entry.rows.map((row) => <DtRow key={row.asin}>
-              <DtRowHeader>{row.title}{row.title === row.asin ? null : <span className="sub">{row.asin}</span>}</DtRowHeader>
+              <DtRowHeader>{row.title}{row.title.trim().toUpperCase() === row.asin.trim().toUpperCase() ? null : <span className="sub">{row.asin}</span>}</DtRowHeader>
               <DtCell label={entry.column_header}>{formatCount(String(row.ntb_purchases))}</DtCell>
               <DtCell label={text.gateway_share_header}>{row.share_text}</DtCell>
             </DtRow>)}

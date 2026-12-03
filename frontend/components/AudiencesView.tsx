@@ -45,11 +45,13 @@ function UnavailableSegmentRow({ buyerMode, reason, row }: {
 }) {
   const reasonId = useId();
   const [first, ...rest] = metricLabels(buyerMode);
+  // The row fills every column, the all-buyers bars column included, so no header lacks a cell.
+  const others = buyerMode === 'all' ? [...rest, 'Shares side by side'] : rest;
   return <DtRow className="na-row">
     <DtRowHeader><SegmentName row={row} /></DtRowHeader>
     <DtCell label={first}><span id={reasonId}>{reason}</span></DtCell>
     {/* §5.5: every other cell reads "Not available", never a bare dash, described by the reason. */}
-    {rest.map((label) => <DtCell aria-describedby={reasonId} key={label} label={label}><span className="reason">{AUDIENCES_NOT_AVAILABLE}</span></DtCell>)}
+    {others.map((label) => <DtCell aria-describedby={reasonId} key={label} label={label}><span className="reason">{AUDIENCES_NOT_AVAILABLE}</span></DtCell>)}
   </DtRow>;
 }
 
@@ -106,7 +108,7 @@ function SegmentTable({ announce, buyerMode, delivery, view, parts, resumePage }
     {delivery.first_month_note === null ? null : <p className="sec-line">{delivery.first_month_note}</p>}
     {delivery.roster_note === null ? null : <p className="sec-line">{delivery.roster_note}</p>}
     {buyerMode === 'all' ? <p className="au-legend" aria-hidden="true"><span className="au-bar buyers" /> Share of buyers <span className="au-bar reached" /> Share of reached shoppers</p> : null}
-    <div ref={tableRef} tabIndex={-1} aria-label={delivery.label}>
+    <div ref={tableRef} role="group" tabIndex={-1} aria-label={delivery.label}>
     <DataTable title="Segments your buyers belong to, compared with shoppers your ads reached" note={`${view.caption} · ${delivery.label}`} nameWithNote>
       <DtHead><DtRow>
         <DtColumn className="l">Segment</DtColumn>
@@ -176,7 +178,7 @@ function ProfileSection({ announce, market, parts, resume }: { readonly announce
 
 function CampaignTable({ market, page, focusRef }: { readonly market: AudienceMarket; readonly page: AudienceCampaignPage; readonly focusRef: React.RefObject<HTMLDivElement | null> }) {
   if (page.state === 'withdrawn') return <p className="state-note">{page.text}</p>;
-  return <div ref={focusRef} tabIndex={-1} aria-label={`${page.campaign_label}, by segment`}>
+  return <div ref={focusRef} role="group" tabIndex={-1} aria-label={`${page.campaign_label}, by segment`}>
     <DataTable title={`${page.campaign_label}, by segment`} note={market.campaign_audiences.basis_label} nameWithNote>
       <DtHead><DtRow><DtColumn className="l">Segment</DtColumn><DtColumn>Impressions</DtColumn><DtColumn>CPM</DtColumn><DtColumn>ROAS</DtColumn></DtRow></DtHead>
       <DtBody>{page.rows.map((row) => <DtRow key={`${page.campaign_ref}:${row.segment_id}`}>

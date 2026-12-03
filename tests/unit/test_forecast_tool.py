@@ -131,6 +131,40 @@ _WITHHELD_COGS = (
     "INSUFFICIENT_CONTEXT)."
 )
 _ABSENT = "B0FIXTUR09 is not in this forecast."
+_PROVENANCE = "Forecast from data through 2026-11-07, published 2026-11-08T14:05:09Z."
+
+
+@pytest.mark.parametrize(
+    ("tool", "arguments", "line"),
+    [
+        (ForecastTool.LIST, {"asin": "B0FIXTUR09"}, _ABSENT),
+        (ForecastTool.QUERY, {"asins": ["B0FIXTUR09"], "target": "units_ordered"}, _ABSENT),
+        (
+            ForecastTool.LIST,
+            {"status": "CURRENCY_MIXED"},
+            "No product in this forecast matches that status.",
+        ),
+    ],
+)
+@pytest.mark.covers("ADR-083")
+def test_the_provenance_and_a_no_row_answers_only_line_are_both_claims(
+    tool: ForecastTool, arguments: dict[str, Any], line: str
+) -> None:
+    """An answer stating the publication date graded unsupported: the line wasn't evidence.
+
+    With the provenance a claim, an answer that has no row still needs its own line as a claim,
+    or evaluation would expect a claim that answer can't make. The served lines don't change.
+    """
+    answer = _answer(tool, **arguments)
+    claims = [answer.narrative[i] for i in answer.data.claim_narrative_indices]
+    assert (answer.narrative, claims) == ((_PROVENANCE, line), [_PROVENANCE, line])
+    grounding = answer.metadata.grounding
+    assert grounding is not None
+    assert [r.text for r in grounding.renderings if r.kind is RenderingKind.CLAIM] == [
+        _PROVENANCE,
+        line,
+    ]
+    assert grounding.requires_claim_selection
 
 
 @pytest.mark.parametrize(
@@ -213,7 +247,7 @@ def test_query_carries_weekly_bands_at_the_target_scale_with_week_grain() -> Non
     assert money.data.units == Units(UnitKind.CURRENCY, "USD")
     assert money.data.values[0]["p50"] == Decimal("1234.50")
     assert len(money.data.values) == 13
-    claim = money.narrative[money.data.claim_narrative_indices[0]]
+    claim = money.narrative[money.data.claim_narrative_indices[1]]
     assert claim.endswith("over the next 13 weeks: 16,048.50 USD.")
 
 
@@ -239,6 +273,7 @@ def test_summarize_pairs_the_forecast_with_recent_weeks_under_mixed_basis() -> N
     assert answer.metadata.coverage_start == datetime(2026, 8, 9, tzinfo=UTC)
     claims = [answer.narrative[i] for i in answer.data.claim_narrative_indices]
     assert claims == [
+        _PROVENANCE,
         "Stored forecast total (p50) of shipped units for B0FIXTUR01 over the next 8 weeks: 84.",
         "In backtest for B0FIXTUR01, the actual was inside the range in 9 of 13 test weeks; "
         "MASE 0.8123.",
@@ -433,7 +468,7 @@ def test_a_product_with_no_recent_sales_is_named_by_a_claim_that_says_no_more_th
     )
     answer = _answer(tool, reader, **arguments)
     claims = [answer.narrative[i] for i in answer.data.claim_narrative_indices]
-    assert claims[:2] == [_INACTIVE, _INACTIVE_NEXT_STEP]
+    assert claims[:3] == [_PROVENANCE, _INACTIVE, _INACTIVE_NEXT_STEP]
     grounding = answer.metadata.grounding
     assert grounding is not None
     for line in (_INACTIVE, _INACTIVE_NEXT_STEP):

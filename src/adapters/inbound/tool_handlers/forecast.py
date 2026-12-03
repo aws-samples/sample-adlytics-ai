@@ -330,6 +330,7 @@ class _Frame:
         return self.pointer.input_end + timedelta(days=1)
 
     def provenance(self) -> str:
+        """State every answer's first line, a claim so an answer stating its dates is graded."""
         published = self.pointer.published_at
         stamp = "" if published is None else read_api.api_instant(published)
         return f"Forecast from data through {self.pointer.input_end}, published {stamp}."
@@ -478,12 +479,13 @@ def _list(call: _Call, service: ForecastReadService) -> ReadResult[ShapedRespons
     read = service.list_lookup(ListLookupRequest(arguments.filter, target, asin), call.context)
     lookup = read.response
     frame = call.frame(lookup.pointer)
-    draft = _Draft([frame.provenance()], [], [])
+    draft = _Draft([], [], [])
+    draft.claim(frame.provenance())
     truncated = None
     if asin is not None:
         entries = () if lookup.item is None else (lookup.item.roster,)
         if lookup.item is None:
-            draft.narrative.append(f"{asin} is not in this forecast.")
+            draft.claim(f"{asin} is not in this forecast.")
     else:
         entries = lookup.entries
         counts = None if lookup.generation is None else lookup.generation.pages[arguments.filter]
@@ -502,7 +504,7 @@ def _list(call: _Call, service: ForecastReadService) -> ReadResult[ShapedRespons
                 f"{split}; ask about any other product by its ASIN."
             )
         if counts is not None and counts.entry_count == 0:
-            draft.narrative.append("No product in this forecast matches that status.")
+            draft.claim("No product in this forecast matches that status.")
     currency = _currency([entry.targets[target] for entry in entries], target)  # pyright: ignore[reportArgumentType]
     for entry in entries:
         row: RosterTargetV1 = entry.targets[target]  # pyright: ignore[reportAssignmentType]
@@ -548,7 +550,7 @@ def _absent(frame: _Frame, draft: _Draft, found: tuple[str, AsinItemView | None]
     asin, view = found
     target = frame.arguments.target
     if view is None:
-        draft.narrative.append(f"{asin} is not in this forecast.")
+        draft.claim(f"{asin} is not in this forecast.")
         return True
     row = view.candidate.targets[target]  # pyright: ignore[reportArgumentType]
     if row.chosen_model is None:
@@ -589,7 +591,8 @@ def _rows(call: _Call, service: ForecastReadService) -> ReadResult[ShapedRespons
     rows = read.response
     frame = call.frame(rows.pointer)
     recent = tool is not ForecastTool.QUERY
-    draft = _Draft([frame.provenance()], [], [])
+    draft = _Draft([], [], [])
+    draft.claim(frame.provenance())
     forecast_weeks = [frame.first_week + timedelta(weeks=k) for k in range(weeks)]
     starts: list[date] = []
     currencies: list[RosterTargetV1] = []
