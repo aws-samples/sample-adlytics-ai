@@ -1063,20 +1063,20 @@ def _shipped_revenue(comparisons: tuple[RetailComparison, ...]) -> Decimal:
     )
 
 
-def test_a_product_first_observed_after_the_window_end_shows_its_asin_with_every_figure() -> None:
-    """B-2 (owner 2026-11-14): only the label falls back; no figure, total or order changes."""
+def test_a_product_with_no_title_anywhere_shows_its_upper_case_asin_with_every_figure() -> None:
+    """B-2 (owner 2026-11-14), S7 (2026-12-03): only the label falls back; no figure changes."""
     products = _products(2)
     baseline = _rendered(2)
     titled = baseline.artifact
     assert titled is not None
-    # Product 2 has no identity effective by the window end (first observed after it).
+    # Product 2 has no hierarchy row, so no title exists for it at all.
     rendered = _rendered_with(_hierarchy_result(products[:1]), 2)
     artifact = rendered.artifact
     assert artifact is not None
     assert artifact.outcome is RetailHealthOutcome.COMPLETE
     assert tuple(row.child_asin for row in artifact.rows) == ("fict00002", "FICT00001")
     untitled, control = artifact.rows
-    assert (untitled.parent_asin, untitled.title) == ("fict00002", "fict00002")
+    assert (untitled.parent_asin, untitled.title) == ("fict00002", "FICT00002")
     # Its figures are exactly the titled render's figures for the same product.
     assert untitled.comparisons == titled.rows[0].comparisons
     assert untitled.shipped_revenue_spark == titled.rows[0].shipped_revenue_spark
@@ -1104,9 +1104,9 @@ def test_a_product_first_observed_after_the_window_end_shows_its_asin_with_every
     assert movers.text is not None
     titled_text = titled.insights[3].text
     assert titled_text is not None
-    assert "fict00002 (fict00002)" in movers.text
+    assert "FICT00002 (fict00002)" in movers.text
     assert movers.text == titled_text.replace(
-        "Fictional Product 00002 (FICT00002)", "fict00002 (fict00002)"
+        "Fictional Product 00002 (FICT00002)", "FICT00002 (fict00002)"
     )
 
 
@@ -1117,8 +1117,8 @@ def test_a_read_hierarchy_with_no_effective_identity_labels_every_product_by_asi
     assert artifact is not None
     assert artifact.outcome is RetailHealthOutcome.COMPLETE
     assert tuple((row.child_asin, row.parent_asin, row.title) for row in artifact.rows) == (
-        ("fict00002", "fict00002", "fict00002"),
-        ("fict00001", "fict00001", "fict00001"),
+        ("fict00002", "fict00002", "FICT00002"),
+        ("fict00001", "fict00001", "FICT00001"),
     )
     assert sum(
         (_shipped_revenue(row.comparisons) for row in artifact.rows), Decimal(0)
@@ -1522,32 +1522,47 @@ def test_product_hierarchy_reads_effective_identities_with_parent_fallback() -> 
     )
 
 
-def _hierarchy_row(asin: str, valid_from: datetime) -> tuple[tuple[str, object], ...]:
+def _hierarchy_row(  # noqa: PLR0913 -- one dim_product row from its fields
+    asin: str,
+    valid_from: datetime,
+    *,
+    title: str | None = None,
+    parent: str | None = None,
+    valid_to: datetime = datetime(2099, 1, 1, tzinfo=UTC),
+    is_current: bool = True,
+) -> tuple[tuple[str, object], ...]:
     return tuple(
         sorted(
             {
                 "amazon_asin": asin,
-                "amazon_parent_asin": None,
+                "amazon_parent_asin": parent,
                 "marketplace_key": "amazon_us",
-                "product_title": f"Title of {asin}",
+                "product_title": f"Title of {asin}" if title is None else title,
                 "brand": None,
                 "brand_code": None,
                 "valid_from": valid_from,
-                "valid_to": datetime(2099, 1, 1, tzinfo=UTC),
-                "is_current": True,
+                "valid_to": valid_to,
+                "is_current": is_current,
             }.items()
         )
     )
 
 
-def test_product_hierarchy_keeps_the_first_observed_rule_and_returns_a_read_publication() -> None:
-    """An identity first observed after the window end stays out; the read publication stays in."""
+def test_product_hierarchy_names_a_product_first_observed_after_the_window_end_by_its_title() -> (
+    None
+):
+    """S7 (owner 2026-12-03, amending B-2): one product, one name across the app.
+
+    Dev's titles landed after Retail health's window end, so the page named 43 products by ASIN
+    while Demand forecast, whose window ends later, named them by title.
+    """
     window = DateRange(date(2026, 8, 13), date(2026, 8, 19))
     publication = successful_publication(
         "dim_product", date(2026, 8, 20), PublicationSpec("dim-product-1", NOW)
     )
     after = datetime(2026, 8, 20, 1, tzinfo=UTC)
     on_end = datetime(2026, 8, 19, 23, tzinfo=UTC)
+    before = datetime(2026, 8, 1, tzinfo=UTC)
 
     def read(
         rows: tuple[tuple[tuple[str, object], ...], ...],
@@ -1560,22 +1575,44 @@ def test_product_hierarchy_keeps_the_first_observed_rule_and_returns_a_read_publ
             BRIDGE,
         ).hierarchy(window)
 
-    assert read((_hierarchy_row("amazon_asin:fict00002", after),)) == (
-        RetailProductHierarchyResult({}, ("dim-product-1",))
-    )
-    # Control: an identity observed on the window's end day is effective; the later one is not.
-    assert read(
+    result = read(
         (
+            # Effective by the window end: its own identity, as before.
             _hierarchy_row("amazon_asin:fict00001", on_end),
-            _hierarchy_row("amazon_asin:fict00002", after),
+            # First observed after the window end: its current title, its own parent there.
+            _hierarchy_row("amazon_asin:fict00002", after, parent="amazon_asin:fictparent"),
+            # Replaced after the window end: the window-effective title and parent stay.
+            _hierarchy_row(
+                "amazon_asin:fict00003",
+                before,
+                title="Old title",
+                parent="amazon_asin:oldparent",
+                valid_to=after,
+                is_current=False,
+            ),
+            _hierarchy_row(
+                "amazon_asin:fict00003", after, title="New title", parent="amazon_asin:newparent"
+            ),
+            # First observed after the window end with no title: no identity, so the page shows
+            # its upper-case ASIN (the two renders above).
+            _hierarchy_row("amazon_asin:fict00004", after, title=" "),
         )
-    ) == RetailProductHierarchyResult(
+    )
+    assert result == RetailProductHierarchyResult(
         {
             "amazon_asin:fict00001": RetailProductIdentity(
                 "fict00001", "fict00001", "Title of amazon_asin:fict00001"
-            )
+            ),
+            "amazon_asin:fict00002": RetailProductIdentity(
+                "fict00002", "fict00002", "Title of amazon_asin:fict00002"
+            ),
+            "amazon_asin:fict00003": RetailProductIdentity("fict00003", "oldparent", "Old title"),
         },
         ("dim-product-1",),
+    )
+    # Control: a hierarchy with no current titled row still returns its read publication.
+    assert read((_hierarchy_row("amazon_asin:fict00004", after, title=" "),)) == (
+        RetailProductHierarchyResult({}, ("dim-product-1",))
     )
 
 
