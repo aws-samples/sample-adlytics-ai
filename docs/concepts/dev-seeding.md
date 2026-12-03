@@ -118,6 +118,13 @@ The catalog's `shape` section declares the rest (ADR-086 owns the reasons):
 - Vendor revenue net of returns, returns lagging shipments by 3, 7, 14 and 21 days, and served
   revenue per unit shipped inside 12.00–42.50;
 - a price shift on one product, which moves its revenue per unit while units hold;
+- a spend-response shape on 4 visible campaigns (`scenario: saturating`, `shape.saturation`,
+  added 2026-12-03 for ADR-164). Their weekly spend steps through 0.6, 1.0, 1.5 and 0.8, two
+  ISO weeks per step from the Monday of `shape_anchor`. Their attributed sales follow
+  step^b, with b of 0.55 (`northstar-dsp-04`), 0.60 (`-dsp-18`), 0.70 (`-dsp-21`) and 0.65
+  (`northstar-sponsored-10`). Traffic scales by the step and the conversion rate by
+  step^(b − 1). These are the only dev campaigns whose spend-response curve publishes; the
+  others have linear sales and stay withheld;
 - a demand-forecast shape per Vendor product (`forecast_shape`, added 2026-11-11 for the demand
   forecast). It is declared in `shape.forecast`:
 

@@ -234,6 +234,24 @@ class ShapeValues:
         story = Decimal(self.story(on)) / Decimal(self.story_span)
         return pair.low + (pair.high - pair.low) * story
 
+    def saturation_step(self, campaign: str, on: date) -> Decimal:
+        """Return the declared spend step on `on`; 1 for a campaign `saturation` doesn't list.
+
+        Step block = floor(ISO weeks from the Monday of shape_anchor / step_weeks) mod steps.
+        """
+        saturation = self.shape.saturation
+        if campaign not in saturation.elasticity:
+            return Decimal(1)
+        anchor = self.shape.shape_anchor - timedelta(days=self.shape.shape_anchor.weekday())
+        monday = on - timedelta(days=on.weekday())
+        block = ((monday - anchor).days // 7) // saturation.step_weeks
+        return saturation.spend_steps[block % len(saturation.spend_steps)]
+
+    def _saturation_rate(self, campaign: str, step: Decimal) -> Decimal:
+        """Return step ** (b - 1), so a listed campaign's sales follow step ** b."""
+        elasticity = self.shape.saturation.elasticity.get(campaign)
+        return Decimal(1) if elasticity is None else step ** (elasticity - 1)
+
     def delivering(self, campaign: str, on: date) -> bool:
         """Whether the campaign delivers on `on`: not before the launch, not on a pause day."""
         if campaign not in self.visible_campaigns:
@@ -280,6 +298,7 @@ class ShapeValues:
                     False, trend, 0, 0, 0, Decimal(0), Decimal(0), 0, 0, 0, 0, 0
                 )
             day = on.isoformat()
+            step = self.saturation_step(campaign, on)
             level = self._spread(campaign, "level_pct") / 100
             volatility = self._spread(campaign, "volatility_pct") / 100
             traffic = max(
@@ -292,6 +311,7 @@ class ShapeValues:
                     * self.month_factor(campaign, on)
                     * self._jitter(volatility, campaign, day, "traffic")
                     * self.event_factor(campaign, on)
+                    * step
                 ),
             )
             ctr = self._spread(campaign, "ctr_pct") / 100
@@ -307,6 +327,7 @@ class ShapeValues:
                     / 100
                     * self.conversion_shape(scenario, on)
                     * self._jitter(volatility, campaign, day, "conversion")
+                    * self._saturation_rate(campaign, step)
                 )
                 purchases = min(clicks, rounded(clicks * rate))
             revenue = quantize(

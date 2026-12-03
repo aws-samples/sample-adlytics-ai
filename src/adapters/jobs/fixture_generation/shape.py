@@ -22,6 +22,8 @@ STORY_DAYS_MAX = 56
 EVENT_OFFSET_RANGE = (-13, 0)
 """The offsets the designed states are proven for (design §3.1)."""
 SLACK_RANGE = (0, 2)
+SATURATING: Final = "saturating"
+"""The visible-campaign scenario whose campaigns `saturation.elasticity` lists (ADR-164)."""
 
 
 class ShapeError(ValueError):
@@ -404,6 +406,21 @@ class CampaignChecks:
 
 
 @dataclass(frozen=True, slots=True)
+class SaturationShape:
+    """The dev spend-response shape (ADR-164): stepped weekly spend with a declared elasticity.
+
+    Each listed campaign's traffic is multiplied by `spend_steps[k]` in step block `k`, which
+    lasts `step_weeks` ISO weeks counted from the Monday of `shape_anchor`, so spend follows the
+    step; its conversion rate is multiplied by `step ** (b - 1)`, so attributed sales follow
+    `step ** b` for the campaign's elasticity `b`.
+    """
+
+    spend_steps: tuple[Decimal, ...]
+    step_weeks: int
+    elasticity: dict[str, Decimal]
+
+
+@dataclass(frozen=True, slots=True)
 class ReturnsLag:
     """One returns-lag step: the share of returns arriving `lag_days` after shipment."""
 
@@ -577,6 +594,7 @@ class CatalogShape:
     traffic_base: int
     campaign_spread: CampaignSpread
     conversion_shape: dict[str, Band]
+    saturation: SaturationShape
     campaign_checks: CampaignChecks
     retail: RetailShape
     events: tuple[ShapeEvent, ...]
@@ -725,6 +743,7 @@ _TOP_KEYS = frozenset(
         "traffic_base",
         "campaign_spread",
         "conversion_shape",
+        "saturation",
         "campaign_checks",
         "retail",
         "events",
@@ -1127,16 +1146,8 @@ def load_catalog_shape(value: object, context: ShapeContext) -> CatalogShape:
         for key in sorted(context.shaped_campaign_scenarios)
     }
     checks = _checks(raw["campaign_checks"])
-    largest_shape = max(max(band.low, band.high) for band in conversion_shape.values())
-    funnel = (
-        spread.conversion_rate_pct.high * largest_shape * (1 + spread.volatility_pct.high / 100)
-    )
-    if funnel >= checks.daily_cvr_max * 100:
-        raise _fail(
-            "campaign_spread.conversion_rate_pct[1]",
-            "the highest conversion rate times the largest shape and noise must stay below "
-            "daily_cvr_max.",
-        )
+    saturation = _saturation(raw["saturation"], context)
+    _check_funnel(spread, (conversion_shape, saturation), checks)
 
     events = tuple(
         _event(item, f"events[{index}]", (event_anchor, context))
@@ -1178,6 +1189,7 @@ def load_catalog_shape(value: object, context: ShapeContext) -> CatalogShape:
         traffic_base=_positive(raw["traffic_base"], "traffic_base"),
         campaign_spread=spread,
         conversion_shape=conversion_shape,
+        saturation=saturation,
         campaign_checks=checks,
         retail=_retail(raw["retail"], frozenset(context.product_scenarios.values())),
         events=events,
@@ -1982,6 +1994,68 @@ def _band_pair_in(value: object, path: str) -> Band:
         if not Decimal(0) < item <= 2:  # noqa: PLR2004 -- the declared bound
             raise _fail(f"{path}[{index}]", "must lie in (0, 2].")
     return Band(s0, s1)
+
+
+def _check_funnel(
+    spread: CampaignSpread,
+    shapes: tuple[dict[str, Band], SaturationShape],
+    checks: CampaignChecks,
+) -> None:
+    """Refuse a declared funnel whose highest daily conversion rate could reach daily_cvr_max."""
+    conversion_shape, saturation = shapes
+    largest_shape = max(
+        max(band.low, band.high) * (_largest_rate_factor(saturation) if key == SATURATING else 1)
+        for key, band in conversion_shape.items()
+    )
+    funnel = (
+        spread.conversion_rate_pct.high * largest_shape * (1 + spread.volatility_pct.high / 100)
+    )
+    if funnel >= checks.daily_cvr_max * 100:
+        raise _fail(
+            "campaign_spread.conversion_rate_pct[1]",
+            "the highest conversion rate times the largest shape and noise must stay below "
+            "daily_cvr_max.",
+        )
+
+
+def _saturation(value: object, context: ShapeContext) -> SaturationShape:
+    """Narrow `saturation`: positive steps and one elasticity per saturating campaign.
+
+    The elasticity mapping names exactly the visible campaigns whose scenario is `saturating`,
+    each in (0, 1).
+    """
+    raw = _mapping(value, "saturation", frozenset({"spend_steps", "step_weeks", "elasticity"}))
+    steps = tuple(
+        _positive_decimal(item, f"saturation.spend_steps[{index}]")
+        for index, item in enumerate(_list(raw["spend_steps"], "saturation.spend_steps"))
+    )
+    if not steps:
+        raise _fail("saturation.spend_steps", "must list at least one step.")
+    saturating = frozenset(
+        key for key, scenario in context.campaign_scenarios.items() if scenario == SATURATING
+    )
+    elasticity_raw = _mapping(raw["elasticity"], "saturation.elasticity", saturating)
+    elasticity = {
+        key: _open_interval(
+            _decimal(elasticity_raw[key], f"saturation.elasticity.{key}"),
+            (Decimal(0), Decimal(1)),
+            f"saturation.elasticity.{key}",
+        )
+        for key in sorted(saturating)
+    }
+    return SaturationShape(steps, _positive(raw["step_weeks"], "saturation.step_weeks"), elasticity)
+
+
+def _largest_rate_factor(saturation: SaturationShape) -> Decimal:
+    """Return the largest conversion-rate multiplier `step ** (b - 1)` the shape applies."""
+    return max(
+        (
+            step ** (b - 1)
+            for step in saturation.spend_steps
+            for b in saturation.elasticity.values()
+        ),
+        default=Decimal(1),
+    )
 
 
 def _check_event_campaigns(events: tuple[ShapeEvent, ...], launch: Launch) -> None:
