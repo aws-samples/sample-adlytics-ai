@@ -1621,6 +1621,48 @@ def test_product_hierarchy_names_a_product_first_observed_after_the_window_end_b
     )
 
 
+def test_product_hierarchy_shows_a_lagging_current_title_and_keeps_the_effective_parent() -> None:
+    """A title can lag a product's first row; S7 shows the upper-case ASIN only with no title."""
+    window = DateRange(date(2026, 8, 13), date(2026, 8, 19))
+    publication = successful_publication(
+        "dim_product", date(2026, 8, 20), PublicationSpec("dim-product-1", NOW)
+    )
+    after = datetime(2026, 8, 20, 1, tzinfo=UTC)
+    before = datetime(2026, 8, 1, tzinfo=UTC)
+    rows = (
+        # Effective by the window end with no title, replaced after it by a titled current row.
+        _hierarchy_row(
+            "amazon_asin:fict00005",
+            before,
+            title=" ",
+            parent="amazon_asin:oldparent",
+            valid_to=after,
+            is_current=False,
+        ),
+        _hierarchy_row(
+            "amazon_asin:fict00005", after, title="Late title", parent="amazon_asin:newparent"
+        ),
+        # Control: an untitled effective row with no titled current row keeps the ASIN.
+        _hierarchy_row("amazon_asin:fict00006", before, title=" ", parent="amazon_asin:oldparent"),
+    )
+
+    result = CanonicalRetailProductHierarchy(
+        cast("CurrentPublicationPort", FakeCurrent((publication,))),
+        cast("CanonicalDatasetReadPort", FakeCanonical({"dim-product-1": rows})),
+        SOURCE_PACKS,
+        CONTRACTS,
+        BRIDGE,
+    ).hierarchy(window)
+
+    assert result == RetailProductHierarchyResult(
+        {
+            "amazon_asin:fict00005": RetailProductIdentity("fict00005", "oldparent", "Late title"),
+            "amazon_asin:fict00006": RetailProductIdentity("fict00006", "oldparent", "FICT00006"),
+        },
+        ("dim-product-1",),
+    )
+
+
 @pytest.mark.covers("ADR-068")
 def test_retail_insight_derivation_admits_prompted_slots_from_the_baked_artifact() -> None:
     """The serve overlay and the fill child share this derivation; its identity must be exact."""

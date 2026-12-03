@@ -1966,9 +1966,10 @@ class CanonicalRetailProductHierarchy:
         """Return each product's shown identity, or none without evidence.
 
         A product's identity is the one effective by the window end, whose parent the rollups
-        use. One first observed after the window end is named by its current title, whatever
-        that row's `valid_from`, so a product has one name across the app (owner S7,
-        2026-12-03, amending B-2); it is its own parent there, as before.
+        use. One first observed after the window end, or whose effective row has no title, is
+        named by its current title, whatever that row's `valid_from`, so a product has one name
+        across the app (owner S7, 2026-12-03, amending B-2); a product first observed after the
+        window end is its own parent there, as before.
         """
         located = _ready_pack(self.packs, self.contracts, "dim_product")
         if located is None:
@@ -1976,6 +1977,7 @@ class CanonicalRetailProductHierarchy:
         pack, contract = located
         by_asin: dict[str, RetailProductIdentity] = {}
         current_titles: dict[str, str] = {}
+        untitled: set[str] = set()
         publications: set[str] = set()
         try:
             for scope in publication_scopes_for(
@@ -2014,24 +2016,40 @@ class CanonicalRetailProductHierarchy:
                         if row.amazon_parent_asin is None
                         else _display_asin(row.amazon_parent_asin)
                     )
-                    title = (
-                        row.product_title
-                        if row.product_title is not None and row.product_title.strip()
-                        else child.upper()
-                    )
+                    if row.product_title is not None and row.product_title.strip():
+                        title = row.product_title
+                        untitled.discard(row.amazon_asin)
+                    else:
+                        title = child.upper()
+                        untitled.add(row.amazon_asin)
                     by_asin[row.amazon_asin] = RetailProductIdentity(child, parent, title)
         except ValueError:
             return None
         if not publications:
             return None
-        for asin, title in current_titles.items():
-            if asin not in by_asin:
-                child = _display_asin(asin)
-                by_asin[asin] = RetailProductIdentity(child, child, title)
+        _apply_current_titles(by_asin, current_titles, untitled)
         # A read hierarchy with no identity effective by the window end is still a hierarchy:
         # its products show their current title or ASIN, so a first backfill is not an
         # unavailable page.
         return RetailProductHierarchyResult(by_asin, tuple(sorted(publications)))
+
+
+def _apply_current_titles(
+    by_asin: dict[str, RetailProductIdentity],
+    current_titles: dict[str, str],
+    untitled: set[str],
+) -> None:
+    """Name a product with no effective identity, or an untitled one, by its current title."""
+    for asin, title in current_titles.items():
+        effective = by_asin.get(asin)
+        if effective is None:
+            child = _display_asin(asin)
+            by_asin[asin] = RetailProductIdentity(child, child, title)
+        elif asin in untitled:
+            # A title can lag its first row: keep the effective parent, show the title.
+            by_asin[asin] = RetailProductIdentity(
+                effective.child_asin, effective.parent_asin, title
+            )
 
 
 @dataclass(frozen=True, slots=True)
