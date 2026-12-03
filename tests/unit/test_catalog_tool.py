@@ -664,7 +664,9 @@ class TestTheEnvelope:
         # Eight inventory categories, 64 metrics: shoppers_and_reach adds the two periodic
         # buyer counts and cost per new-to-brand buyer (FEAT-003, ADR-099), and attributed
         # conversions adds the halo-inclusive gateway count (FEAT-004, pack version 2).
-        assert len(grounding.collections) == 8
+        # ADR-164 adds the modelled projections collection; next-dollar ROAS moves into it from
+        # the deferred one, so the item count is unchanged.
+        assert len(grounding.collections) == 9
         # 64 before pack 5, which adds 15 metrics to Shoppers and reach and window spend to the
         # deferred collection (design §6.3); packs 14 and 15 add 15 cohort metrics (design §6.6).
         assert sum(len(collection.items) for collection in grounding.collections) == 124
@@ -1447,6 +1449,7 @@ class TestLoadingIsStrict:
             + "inventory_categories:\n  - id: test_metrics\n    label: Test metrics\n"
             "    display_order: 1\n    metric_ids: [thing]\n"
             "deferred: []\n"
+            "modelled: []\n"
             "operational_metrics: {}\n"
         )
         return tmp_path

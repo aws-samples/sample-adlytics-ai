@@ -3292,10 +3292,20 @@ deferred:
     aliases: [revenue forecast, forecasted revenue]
     kind: simple
     unit: currency
+# Modelled projections: figures fitted from stored weekly history and served by their own
+# tools, never planned over the lake (ADR-164). `policy` governs the fit, `served_by` names the
+# tools that answer it and `qualifiers` the caveats every figure carries.
+modelled:
   - metric_id: saturation_marginal_return
-    label: Saturation marginal return
+    label: Next-dollar ROAS
+    aliases: [marginal ROAS, saturation marginal return, next-dollar ROAS]
     kind: ratio
     unit: ratio
+    grain: campaign
+    basis: modelled
+    qualifiers: [attributed_not_incremental, projection]
+    policy: contracts/saturation/campaign-spend-response.yaml
+    served_by: [measurement_campaign_spend_response, measurement_simulate_spend_change]
 # CloudWatch metrics the demand forecast and the Vendor Central producer emit
 # (demand-forecast design section 9). They are operational signals, not business
 # metrics: load_catalog() never returns them. Each entry is keyed by its metric

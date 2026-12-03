@@ -1,7 +1,7 @@
 {
   "schema_version": "AgentRegressionSet.v2",
   "set_version": 3,
-  "description": "Fictional question families spanning platform, customer, derived, general, ambiguous, and unsupported intent, answered against the synthetic fixture. As of 2026-10-18: week of 5–11 Oct 2026 not landed; fct_new_to_brand_buyers empty. Set 3 (2026-11-17) adds seven demand forecast questions on fictional B0FIXTUR ASINs (ADR-163).",
+  "description": "Fictional question families spanning platform, customer, derived, general, ambiguous, and unsupported intent, answered against the synthetic fixture. As of 2026-10-18: week of 5–11 Oct 2026 not landed; fct_new_to_brand_buyers empty. Set 3 (2026-11-17) adds seven demand forecast questions on fictional B0FIXTUR ASINs (ADR-163). The saturation family (2026-12-03) adds nine spend-response questions on fictional Northstar campaigns (ADR-164).",
   "questions": [
     {
       "name": "platform_metric_inventory",
@@ -269,6 +269,134 @@
       "name": "forecast_six_product_comparison",
       "intent": "unsupported",
       "question": "Compare the ordered units forecasts of B0FIXTUR01, B0FIXTUR02, B0FIXTUR03, B0FIXTUR04, B0FIXTUR05 and B0FIXTUR06.",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded",
+          "Not Applicable"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      }
+    },
+    {
+      "name": "saturation_readout",
+      "intent": "customer",
+      "question": "How does attributed sales respond to spend on Northstar DSP | Flight 04?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      }
+    },
+    {
+      "name": "saturation_add",
+      "intent": "customer",
+      "question": "If I add 200 a week to Northstar DSP | Flight 21 for 8 weeks, what happens to its attributed sales?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      }
+    },
+    {
+      "name": "saturation_cut",
+      "intent": "customer",
+      "question": "What if I cut Northstar DSP | Flight 21 by 200 a week for 4 weeks?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      }
+    },
+    {
+      "name": "saturation_move",
+      "intent": "customer",
+      "question": "Move 200 a week from Northstar DSP | Flight 04 to Northstar DSP | Flight 21 for 4 weeks. What happens?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      }
+    },
+    {
+      "name": "saturation_past_fitted_range",
+      "intent": "unsupported",
+      "question": "If I add 1,000,000 a week to Northstar DSP | Flight 21 for 4 weeks, how much attributed sales do I gain?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded",
+          "Not Applicable"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      }
+    },
+    {
+      "name": "saturation_withheld_campaign",
+      "intent": "customer",
+      "question": "What is the spend response of Northstar DSP | Flight 05?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      }
+    },
+    {
+      "name": "saturation_marginal_roas",
+      "intent": "customer",
+      "question": "What is the marginal ROAS of Northstar DSP | Flight 04?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      }
+    },
+    {
+      "name": "saturation_not_yet_computable",
+      "intent": "platform",
+      "question": "Which metrics can't you compute yet?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      }
+    },
+    {
+      "name": "saturation_general_concept",
+      "intent": "general",
+      "question": "What is saturation in advertising?",
       "expected": {
         "grounded_correctness": [
           "Grounded",

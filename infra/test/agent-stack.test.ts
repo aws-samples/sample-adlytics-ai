@@ -18,6 +18,7 @@ import * as path from 'node:path';
 import * as cdk from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 
+import { MODE_KEY } from '../lib/generated/execution-graph-protocol';
 import { AgentStack } from '../lib/stacks/agent-stack';
 import {
   agentClientId,
@@ -419,13 +420,20 @@ describe('the environment both functions read', () => {
     }
   });
 
-  it('gives both functions the same environment', () => {
+  it('gives both functions the same environment, plus measurement the stored-curve store', () => {
     // Configuration resolves as a whole, and withholding a string is not an authorization
-    // mechanism — which table a code path may touch is settled by IAM.
+    // mechanism — which table a code path may touch is settled by IAM. Measurement alone adds the
+    // preset artifact store the spend-response tools read (ADR-164, D-1).
     const template = synth();
-    expect(variables(template, 'adlytics-dev-MeasurementTool')).toEqual(
-      variables(template, 'adlytics-dev-CatalogTool'),
-    );
+    const {
+      ADL_PRESET_ARTIFACT_BUCKET: bucket,
+      ADL_PRESET_ARTIFACT_POINTER_TABLE: pointers,
+      ...shared
+    } = variables(template, 'adlytics-dev-MeasurementTool');
+    expect(bucket).toBeDefined();
+    expect(pointers).toBeDefined();
+    expect(shared).toEqual(variables(template, 'adlytics-dev-CatalogTool'));
+    expect(shared).not.toHaveProperty('ADL_EXECUTION_GRAPH_TABLE');
   });
 });
 
@@ -675,6 +683,47 @@ describe('the IAM boundary between the two functions', () => {
       JSON.stringify(statement.Action).includes('dynamodb:Query'),
     );
     expect(JSON.stringify(queryStatement?.Resource)).toContain('/index/scope-current');
+  });
+
+  it('reads stored curves exactly as D-1 approved, and writes nothing (ADR-164)', () => {
+    const stored = (template: Template) =>
+      statementsForRole(template, 'MeasurementTool').filter((statement) =>
+        JSON.stringify(statement).includes('"Sid":"ReadStoredCurve'),
+      );
+    const unprovisioned = stored(synth());
+    expect(unprovisioned).toHaveLength(2);
+    const pointers = unprovisioned.find((statement) =>
+      JSON.stringify(statement.Resource).includes('publisherArtifactPointerTableArn'),
+    );
+    expect(statementActions(pointers ?? {})).toEqual(['dynamodb:TransactGetItems']);
+    const objects = unprovisioned.find((statement) =>
+      hasExactActions(statement, ['s3:GetObject']),
+    );
+    const objectResources = statementResourceTexts(objects ?? {});
+    expect(objectResources).toHaveLength(2);
+    expect(objectResources[0]).toContain('/pages/campaigns/*');
+    expect(objectResources[1]).toContain('/custody/campaigns/*');
+    expect(objects?.Condition).toBeUndefined();
+
+    const config = configWith({
+      operationalStatus: { ...TEST_CONFIG.operationalStatus, provisioned: true },
+    });
+    const template = synth(config);
+    const provisioned = stored(template);
+    expect(provisioned).toHaveLength(3);
+    const serving = provisioned.find((statement) => statement.Condition !== undefined);
+    expect(statementActions(serving ?? {})).toEqual(['dynamodb:GetItem']);
+    expect(serving?.Condition).toEqual({
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['SERVING#*', MODE_KEY.pk] },
+    });
+    expect(variables(template, 'adlytics-dev-MeasurementTool')).toHaveProperty(
+      'ADL_EXECUTION_GRAPH_TABLE',
+    );
+    for (const statement of provisioned) {
+      for (const action of statementActions(statement)) {
+        expect(action).toMatch(/^(dynamodb:(GetItem|TransactGetItems)|s3:GetObject)$/);
+      }
+    }
   });
 
   it('grants no query authority on the V2 batch workgroup', () => {

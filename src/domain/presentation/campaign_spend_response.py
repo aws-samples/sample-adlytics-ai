@@ -227,7 +227,7 @@ def _readout_view(
         money(cast("float", readout.fitted_spend_max)),
         money(cast("float", readout.reference_spend)),
         ratio(cast("float", readout.average_roas)),
-        SpendResponseBand(ratio(band.p10), ratio(band.p50), ratio(band.p90)),
+        _ratio_band(band, policy),
         fitted_range_label(readout, policy),
     )
 

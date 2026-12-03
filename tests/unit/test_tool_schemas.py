@@ -37,6 +37,7 @@ from adapters.inbound.tool_handlers.schemas import (
     as_tool_definitions,
     contract_for,
 )
+from adapters.inbound.tool_handlers.spend_response import SpendResponseTool
 
 catalog_entrypoint = import_tool_entrypoint("adapters.inbound.tool_handlers.catalog_entrypoint")
 
@@ -142,6 +143,7 @@ class TestTheDeclarationMatchesTheHandler:
             {member.value for member in CatalogTool}
             | {member.value for member in MeasurementTool}
             | {member.value for member in ForecastTool}
+            | {member.value for member in SpendResponseTool}
         )
         declared = tuple(contract.name for contract in TOOL_CONTRACTS)
         assert set(declared) == implemented
@@ -151,6 +153,8 @@ class TestTheDeclarationMatchesTheHandler:
             "measurement_metric_by_grain",
             "measurement_compare_windows",
             "measurement_top_n",
+            "measurement_campaign_spend_response",
+            "measurement_simulate_spend_change",
             "forecast_list_asins",
             "forecast_query_asins",
             "forecast_summarize_asin",
@@ -263,7 +267,7 @@ class TestTheRenderedDefinitions:
         measurement = {
             name: definition["inputSchema"]
             for name, definition in rendered.items()
-            if name.startswith("measurement_")
+            if name in {member.value for member in MeasurementTool}
         }
         forbidden = {
             "metric_name",
@@ -298,6 +302,13 @@ class TestTheRenderedDefinitions:
             properties = set(schema["properties"])
             assert properties.isdisjoint(forbidden)
             assert required_semantic <= properties
+        # The spend-response tools take customer-visible campaign names, never a canonical key.
+        for tool in SpendResponseTool:
+            properties = set(rendered[tool.value]["inputSchema"]["properties"])
+            assert properties.isdisjoint(forbidden)
+            assert all(
+                "campaign" in name for name in properties - {"weekly_amount", "horizon_weeks"}
+            )
 
     def test_required_lists_only_fields_with_one_unambiguous_wire_shape(self) -> None:
         rendered = {d["name"]: d for d in as_tool_definitions()}

@@ -50,6 +50,7 @@ from domain.catalog.capability import (
     Metric,
     MetricCompatibilityMode,
     MetricKind,
+    ModelledMetric,
     RatioScale,
     WithinDelivery,
 )
@@ -835,6 +836,59 @@ def _deferred_metrics_from(value: object, *, where: str) -> tuple[DeferredMetric
     return tuple(deferred)
 
 
+_MODELLED_FIELDS = frozenset(
+    {
+        "metric_id",
+        "label",
+        "aliases",
+        "kind",
+        "unit",
+        "grain",
+        "basis",
+        "qualifiers",
+        "policy",
+        "served_by",
+    }
+)
+
+
+def _modelled_metrics_from(value: object, *, where: str) -> tuple[ModelledMetric, ...]:
+    """Read `modelled`: every field exact, no key missing or unknown (ADR-164)."""
+    if not isinstance(value, list):
+        raise CatalogError(f"{where}: modelled must be a list.")
+    modelled: list[ModelledMetric] = []
+    for index, raw_metric in enumerate(cast("list[object]", value)):
+        metric_where = f"{where}[{index}]"
+        metric = _as_mapping(raw_metric, where=metric_where)
+        if frozenset(metric) != _MODELLED_FIELDS:
+            raise CatalogError(f"{metric_where}: modelled metric has an invalid shape.")
+        try:
+            kind = MetricKind(_as_str(metric["kind"], key="kind", where=metric_where))
+            unit_kind = UnitKind(_as_str(metric["unit"], key="unit", where=metric_where))
+            basis = MeasurementBasis(_as_str(metric["basis"], key="basis", where=metric_where))
+        except ValueError as error:
+            raise CatalogError(
+                f"{metric_where}: modelled metric has an unknown kind, unit or basis."
+            ) from error
+        modelled.append(
+            ModelledMetric(
+                name=_as_str(metric["metric_id"], key="metric_id", where=metric_where),
+                label=_as_str(metric["label"], key="label", where=metric_where),
+                kind=kind,
+                unit_kind=unit_kind,
+                grain=_as_str(metric["grain"], key="grain", where=metric_where),
+                basis=basis,
+                qualifiers=_as_str_tuple(
+                    metric["qualifiers"], key="qualifiers", where=metric_where
+                ),
+                policy=_as_str(metric["policy"], key="policy", where=metric_where),
+                served_by=_as_str_tuple(metric["served_by"], key="served_by", where=metric_where),
+                aliases=_as_str_tuple(metric["aliases"], key="aliases", where=metric_where),
+            )
+        )
+    return tuple(modelled)
+
+
 CLOUDWATCH_UNITS = frozenset(
     {
         "Seconds",
@@ -991,11 +1045,12 @@ def load_catalog(root: Path) -> Catalog:
         "inventory_categories",
         "metrics",
         "deferred",
+        "modelled",
         "operational_metrics",
     }:
         raise CatalogError(
             f"{where}: expected version, axis_defaults, compatibility_defaults, units, "
-            "inventory_categories, metrics, deferred and operational_metrics."
+            "inventory_categories, metrics, deferred, modelled and operational_metrics."
         )
     # Validated so a malformed section fails here too, and never put into the Catalog: the
     # curation pipeline, tools and Context Engine must never see an operational counter.
@@ -1061,10 +1116,13 @@ def load_catalog(root: Path) -> Catalog:
         where,
     )
     deferred = _deferred_metrics_from(raw["deferred"], where=f"{where}: deferred")
+    modelled = _modelled_metrics_from(raw["modelled"], where=f"{where}: modelled")
     categories = _inventory_categories_from(
         raw["inventory_categories"], where=f"{where}: inventory_categories"
     )
-    declared = Catalog(metrics=metrics, deferred=deferred, inventory_categories=categories)
+    declared = Catalog(
+        metrics=metrics, deferred=deferred, inventory_categories=categories, modelled=modelled
+    )
     # ADR-106: the platforms each simple metric can come from, derived in the domain from the
     # contracts, source packs and media taxonomy. This adapter only loads the files.
     derived = derive_source_platforms(
@@ -1084,6 +1142,7 @@ def load_catalog(root: Path) -> Catalog:
         ),
         deferred=deferred,
         inventory_categories=categories,
+        modelled=modelled,
     )
 
 

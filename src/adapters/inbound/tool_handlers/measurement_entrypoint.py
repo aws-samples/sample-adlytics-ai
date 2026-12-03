@@ -26,12 +26,14 @@ documents why the distinction is a least-privilege boundary rather than a conven
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
 from aws_lambda_powertools import Logger
 
 from adapters.config import (
+    graph_consumer_settings,
     settings_without_client_secret,
     tool_caller_settings,
     tracing_settings,
@@ -39,8 +41,14 @@ from adapters.config import (
 from adapters.inbound.tool_handlers import gateway
 from adapters.inbound.tool_handlers.caller import CallerVerifier, kms_caller_verifier
 from adapters.inbound.tool_handlers.dimension_labels import DimensionLabelResolver
-from adapters.inbound.tool_handlers.measurement import MeasurementTooling, handle
+from adapters.inbound.tool_handlers.measurement import MeasurementTool, MeasurementTooling, handle
 from adapters.inbound.tool_handlers.measurement_dispatch import MeasurementDispatch
+from adapters.inbound.tool_handlers.spend_response import (
+    SpendResponseTool,
+    SpendResponseTooling,
+    SpendResponseToolRequest,
+)
+from adapters.inbound.tool_handlers.spend_response import handle as handle_spend_response
 from adapters.jobs.contract_validation.loader import load_contracts
 from adapters.outbound.athena.query import (
     INTERACTIVE_WAIT,
@@ -50,15 +58,27 @@ from adapters.outbound.athena.query import (
 )
 from adapters.outbound.catalog import MetricWindowDefaults, PageWindowCatalog
 from adapters.outbound.commerce_identity import load_commerce_identity_bridge
+from adapters.outbound.dynamodb.presentation_graph import DynamoPresentationGraphReader
+from adapters.outbound.dynamodb.preset_artifacts import DynamoPresetArtifactPointerStore
 from adapters.outbound.dynamodb.semantic_state import DynamoCurrentPublications
 from adapters.outbound.entity_catalog import CanonicalEntityCatalog, EntityCatalogTooling
 from adapters.outbound.media_taxonomy import load_media_taxonomy
 from adapters.outbound.metric_dictionary import load_catalog
 from adapters.outbound.publication_selection import PublicationSelector
+from adapters.outbound.s3.preset_artifacts import (
+    S3PresetArtifactBodyStore,
+    S3PresetArtifactCustodyStore,
+)
 from adapters.outbound.s3.semantic_storage import S3CanonicalAdapter
+from adapters.outbound.saturation_policy import POLICY_PATH as SPEND_RESPONSE_POLICY_PATH
+from adapters.outbound.saturation_policy import load_policy as load_spend_response_policy
 from adapters.outbound.segment_labels import CanonicalSegmentLabels
 from adapters.outbound.segment_roster import RosterReaders, SegmentRosterReader
 from adapters.outbound.source_pack import load_source_packs
+from adapters.outbound.spend_response_store import (
+    SpendResponseStore,
+    SpendResponseStoreDependencies,
+)
 from adapters.outbound.spend_roster import SpendRosterReader, ad_product_labels
 from adapters.outbound.telemetry.bootstrap import configure_tracing, flushes_traces
 from adapters.outbound.telemetry.reporting import (
@@ -78,11 +98,13 @@ from adapters.outbound.telemetry.reporting import (
 )
 from adapters.outbound.telemetry.tracing import (
     MEASUREMENT_GATEWAY,
+    Recording,
     span,
     tool_span,
     trace_boundary,
 )
 from adapters.producer.packs import load_query_packs
+from domain.narrative.shaped_response import ShapedResponse
 from domain.semantics.analytical_resolution import AuthorizedAnalyticalScope
 from domain.shared_kernel.errors import AdlyticsError, ValidationError
 
@@ -187,12 +209,60 @@ DISPATCH = MeasurementDispatch(
         CATALOG,
     ),
 )
+_GRAPH_TABLE = graph_consumer_settings().execution_graph_table
+SPEND_RESPONSE_POLICY = load_spend_response_policy(ROOT / SPEND_RESPONSE_POLICY_PATH).policy
+SPEND_RESPONSE = SpendResponseTooling(
+    entity_catalog=ENTITY_CATALOG,
+    scope=DEPLOYMENT_SCOPE,
+    # The page's own attested read of the Campaigns bake's curve shards, behind the same serving
+    # gate (ADR-164, D-1): read-only on the pointer table, the graph serving bindings and the
+    # Campaigns page's bodies and custody. Without that configuration every call is refused.
+    store=(
+        SpendResponseStore(
+            SpendResponseStoreDependencies(
+                DynamoPresetArtifactPointerStore(SETTINGS.preset_artifact_pointer_table),
+                S3PresetArtifactBodyStore(SETTINGS.preset_artifact_bucket),
+                S3PresetArtifactCustodyStore(SETTINGS.preset_artifact_bucket),
+                DynamoPresentationGraphReader(_GRAPH_TABLE) if _GRAPH_TABLE else None,
+                SPEND_RESPONSE_POLICY,
+                lambda: datetime.now(UTC),
+            )
+        )
+        if SETTINGS.preset_artifact_bucket and SETTINGS.preset_artifact_pointer_table
+        else None
+    ),
+    policy=SPEND_RESPONSE_POLICY,
+)
 LOGGER = Logger(service="adlytics-measurement")
 CALLER: CallerVerifier = kms_caller_verifier(tool_caller_settings())
 """Verifies every call's caller before anything else is read (ADR-077 §5).
 
 Attribution, not entitlement: `DEPLOYMENT_SCOPE` above still decides what may be read (ADR-054).
 """
+
+
+@dataclass(frozen=True, slots=True)
+class _ToolCall:
+    """One verified invocation, its resolved tool and the result reference it answers under."""
+
+    invocation: gateway.GatewayInvocation
+    tool: MeasurementTool | SpendResponseTool
+    correlation_id: str
+
+
+def _answer(call: _ToolCall, recording: Recording) -> ShapedResponse:
+    """Answer one resolved tool: a spend-response tool from stored curves, else by measurement."""
+    if isinstance(call.tool, SpendResponseTool):
+        recording.record(metric="saturation_marginal_return", grains="campaign")
+        return handle_spend_response(
+            SpendResponseToolRequest(
+                call.tool, call.invocation.arguments, DISPATCH.now(), call.correlation_id
+            ),
+            SPEND_RESPONSE,
+        )
+    request = DISPATCH.request_from(call.invocation, call.tool, call.correlation_id)
+    recording.record(metric=request.metric_name, grains=",".join(request.grains))
+    return handle(request, DISPATCH.tooling)
 
 
 def _handle(event: dict[str, Any], context: object) -> dict[str, Any]:
@@ -305,9 +375,9 @@ def _handle(event: dict[str, Any], context: object) -> dict[str, Any]:
             gateway_message_ref=invocation.gateway_message_ref,
         )
         try:
-            request = DISPATCH.request_from(invocation, selected_tool, response_correlation_id)
-            recording.record(metric=request.metric_name, grains=",".join(request.grains))
-            answer = handle(request, DISPATCH.tooling)
+            answer = _answer(
+                _ToolCall(invocation, selected_tool, response_correlation_id), recording
+            )
         except AdlyticsError as error:
             report_error(error, report)
             report_invocation(report, Outcome.REFUSED)

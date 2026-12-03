@@ -164,6 +164,12 @@ _DIRECT_QUESTIONS = {
         "Rank the top five products by retail_revenue_shipped in the United States marketplace on "
         "August 11, 2026."
     ),
+    "measurement_campaign_spend_response": (
+        "What is the next-dollar ROAS of Northstar DSP | Flight 04?"
+    ),
+    "measurement_simulate_spend_change": (
+        "Project adding 100 a week to Northstar DSP | Flight 21 for 4 weeks."
+    ),
     "forecast_list_asins": "List the products in the current demand forecast.",
     "forecast_query_asins": "Show the weekly ordered units forecast for B0FIXTUR01.",
     "forecast_summarize_asin": (

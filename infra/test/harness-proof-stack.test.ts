@@ -326,6 +326,8 @@ describe('HarnessStack', () => {
       '@adlytics/measurement___measurement_metric_by_grain',
       '@adlytics/measurement___measurement_compare_windows',
       '@adlytics/measurement___measurement_top_n',
+      '@adlytics/measurement___measurement_campaign_spend_response',
+      '@adlytics/measurement___measurement_simulate_spend_change',
       '@adlytics/forecast___forecast_list_asins',
       '@adlytics/forecast___forecast_query_asins',
       '@adlytics/forecast___forecast_summarize_asin',

@@ -16,7 +16,7 @@ from adapters.inbound.tool_handlers.measurement import (
 )
 from adapters.inbound.tool_handlers.schemas import contract_for
 from adapters.outbound.publication_selection import SELECTION_FAILED
-from domain.catalog.capability import Catalog, Metric
+from domain.catalog.capability import Catalog, Metric, RefusalReason
 from domain.measurement.comparison import RankOrder
 from domain.semantics.analytical_request import (
     AnalyticalCurrencyMode,
@@ -481,8 +481,27 @@ def _refuse_unresolved(
     context: SemanticMeasurementContext,
 ) -> None:
     """Refuse an unresolved request, as no data when its metric has published nothing."""
+    _raise_if_served_by_tool(candidate, context)
     _raise_if_nothing_published(candidate, context)
     _raise_unresolved(result)
+
+
+def _raise_if_served_by_tool(
+    candidate: CandidateAnalyticalRequest, context: SemanticMeasurementContext
+) -> None:
+    """Refuse a modelled metric `served_by_tool`, naming the tools that answer it (ADR-164)."""
+    refusal = context.catalog.refusal_for(candidate.metric_reference)
+    if refusal is None or refusal.reason is not RefusalReason.SERVED_BY_TOOL:
+        return
+    raise ValidationError(
+        code=gateway.BAD_INVOCATION,
+        description=refusal.to_error().user_visible_description,
+        context={
+            "field": "metric",
+            "outcome": RefusalReason.SERVED_BY_TOOL.value,
+            "tools": list(refusal.offer_instead),
+        },
+    )
 
 
 def _raise_if_nothing_published(
