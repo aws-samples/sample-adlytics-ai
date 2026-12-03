@@ -21,10 +21,15 @@ from domain.saturation.policy import SimulationRefusal, WithheldReason
 from domain.saturation.simulate import (
     SIMULATION_GRAIN,
     ChangeDirection,
+    MoveRecords,
+    MoveSide,
     SpendChangeRefusal,
     SpendChangeRequest,
     SpendChangeResult,
+    SpendMoveRequest,
+    SpendMoveResult,
     simulate,
+    simulate_move,
 )
 from domain.saturation.store import StoredCurve
 
@@ -134,3 +139,100 @@ def test_the_same_request_projects_the_same_figures() -> None:
 def test_an_invalid_amount_or_horizon_is_refused_at_the_request(amount: str, horizon: int) -> None:
     with pytest.raises(ValueError):
         SpendChangeRequest(ChangeDirection.ADD, Decimal(amount), horizon, POLICY.simulation)
+
+
+def _grouped(campaign: str, seed: int, group: int | None) -> StoredCurve:
+    fitted = fit_campaign(stepped_series(campaign=campaign, seed=seed), POLICY)
+    assert isinstance(fitted, StoredCurve)
+    return replace(fitted, evidence=replace(fitted.evidence, overlap_group=group))
+
+
+SOURCE = _grouped("campaign:a", 7, 0)
+"""Reference spend 800.98 in a fitted range of 589.86-1522.07: it can fall 211.12 a week."""
+TARGET = _grouped("campaign:b", 3, 1)
+"""Reference spend 801.44 in a fitted range of 593.90-1525.02: it can rise 723.58 a week."""
+
+
+def _move(amount: str, horizon: int = 4) -> SpendMoveRequest:
+    return SpendMoveRequest(Decimal(amount), horizon, POLICY.simulation)
+
+
+def _moved(request: SpendMoveRequest, source: StoredCurve = SOURCE) -> SpendMoveResult:
+    result = simulate_move(request, MoveRecords(source, TARGET), POLICY)
+    assert isinstance(result, SpendMoveResult), result
+    return result
+
+
+def test_a_move_inside_both_ranges_cuts_one_campaign_and_adds_the_same_to_the_other() -> None:
+    result = _moved(_move("100.50"))
+    assert (result.weekly_amount, result.moved, result.not_projected) == (100.5, 100.5, 0.0)
+    assert (result.currency, result.horizon_weeks) == ("USD", 4)
+    # Each line is exactly the one-campaign change of the amount moved.
+    assert result.cut == _result(_request(ChangeDirection.CUT, "100.50"), SOURCE)
+    assert result.add == _result(_request(ChangeDirection.ADD, "100.50"), TARGET)
+    assert result.net_spend_change == pytest.approx(0.0, abs=1e-9)
+    assert result.horizon_net_spend_change == pytest.approx(0.0, abs=1e-9)
+
+
+def test_a_move_past_what_the_source_can_cut_moves_only_that_and_states_the_rest() -> None:
+    result = _moved(_move("500", 8))
+    assert (result.moved, result.not_projected) == (211.12, 288.88)
+    assert result.cut.new_spend == 589.86
+    assert result.add.new_spend == pytest.approx(801.44 + 211.12)
+    assert len(result.cut.weeks) == len(result.add.weeks) == 8
+
+
+def test_a_move_past_what_the_target_can_add_moves_only_that() -> None:
+    high_source = replace(SOURCE, evidence=replace(SOURCE.evidence, reference_spend=1522.07))
+    result = _moved(_move("1000"), high_source)
+    assert (result.moved, result.not_projected) == (723.58, 276.42)
+    assert result.add.new_spend == 1525.02
+
+
+def test_a_move_from_the_lowest_fitted_week_is_outside_the_fitted_range() -> None:
+    at_bottom = replace(SOURCE, evidence=replace(SOURCE.evidence, reference_spend=589.86))
+    refusal = simulate_move(_move("10"), MoveRecords(at_bottom, TARGET), POLICY)
+    assert isinstance(refusal, SpendChangeRefusal)
+    assert refusal.code is SimulationRefusal.OUTSIDE_FITTED_RANGE
+
+
+@pytest.mark.parametrize(
+    ("source_group", "target_group", "refused"),
+    [
+        (2, 2, SimulationRefusal.PRODUCTS_OVERLAP),
+        (None, 1, SimulationRefusal.OVERLAP_UNVERIFIED),
+        (0, None, SimulationRefusal.OVERLAP_UNVERIFIED),
+    ],
+    ids=["same-group", "source-unread", "target-unread"],
+)
+def test_a_move_without_evidence_of_disjoint_products_is_refused(
+    source_group: int | None, target_group: int | None, refused: SimulationRefusal
+) -> None:
+    records = MoveRecords(
+        replace(SOURCE, evidence=replace(SOURCE.evidence, overlap_group=source_group)),
+        replace(TARGET, evidence=replace(TARGET.evidence, overlap_group=target_group)),
+    )
+    refusal = simulate_move(_move("10"), records, POLICY)
+    assert refusal == SpendChangeRefusal(refused, POLICY.refusal(refused).text, None)
+    assert "on its own can't stand in" in POLICY.refusal(refused).text
+
+
+def test_a_move_between_marketplaces_is_refused_before_the_products_check() -> None:
+    other = replace(TARGET, evidence=replace(TARGET.evidence, marketplace="UK", overlap_group=0))
+    refusal = simulate_move(_move("10"), MoveRecords(SOURCE, other), POLICY)
+    assert isinstance(refusal, SpendChangeRefusal)
+    assert refusal.code is SimulationRefusal.DIFFERENT_MARKETPLACE
+
+
+def test_a_withheld_campaign_refuses_the_move_and_names_its_side() -> None:
+    withheld = fit_campaign(stepped_series(b=1.0, campaign="campaign:c"), POLICY)
+    refusal = simulate_move(_move("10"), MoveRecords(SOURCE, withheld), POLICY)
+    text = POLICY.reason(WithheldReason.NO_BETTER_THAN_STRAIGHT_LINE)
+    assert refusal == SpendChangeRefusal(
+        WithheldReason.NO_BETTER_THAN_STRAIGHT_LINE, text.text, text.next_step, MoveSide.TO
+    )
+
+
+def test_a_move_names_two_campaigns_of_one_span() -> None:
+    with pytest.raises(ValueError, match="two different campaigns"):
+        MoveRecords(SOURCE, SOURCE)

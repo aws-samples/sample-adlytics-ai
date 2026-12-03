@@ -62,14 +62,18 @@ withheld_precedence:
   - code: range_not_reliable
     text: "The curve's range didn't hold up on held-out weeks, so it isn't shown."
     next_step: "Check back as more weeks settle."
-# A simulation that runs on a published curve but can't project the change asked for.
+# A simulation that runs on a published curve but can't project the change asked for. A move
+# between two campaigns runs only when they are in different attributed-product overlap groups
+# (ADR-164, D-4); its refusals say why projecting each campaign alone isn't a stand-in.
 refusals:
   outside_fitted_range:
     text: "This change is outside the weekly spend this campaign's curve was fitted on, so it isn't projected."
   products_overlap:
-    text: "These two campaigns share attributed products in the fitted weeks, so a move between them isn't projected: a change in one would also move the other's attributed sales."
+    text: "These two campaigns share attributed products in the fitted weeks, directly or through other campaigns, so a move between them isn't projected. A change in one moves the other's attributed sales, so projections for each campaign on its own can't stand in for it."
   overlap_unverified:
-    text: "Adlytics can't confirm from published data that these two campaigns share no attributed products, so a move between them isn't projected."
+    text: "Adlytics can't confirm from published data that these two campaigns share no attributed products, so a move between them isn't projected. Projections for each campaign on its own can't stand in for it."
+  different_marketplace:
+    text: "These two campaigns are in different marketplaces, so a move between them isn't projected."
 # Why no stored curve can be served; every page and chat path maps to exactly one of these.
 unavailable:
   read_refused:
@@ -110,6 +114,8 @@ labels:
   no_carryover: "No carryover between weeks is modelled, so each week shows the same projection"
   non_additive: "Weekly ranges don't add up to the horizon total's range"
   below_range_cut: "Cuts below the lowest fitted week aren't projected"
+  disjoint_products: "These two campaigns had no attributed products in common in the fitted weeks, directly or through other campaigns"
+  separate_lines: "Each campaign's change is on its own line; attributed sales aren't added across the two campaigns"
 serving:
   list_max: 20
   chat_variant: 30d

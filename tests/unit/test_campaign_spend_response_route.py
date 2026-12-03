@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: MIT-0
-"""The Campaigns spend-response route: readouts and one-campaign changes (ADR-164).
+"""The Campaigns spend-response route: readouts, one-campaign changes and moves (ADR-164).
 
 If the route answered for a capability it didn't redeem, another owner or session could read a
-campaign's curve; if it projected past the fitted spend range or answered when the store is
-unavailable, the page would show a figure no stored curve supports.
+campaign's curve; if it projected past the fitted spend range, answered when the store is
+unavailable, or moved spend between campaigns that may share attributed products, the page would
+show a figure no stored curve supports.
 """
 
 from __future__ import annotations
@@ -54,6 +55,7 @@ from domain.presentation.preset_artifacts import (
     canonical_preset_artifact_json,
 )
 from domain.saturation.fit import fit_estate
+from domain.saturation.overlap import with_overlap_groups
 from domain.saturation.weekly import CampaignWeeklySeries
 from domain.semantics.analytical_resolution import AuthorizedAnalyticalScope
 from domain.shared_kernel.errors import ErrorCode, ValidationError
@@ -81,7 +83,12 @@ def _series(index: int, campaign: str) -> CampaignWeeklySeries:
 
 @dataclass
 class _FittingFilterCompiler(FilterCompiler):
-    """The channel-filter estate, with a spend-response fit over its campaigns."""
+    """The channel-filter estate, with a spend-response fit over its campaigns.
+
+    `groups` names each campaign's overlap group by display name; None stores none.
+    """
+
+    groups: dict[str, int] | None = None
 
     def render_portfolio(
         self, request: CampaignArtifactRenderInput
@@ -90,14 +97,22 @@ class _FittingFilterCompiler(FilterCompiler):
         series = tuple(
             _series(index, item.campaign.value) for index, item in enumerate(request.selections)
         )
-        return replace(
-            rendered, spend_response=SpendResponseFit(SPAN, fit_estate(series, POLICY), None, "USD")
-        )
+        records = fit_estate(series, POLICY)
+        if self.groups is not None:
+            names = {
+                (item.selection.campaign.value, item.selection.marketplace.value): item.name
+                for item in ESTATE
+            }
+            groups = self.groups
+            records = with_overlap_groups(
+                records, {key: groups[name] for key, name in names.items()}
+            )
+        return replace(rendered, spend_response=SpendResponseFit(SPAN, records, None, "USD"))
 
 
-def _publication() -> PresetArtifactPublicationRequest:
+def _publication(groups: dict[str, int] | None = None) -> PresetArtifactPublicationRequest:
     """Bake the channel-filter estate with the spend-response policy set."""
-    return _bake(_FittingFilterCompiler(), spend_response=POLICY)
+    return _bake(_FittingFilterCompiler(groups=groups), spend_response=POLICY)
 
 
 @dataclass
@@ -133,8 +148,12 @@ class _Served:
         return _body(response)
 
 
-def _served(module: _PresentationModule, stores: PublishedStores | None = None) -> _Served:
-    request = _publication()
+def _served(
+    module: _PresentationModule,
+    stores: PublishedStores | None = None,
+    groups: dict[str, int] | None = None,
+) -> _Served:
+    request = _publication(groups)
     published = stores or PublishedStores(request)
     pages = RecordingPages(tokens=_TOKENS)
     now = [NOW]
@@ -240,35 +259,109 @@ def test_a_withheld_campaign_is_refused_with_its_reason_and_next_step(
     assert withheld["refusal"] == {
         "code": "too_few_settled_weeks",
         "next_step": "Check back as more weeks settle.",
+        "side": None,
         "text": "There aren't enough settled weeks with both spend and attributed sales to fit a "
         "curve.",
     }
     assert withheld["fitted_span"] == {"start": "2025-07-21", "end": "2026-07-19"}
 
 
-def test_a_move_between_two_campaigns_is_refused_before_any_read(
+DISJOINT = {
+    "Fictional DSP Prospecting": 0,
+    "Fictional DSP Retargeting": 1,
+    "Fictional SP Exact": 2,
+    "Fictional SB Launch": 3,
+}
+
+
+def _move_body(
+    references: tuple[str, str], amount: str = "10", horizon: int = 4
+) -> dict[str, object]:
+    source, target = references
+    return {
+        "move": {
+            "from_reference": source,
+            "to_reference": target,
+            "weekly_amount": amount,
+            "horizon_weeks": horizon,
+        }
+    }
+
+
+def test_a_move_between_disjoint_campaigns_shows_each_line_and_the_net_spend_only(
     presentation_module: _PresentationModule,  # noqa: F811
 ) -> None:
-    served = _served(presentation_module)
-    first, second = served.reference("Fictional SP Exact"), served.reference("Fictional SB Launch")
-    reads = len(served.stores.body_reads)
-    answer = served.answer(
-        {
-            "move": {
-                "from_reference": first,
-                "to_reference": second,
-                "weekly_amount": "10",
-                "horizon_weeks": 4,
-            }
-        }
+    served = _served(presentation_module, groups=DISJOINT)
+    source = served.reference("Fictional DSP Retargeting")
+    target = served.reference("Fictional SP Exact")
+    answer = served.answer(_move_body((source, target), "25.50", 8))
+    assert answer["outcome"] == "simulated" and answer["refusal"] is None
+    assert (answer["readout"], answer["change"]) == (None, None)
+    move = answer["move"]
+    assert (move["currency"], move["horizon_weeks"]) == ("USD", 8)
+    assert move["moved"] == {"display": "25.50", "value": "25.5"}
+    assert move["not_projected"] == {"display": "0.00", "value": "0.0"}
+    assert move["net_spend_change"] == {"display": "0.00", "value": "0.0"}
+    assert move["horizon_net_spend_change"] == {"display": "0.00", "value": "0.0"}
+    # Each line is that campaign's own one-campaign change; no sales total crosses them (Q2).
+    cut = served.answer(
+        {"move": {"from_reference": source, "weekly_amount": "25.50", "horizon_weeks": 8}}
     )
-    assert answer["outcome"] == "refused" and answer["refusal"]["code"] == "overlap_unverified"
-    assert answer["refusal"]["text"] == (
-        "Adlytics can't confirm from published data that these two campaigns share no "
-        "attributed products, so a move between them isn't projected."
+    add = served.answer(
+        {"move": {"to_reference": target, "weekly_amount": "25.50", "horizon_weeks": 8}}
     )
-    assert (answer["readout"], answer["change"], answer["fitted_span"]) == (None, None, None)
-    assert len(served.stores.body_reads) == reads
+    assert [line["side"] for line in move["lines"]] == ["from", "to"]
+    assert [line["signature"]["effective_name"] for line in move["lines"]] == [
+        "Fictional DSP Retargeting",
+        "Fictional SP Exact",
+    ]
+    assert [line["change"] for line in move["lines"]] == [cut["change"], add["change"]]
+    assert [line["readout"] for line in move["lines"]] == [cut["readout"], add["readout"]]
+    assert "sales_change" not in move
+    assert {"disjoint_products", "separate_lines", "non_additive"} <= {
+        label["name"] for label in answer["labels"]
+    }
+
+
+@pytest.mark.parametrize(
+    ("groups", "code"),
+    [
+        (DISJOINT | {"Fictional SP Exact": 1}, "products_overlap"),
+        (None, "overlap_unverified"),
+    ],
+    ids=["shared-products", "products-unread"],
+)
+def test_a_move_without_evidence_of_disjoint_products_is_refused_with_no_figure(
+    presentation_module: _PresentationModule,  # noqa: F811
+    groups: dict[str, int] | None,
+    code: str,
+) -> None:
+    served = _served(presentation_module, groups=groups)
+    body = _move_body(
+        (served.reference("Fictional DSP Retargeting"), served.reference("Fictional SP Exact"))
+    )
+    answer = served.answer(body)
+    assert answer["outcome"] == "refused" and answer["refusal"]["code"] == code
+    assert answer["refusal"]["side"] is None
+    assert "on its own can't stand in" in answer["refusal"]["text"]
+    assert (answer["readout"], answer["change"], answer["move"], answer["labels"]) == (
+        None,
+        None,
+        None,
+        [],
+    )
+    assert answer["fitted_span"] == {"start": "2025-07-21", "end": "2026-07-19"}
+
+
+def test_a_move_to_a_withheld_campaign_is_refused_with_that_campaigns_reason(
+    presentation_module: _PresentationModule,  # noqa: F811
+) -> None:
+    served = _served(presentation_module, groups=DISJOINT)
+    body = _move_body(
+        (served.reference("Fictional SP Exact"), served.reference("Fictional SB Launch"))
+    )
+    refusal = served.answer(body)["refusal"]
+    assert (refusal["code"], refusal["side"]) == ("too_few_settled_weeks", "to")
 
 
 def _tampered(body: PresetArtifactSiblingBody) -> PresetArtifactSiblingBody:
@@ -290,11 +383,13 @@ def test_an_unattested_curve_shard_is_a_refusal_with_text_and_no_figure(
         "freshness": None,
         "kind": "campaign_spend_response",
         "labels": [],
+        "move": None,
         "outcome": "refused",
         "readout": None,
         "refusal": {
             "code": "malformed",
             "next_step": "Check back after the next data refresh.",
+            "side": None,
             "text": "Spend response for this campaign couldn't be read safely, so nothing is "
             "shown.",
         },
@@ -344,6 +439,14 @@ def test_a_reference_redeems_only_for_its_owner_session_and_lifetime(
         {"move": {"weekly_amount": "10", "horizon_weeks": 4}},
         {"move": {"to_reference": "x", "weekly_amount": "10"}},
         {"move": {"to_reference": "x", "weekly_amount": "10", "horizon_weeks": 4, "why": 1}},
+        {
+            "move": {
+                "from_reference": _TOKENS[0],
+                "to_reference": _TOKENS[0],
+                "weekly_amount": "10",
+                "horizon_weeks": 4,
+            }
+        },
     ],
     ids=[
         "no-request",
@@ -353,6 +456,7 @@ def test_a_reference_redeems_only_for_its_owner_session_and_lifetime(
         "no-endpoint",
         "no-horizon",
         "unknown-move-field",
+        "same-reference-twice",
     ],
 )
 def test_a_request_outside_the_closed_grammar_is_refused(

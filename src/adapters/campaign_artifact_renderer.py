@@ -101,6 +101,7 @@ from domain.presentation.campaigns import (
 from domain.presentation.change import ChangeSemantics
 from domain.presentation.compared_metrics import presentation_change_semantics, presentation_labels
 from domain.saturation.fit import fit_estate
+from domain.saturation.overlap import OverlapGroupsValue, overlap_groups, with_overlap_groups
 from domain.saturation.policy import SpendResponsePolicy, Unavailable
 from domain.saturation.store import SpendResponseRecord
 from domain.saturation.weekly import (
@@ -285,8 +286,10 @@ class CampaignArtifactRenderer:
         The span is resolved before any read and read exactly. Too few span weeks reads
         nothing: every campaign is `too_few_settled_weeks`. A read with no bound publication,
         or one that fails acceptance, leaves every campaign `history_unavailable`; a read that
-        can't run at all is `read_refused`, and the portfolio is never refused for it. Returns
-        the fit and the publication identities the reads bound.
+        can't run at all is `read_refused`, and the portfolio is never refused for it. The
+        products read only sets each record's overlap group (D-4): when it fails acceptance no
+        record has one, so every move is unverified, and the curves are unchanged. Returns the
+        fit and the publication identities the reads bound.
         """
         population = tuple(
             (item.campaign.value, item.marketplace.value) for item in request.selections
@@ -324,10 +327,15 @@ class CampaignArtifactRenderer:
             )
         except ValidationError:
             return SpendResponseFit(span, (), unavailable=Unavailable.READ_REFUSED), ()
-        spend, sales = (slot.folded for slot in executed.slots)
+        spend, sales, products = (slot.folded for slot in executed.slots)
         if spend is None or sales is None:
             series = unavailable_series(population, span)
             return SpendResponseFit(span, fit_estate(series, policy)), _bound_identities(inspection)
+        groups = (
+            None
+            if products is None
+            else overlap_groups(cast("FoldResult[OverlapGroupsValue]", products), span)
+        )
         joined = join_weekly(
             WeeklyReads(
                 span,
@@ -339,7 +347,10 @@ class CampaignArtifactRenderer:
         )
         return (
             SpendResponseFit(
-                span, fit_estate(joined.series, policy), joined.freshness, joined.currency
+                span,
+                with_overlap_groups(fit_estate(joined.series, policy), groups),
+                joined.freshness,
+                joined.currency,
             ),
             _bound_identities(inspection),
         )

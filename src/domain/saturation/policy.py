@@ -32,6 +32,7 @@ class SimulationRefusal(StrEnum):
     OUTSIDE_FITTED_RANGE = "outside_fitted_range"
     PRODUCTS_OVERLAP = "products_overlap"
     OVERLAP_UNVERIFIED = "overlap_unverified"
+    DIFFERENT_MARKETPLACE = "different_marketplace"
 
 
 class Unavailable(StrEnum):
@@ -54,6 +55,8 @@ LABEL_NAMES: Final = (
     "no_carryover",
     "non_additive",
     "below_range_cut",
+    "disjoint_products",
+    "separate_lines",
 )
 FITTED_RANGE_FIELDS: Final = ("{min}", "{max}", "{n}", "{m}", "{start}", "{end}")
 QUANTILE_RULE: Final = "nearest_rank"

@@ -13,7 +13,7 @@ import math
 from array import array
 from dataclasses import dataclass
 from datetime import date, timedelta
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, Protocol
 
 from domain.measurement.folds import FOLD_UNDECLARED_CELL
 from domain.narrative.shaped_response import UnitKind
@@ -254,8 +254,21 @@ def unread_series(
     )
 
 
-def _currency(read: FoldResult[WeeklySumsValue], span: SpendResponseSpan) -> str | None:
-    """Return the read's currency when it passes acceptance, else None."""
+class GrainChecked(Protocol):
+    """A fold summary that says whether every row it saw was at its declared grain."""
+
+    @property
+    def grain_matched(self) -> bool:
+        """Whether every row was at the declared grain."""
+        ...
+
+
+def accepted_currency[T: GrainChecked](read: FoldResult[T], span: SpendResponseSpan) -> str | None:
+    """Return a span read's currency when it passes acceptance, else None.
+
+    Accepted only when untruncated, unsuppressed, ad-attributed, `FRESH` or `STALE`, at the
+    declared grain, in one currency, and covering exactly the span with no hole.
+    """
     metadata = read.metadata
     units = read.units
     accepted = (
@@ -288,8 +301,8 @@ def join_weekly(reads: WeeklyReads, policy: SpendResponsePolicy) -> WeeklyJoin:
     span = reads.span
     if span.weeks > policy.weeks.max_weeks:
         raise ValueError("a spend-response span cannot exceed weeks.max_weeks.")
-    spend_currency = _currency(reads.spend, span)
-    sales_currency = _currency(reads.sales, span)
+    spend_currency = accepted_currency(reads.spend, span)
+    sales_currency = accepted_currency(reads.sales, span)
     if spend_currency is None or spend_currency != sales_currency:
         return WeeklyJoin(unavailable_series(reads.population, span), False, None, None)
     stale = FreshnessStatus.STALE in {

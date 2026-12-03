@@ -69,6 +69,8 @@ def test_a_stored_curve_keeps_its_draws_and_residuals_as_float_arrays() -> None:
 
 
 def test_a_decoded_shard_reproduces_every_record_and_readout_exactly() -> None:
+    grouped = replace(CURVE, evidence=replace(CURVE.evidence, overlap_group=7))
+    assert _decoded((grouped,)) == (grouped,)
     decoded = _decoded((LINEAR, CURVE))
     assert decoded == (CURVE, LINEAR)
     assert [campaign_readout(record, POLICY) for record in decoded] == [
@@ -102,6 +104,8 @@ def _entry_with(**changes: object) -> dict[str, object]:
         pytest.param(_entry_with(extra=1), None, id="extra_entry_key"),
         pytest.param(_entry_with(b=0.123456789), None, id="unrounded"),
         pytest.param(_entry_with(usable_weeks=True), None, id="bool_count"),
+        pytest.param(_entry_with(overlap_group=-1), None, id="negative_group"),
+        pytest.param(_entry_with(overlap_group="1"), None, id="text_group"),
         pytest.param(_entry_with(outcome="maybe"), None, id="unknown_outcome"),
         pytest.param(_payload() | {"entries": cast("list[object]", [])}, None, id="empty"),
     ],

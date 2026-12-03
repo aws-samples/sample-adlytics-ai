@@ -69,7 +69,8 @@ class CurveEvidence:
     """What every record states, published or withheld: the weeks and spend it rests on.
 
     The usable-week figures are None when the campaign has no usable week. `currency` is None
-    only when its history couldn't be read.
+    only when its history couldn't be read. `overlap_group` is the campaign's attributed-product
+    overlap group (`domain.saturation.overlap`), None when the products read failed acceptance.
     """
 
     campaign: str
@@ -85,6 +86,7 @@ class CurveEvidence:
     reference_spend: float | None
     average_roas: float | None
     span_spend: float
+    overlap_group: int | None = None
 
     def __post_init__(self) -> None:
         if not self.campaign.strip() or not self.marketplace.strip():
@@ -109,6 +111,10 @@ class CurveEvidence:
             and not 0 < self.fitted_spend_min <= self.fitted_spend_max
         ):
             raise ValueError("fitted spend is a positive range and span spend nonnegative.")
+        if self.overlap_group is not None and (
+            isinstance(self.overlap_group, bool) or self.overlap_group < 0
+        ):
+            raise ValueError("an overlap group is a nonnegative whole number.")
 
     @property
     def key(self) -> CampaignKey:
@@ -236,6 +242,7 @@ _EVIDENCE_KEYS: Final = frozenset(
         "reference_spend",
         "average_roas",
         "span_spend",
+        "overlap_group",
         "outcome",
     }
 )
@@ -275,6 +282,7 @@ def record_payload(record: SpendResponseRecord) -> dict[str, object]:
         "reference_spend": evidence.reference_spend,
         "average_roas": evidence.average_roas,
         "span_spend": evidence.span_spend,
+        "overlap_group": evidence.overlap_group,
     }
     if isinstance(record, Withheld):
         return {**payload, "outcome": "withheld", "reason": record.reason.value}
@@ -386,6 +394,11 @@ def record_from_payload(value: object, digits: int, key: CampaignKey) -> SpendRe
         reference_spend=_maybe_number(item["reference_spend"], "reference_spend"),
         average_roas=_maybe_number(item["average_roas"], "average_roas"),
         span_spend=_number(item["span_spend"], "span_spend"),
+        overlap_group=(
+            None
+            if item["overlap_group"] is None
+            else _count(item["overlap_group"], "overlap_group")
+        ),
     )
     if outcome == "withheld":
         decoded: SpendResponseRecord = Withheld(

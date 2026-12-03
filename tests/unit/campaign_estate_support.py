@@ -154,6 +154,10 @@ class EstateQueries:
     )
     """Campaigns whose spend-response reads (a window past 31 days) follow a weekly series: each
     day is a seventh of its week. Every other campaign has no row on such a read (ADR-164)."""
+    products: Mapping[tuple[str, str], tuple[str, ...]] = field(
+        default_factory=dict[tuple[str, str], tuple[str, ...]]
+    )
+    """Each campaign's attributed products on the spend-response products read (D-4)."""
 
     def rows(self, plan: QueryPlan) -> tuple[QueryRow, ...]:
         """Every row the plan's read returns: one per campaign (and day, for a daily read)."""
@@ -208,6 +212,9 @@ class EstateQueries:
         """Yield a spend-response read's daily rows from each declared weekly series."""
         if plan.metric.name not in SPEND_RESPONSE_METRICS:
             raise AssertionError(f"no Campaigns read spans {plan.window.days} days: {plan}")
+        if "amazon_asin" in plan.group_by:
+            yield from self._products_stream(plan)
+            return
         for (campaign, marketplace), series in self.weekly.items():
             sums = series.spend if plan.metric.name == "ad_spend" else series.sales
             for offset in range(plan.window.days):
@@ -223,6 +230,23 @@ class EstateQueries:
                 for column in plan.carried_columns:
                     row[column] = "USD" if column == CURRENCY_COLUMN else f"{column}-value"
                 row[measure_alias(0)] = (Decimal(repr(sums[week])) / 7).quantize(_FOUR_PLACES)
+                if plan.suppression_columns:
+                    row[withheld_alias(0)] = 0
+                    row[withheld_rows_alias(0)] = 0
+                yield row
+
+    def _products_stream(self, plan: QueryPlan) -> Iterator[QueryRow]:
+        """Yield the products read's rows: one per campaign and attributed product."""
+        for (campaign, marketplace), products in self.products.items():
+            for product in products:
+                row: dict[str, str | int | Decimal | None] = {
+                    "campaign_key": campaign,
+                    "marketplace_key": marketplace,
+                    "amazon_asin": product,
+                }
+                for column in plan.carried_columns:
+                    row[column] = "USD" if column == CURRENCY_COLUMN else f"{column}-value"
+                row[measure_alias(0)] = Decimal("12.5000")
                 if plan.suppression_columns:
                     row[withheld_alias(0)] = 0
                     row[withheld_rows_alias(0)] = 0

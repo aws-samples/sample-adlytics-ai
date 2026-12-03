@@ -577,6 +577,9 @@ tiers:
     - unit: src/domain/saturation/fit.py
       tests:
       - tests/unit/test_saturation_fit.py
+    - unit: src/domain/saturation/overlap.py
+      tests:
+      - tests/unit/test_saturation_overlap.py
     - unit: src/domain/saturation/policy.py
       tests:
       - tests/unit/test_saturation_policy.py

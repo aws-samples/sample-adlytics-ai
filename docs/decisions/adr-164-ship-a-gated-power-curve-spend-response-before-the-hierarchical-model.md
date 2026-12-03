@@ -42,9 +42,9 @@ as the demand forecast does ([ADR-157](adr-157-show-chronos-2-only-where-it-beat
    clipped to the fitted range and the rest is stated as not projected; cuts below the lowest
    fitted week aren't projected. Weekly entries for 4 or 8 weeks show the same one-week projection
    because no carryover is modelled (Q6); the horizon total's range isn't the sum of the weekly
-   ranges. A move between two campaigns runs only when their attributed ASIN sets in the fitted
-   span are disjoint (D-4); otherwise it is refused, and each ad type's change shows on its own
-   line with a net spend total, never a combined sales total (Q2).
+   ranges. A move between two campaigns runs only when they are in different attributed-product
+   overlap groups (D-4, item 10); otherwise it is refused, and each campaign's change shows on its
+   own line with a net spend total, never a combined sales total (Q2).
 6. **Labels.** Every figure is labelled attributed, not incremental; a projection; its range; and
    the spend range and weeks it was fitted on.
 7. **Served block and curve shards (render format 15).** Each Campaigns filter body carries a
@@ -71,11 +71,30 @@ as the demand forecast does ([ADR-157](adr-157-show-chronos-2-only-where-it-beat
    page refuses. A withheld campaign, a change outside the fitted range and every unavailable
    store (`read_refused`, `store_unavailable`, `not_baked`, `revision_changed`, `not_in_bake`,
    `malformed`) answer 200 `refused` with the policy's text and next step and no figure; a
-   `malformed` read is also logged as a warning. Until a source can show two campaigns share no
-   attributed products, a two-endpoint move is refused (`overlap_unverified`) before any read.
+   `malformed` read is also logged as a warning. A `move` with both endpoints redeems both row
+   capabilities, which must name one Campaigns variant and revision (else `revision_changed`).
+10. **Two-campaign moves (D-4).** The bake reads attributed sales at `(campaign, product,
+    marketplace)` over exactly the span, under the weekly reads' acceptance, and joins campaigns
+    that share an attributed product into overlap groups (connected: linked directly or through
+    other campaigns, ADR-093's cluster, Q5). Each stored record carries its group, or none when
+    that read failed, so a failed read never changes a curve. A move runs only between two
+    published curves in one marketplace and different groups; otherwise it is refused, in order,
+    with the withheld campaign's reason and side, `different_marketplace`, `overlap_unverified`
+    (no group) or `products_overlap` (one group). It moves one common amount, the asked amount
+    limited by how far the source can fall and the target can rise inside their fitted ranges,
+    and states the rest once as not projected. The answer shows each campaign's own readout and
+    one-campaign change, the net spend change, and no attributed-sales total across them (Q2).
+    Refusal text says single-campaign projections can't stand in for a move. A group is stricter
+    than pairwise disjointness: two campaigns with no common product but linked through a third
+    are refused. It is chosen because it is ADR-093's cluster rule the owner approved in Q5, and
+    one number per record fits a curve shard where per-campaign ASIN lists would not.
 
 ## Consequences
 
 - Coverage needs spend variation: campaigns run at one steady spend are withheld, honestly.
 - One refused or partial read withholds every campaign of that bake as `history_unavailable`.
+- One refused, partial or overflowing products read (more than `BAKE_MAX_ROWS` distinct
+  products) leaves every move unverified; one-campaign changes are unaffected. Every product row
+  the read returns counts, a zero included, so a conversion-side (halo) ASIN row can join two
+  campaigns; how many moves this refuses on customer data is unmeasured until one lands (Q4).
 - Range accuracy is proven on synthetic dev data only until a customer lands data (Q4).

@@ -4,7 +4,8 @@
 If the bake read outside the span, it would fit weeks that can still restate. If a failed read
 refused the portfolio, Campaigns would lose its page for a secondary readout. A curve shard
 whose custody rows didn't name its entries in order would serve one campaign's curve as
-another's.
+another's. If a failed products read still stored overlap groups, a move would run between
+campaigns with no evidence their attributed products are disjoint.
 """
 
 from __future__ import annotations
@@ -82,12 +83,26 @@ def _render(
 
 
 def _long_folds(queries: EstateQueries) -> list[str]:
-    return [item for item in queries.statements if item.startswith("fold:")][-2:]
+    return [item for item in queries.statements if item.startswith("fold:")][-3:]
+
+
+def _keys(*indices: int) -> tuple[tuple[str, str], ...]:
+    return tuple(
+        (SELECTIONS[index].campaign.value, SELECTIONS[index].marketplace.value) for index in indices
+    )
+
+
+PRODUCTS = dict(
+    zip(_keys(0, 1, 2), (("B0SHARED",), ("B0SHARED", "B0OTHER"), ("B0ALONE",)), strict=True)
+)
+"""Campaigns 0 and 1 share a product; campaign 2's is its own; 3 and 4 attribute none."""
 
 
 def test_the_bake_fits_every_campaign_once_over_the_span_read_from_coverage() -> None:
     shaped = _shaped(0)
-    queries = EstateQueries(SELECTIONS, weekly={(shaped.campaign, shaped.marketplace): shaped})
+    queries = EstateQueries(
+        SELECTIONS, weekly={(shaped.campaign, shaped.marketplace): shaped}, products=PRODUCTS
+    )
     rendered = _render(queries)
     fit = rendered.spend_response
     assert fit is not None and fit.span == SPAN and fit.unavailable is None
@@ -102,7 +117,14 @@ def test_the_bake_fits_every_campaign_once_over_the_span_read_from_coverage() ->
     assert {record.reason for record in others if not isinstance(record, StoredCurve)} == {
         WithheldReason.TOO_FEW_SETTLED_WEEKS
     }
-    assert _long_folds(queries) == ["fold:ad_spend", "fold:attributed_revenue_14d"]
+    assert _long_folds(queries) == [
+        "fold:ad_spend",
+        "fold:attributed_revenue_14d",
+        "fold:attributed_revenue_14d",
+    ]
+    groups = [record.evidence.overlap_group for record in fit.records]
+    assert groups[0] == groups[1]
+    assert len({groups[0], *groups[2:]}) == 4 and None not in groups
     assert rendered.portfolio is not None
     # The reads' publications join the revision's identities.
     without = renderer(EstateQueries(SELECTIONS)).render_portfolio(render_input(SELECTIONS))
@@ -160,6 +182,31 @@ def test_spend_reads_with_no_publication_withhold_every_campaign_and_keep_the_po
     assert {getattr(record, "reason", None) for record in rendered.spend_response.records} == {
         WithheldReason.HISTORY_UNAVAILABLE
     }
+
+
+@dataclass
+class _ProductsReadAbsent(StubPublications):
+    """Bind every read except the spend-response products read."""
+
+    def inspect(
+        self, request: PresentationEvidenceInspectionRequest
+    ) -> PresentationEvidenceInspectionResult:
+        absent = frozenset(
+            index for index, item in enumerate(request.plans) if "amazon_asin" in item.plan.group_by
+        )
+        return StubPublications.inspect(replace(self, inspection_absent_indices=absent), request)
+
+
+def test_a_products_read_with_no_publication_stores_no_group_and_keeps_the_curves() -> None:
+    shaped = _shaped(0)
+    queries = EstateQueries(
+        SELECTIONS, weekly={(shaped.campaign, shaped.marketplace): shaped}, products=PRODUCTS
+    )
+    fit = _render(queries, _ProductsReadAbsent()).spend_response
+    assert fit is not None
+    published = fit.records[0]
+    assert isinstance(published, StoredCurve) and abs(published.b - 0.6) < 0.05
+    assert {record.evidence.overlap_group for record in fit.records} == {None}
 
 
 def test_spend_reads_that_cannot_run_are_read_refused_and_keep_the_portfolio() -> None:
@@ -255,7 +302,7 @@ def test_a_fit_with_no_record_bakes_an_unavailable_block_and_no_curve_shard() ->
 _POLICY_AT_FORMAT = (
     15,
     # pragma: allowlist nextline secret (A-ENTROPY-IDENTIFIER-001)
-    "0c9f4db60e61427fb6f09ca5cb951481b6a3c40552d13cac0a9a78144c1a74b6",
+    "657e7267f9d2cc02fec0cec26e596214cb88610712d6463812aa986cadb62c6d",
 )
 """The render format and the policy file's SHA-256 it bakes curves with (review finding 15)."""
 

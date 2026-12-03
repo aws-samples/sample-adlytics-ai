@@ -31,6 +31,7 @@ from domain.presentation.campaign_attribution import (
     SafeCampaignDisplaySignature,
 )
 from domain.presentation.campaign_portfolio import DSP_CHANNEL_KEY, CampaignPortfolioSort
+from domain.saturation.overlap import AttributedProductOverlap
 from domain.saturation.weekly import SpendResponseSpan, WeeklySums
 from domain.semantics.analytical_resolution import AuthorizedAnalyticalScope
 from domain.semantics.identity import CampaignKey, ChannelKey, MarketplaceKey
@@ -55,6 +56,9 @@ DSP_QUALITY_NOT_MEASURED_FOR_CHANNEL = "dsp_quality_not_measured_for_channel"
 CAMPAIGN_IDENTITY_COLUMNS = ("campaign_key", "marketplace_key")
 """The columns a campaign-grain figure is keyed by: one campaign in one marketplace."""
 SPEND_RESPONSE_METRICS = ("ad_spend", "attributed_revenue_14d")
+SPEND_RESPONSE_PRODUCT_METRIC = "attributed_revenue_14d"
+"""Read at `(campaign, product, marketplace)` for the overlap groups a move needs (D-4)."""
+PRODUCT_COLUMN = "amazon_asin"
 """The two daily reads a spend-response fit folds into week sums: spend, then sales (ADR-164)."""
 _RESTATEMENT_PROBE_DAYS = 7
 
@@ -271,10 +275,13 @@ class CampaignArtifactMeasurementService:
     def spend_response_batch(
         self, span: SpendResponseSpan, among: frozenset[tuple[str, str]], per_key_slots: int
     ) -> PreparedMeasurementBatch:
-        """Prepare the bake's two spend-response reads over exactly the span (ADR-164).
+        """Prepare the bake's three spend-response reads over exactly the span (ADR-164).
 
-        Each reads its metric daily at `(date, campaign, marketplace)` with no row limit and
-        folds every day into its campaign's week sum (`WeeklySums`), among the population only.
+        The first two read their metric daily at `(date, campaign, marketplace)` with no row
+        limit and fold every day into its campaign's week sum (`WeeklySums`). The third reads
+        attributed sales at `(campaign, product, marketplace)` and folds it into overlap groups
+        (`AttributedProductOverlap`, D-4), holding at most `BAKE_MAX_ROWS` products. All three
+        keep the population only.
         """
 
         def weekly() -> WeeklySums:
@@ -286,10 +293,28 @@ class CampaignArtifactMeasurementService:
                 per_key_slots=per_key_slots,
             )
 
+        def overlap() -> AttributedProductOverlap:
+            return AttributedProductOverlap(
+                among,
+                key_columns=CAMPAIGN_IDENTITY_COLUMNS,
+                product_column=PRODUCT_COLUMN,
+                max_kept=BAKE_MAX_ROWS,
+            )
+
         return self._prepare(
-            tuple(
-                self._breakdown(metric, span.window, ("date", "campaign", "marketplace"), weekly)
-                for metric in SPEND_RESPONSE_METRICS
+            (
+                *(
+                    self._breakdown(
+                        metric, span.window, ("date", "campaign", "marketplace"), weekly
+                    )
+                    for metric in SPEND_RESPONSE_METRICS
+                ),
+                self._breakdown(
+                    SPEND_RESPONSE_PRODUCT_METRIC,
+                    span.window,
+                    ("campaign", "product", "marketplace"),
+                    overlap,
+                ),
             ),
             "Campaign spend response",
         )

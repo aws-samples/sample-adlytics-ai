@@ -300,9 +300,11 @@ from domain.presentation.campaign_portfolio import (
     reduce_campaign_portfolio,
 )
 from domain.presentation.campaign_spend_response import (
+    CampaignSpendResponseBlock,
+    MoveAnswerRequest,
     SpendResponseAnswer,
     StoredAnswerRequest,
-    pair_refused_answer,
+    moved_answer,
     spend_response_answer_payload,
     stored_answer,
     unavailable_answer,
@@ -548,7 +550,12 @@ from domain.presentation.temporal_v2 import (
 )
 from domain.saturation.policy import SpendResponsePolicy, Unavailable
 from domain.saturation.readout import BlockStatus
-from domain.saturation.simulate import ChangeDirection, SpendChangeRequest
+from domain.saturation.simulate import (
+    ChangeDirection,
+    MoveRecords,
+    SpendChangeRequest,
+    SpendMoveRequest,
+)
 from domain.semantics.analytical_resolution import (
     AuthorizedAnalyticalScope,
     EntityAlias,
@@ -621,6 +628,7 @@ from ports.outbound.spend_response import (
     SpendResponseReadPort,
     StoredCurveRequest,
     StoredCurveResult,
+    StoredCurveUnavailable,
 )
 
 __all__ = ["PresentationRuntime", "handle", "handler"]
@@ -8225,28 +8233,46 @@ _MOVE_FIELDS = _MOVE_ENDPOINTS | {"weekly_amount", "horizon_weeks"}
 
 @dataclass(frozen=True, slots=True)
 class _SpendResponseInput:
-    """One spend-response request: a readout, a one-campaign change, or a two-campaign move."""
+    """One spend-response request: a readout, a one-campaign change, or a two-campaign move.
+
+    For a move, `reference` is the campaign spend moves from and `target` the one it moves to.
+    """
 
     session_id: str
-    reference: PageContextReference | None
+    reference: PageContextReference
     change: SpendChangeRequest | None = None
-    pair: bool = False
+    target: PageContextReference | None = None
+    move: SpendMoveRequest | None = None
 
 
 def _spend_response_invalid() -> ValidationError:
     return ValidationError(PRESENTATION_REFUSED, "The presentation request fields are invalid.")
 
 
-def _spend_change(move: dict[str, object], policy: SpendResponsePolicy) -> SpendChangeRequest:
-    """Validate the weekly amount and horizon; `from` alone is a cut, `to` alone an add."""
+def _amount_and_horizon(move: dict[str, object]) -> tuple[Decimal, int]:
     amount, horizon = move["weekly_amount"], move["horizon_weeks"]
     if not isinstance(amount, str) or not _WEEKLY_AMOUNT.fullmatch(amount):
         raise ValidationError(PRESENTATION_REFUSED, "The weekly amount is invalid.")
     if isinstance(horizon, bool) or not isinstance(horizon, int):
         raise ValidationError(PRESENTATION_REFUSED, "The horizon is invalid.")
+    return Decimal(amount), horizon
+
+
+def _spend_change(move: dict[str, object], policy: SpendResponsePolicy) -> SpendChangeRequest:
+    """Validate the weekly amount and horizon; `from` alone is a cut, `to` alone an add."""
+    amount, horizon = _amount_and_horizon(move)
     direction = ChangeDirection.CUT if "from_reference" in move else ChangeDirection.ADD
     try:
-        return SpendChangeRequest(direction, Decimal(amount), horizon, policy.simulation)
+        return SpendChangeRequest(direction, amount, horizon, policy.simulation)
+    except ValueError:
+        raise ValidationError(PRESENTATION_REFUSED, "The spend change is invalid.") from None
+
+
+def _spend_move(move: dict[str, object], policy: SpendResponsePolicy) -> SpendMoveRequest:
+    """Validate a two-campaign move's weekly amount and horizon."""
+    amount, horizon = _amount_and_horizon(move)
+    try:
+        return SpendMoveRequest(amount, horizon, policy.simulation)
     except ValueError:
         raise ValidationError(PRESENTATION_REFUSED, "The spend change is invalid.") from None
 
@@ -8272,10 +8298,14 @@ def _spend_response_request(
     if set(move) - _MOVE_FIELDS or {"weekly_amount", "horizon_weeks"} - set(move) or not endpoints:
         raise _spend_response_invalid()
     references = tuple(_selection_reference(move[name]) for name in endpoints)
-    change = _spend_change(move, policy)
     if len(references) == 2:  # noqa: PLR2004 -- a move names its two endpoints
-        return _SpendResponseInput(session_id, None, change, pair=True)
-    return _SpendResponseInput(session_id, references[0], change)
+        source, target = references
+        if source == target:
+            raise _spend_response_invalid()
+        return _SpendResponseInput(
+            session_id, source, target=target, move=_spend_move(move, policy)
+        )
+    return _SpendResponseInput(session_id, references[0], _spend_change(move, policy))
 
 
 def _report_spend_response_unavailable(reason: Unavailable) -> None:
@@ -8293,23 +8323,31 @@ def _report_spend_response_unavailable(reason: Unavailable) -> None:
     )
 
 
-def _stored_spend_response(
+@dataclass(frozen=True, slots=True)
+class _RedeemedBlock:
+    """A redeemed row capability and its parent's spend response block, if the bake made one."""
+
+    selected: _ValidatedCampaignCapability
+    block: CampaignSpendResponseBlock | None
+
+
+def _spend_response_execution(
     owner: str, request: _SpendResponseInput, runtime: PresentationRuntime
-) -> SpendResponseAnswer:
-    """Redeem the row capability, then answer from its bake revision's stored record."""
-    policy, store = runtime.spend_response_policy, runtime.spend_response
-    if policy is None or store is None or request.reference is None:
-        raise RuntimeError("spend response runtime is unavailable.")
-    selected = _validated_campaign_capability(
-        _AnalyticalExecution(
-            owner,
-            CAMPAIGN_DETAIL_PATH,
-            _AnalyticalPresentationInput(
-                session_id=request.session_id, selection_reference=request.reference
-            ),
-            runtime,
-        )
+) -> _AnalyticalExecution:
+    """Return the campaign detail redemption of the request's first row capability."""
+    return _AnalyticalExecution(
+        owner,
+        CAMPAIGN_DETAIL_PATH,
+        _AnalyticalPresentationInput(
+            session_id=request.session_id, selection_reference=request.reference
+        ),
+        runtime,
     )
+
+
+def _redeemed_block(execution: _AnalyticalExecution) -> _RedeemedBlock:
+    """Redeem one row capability with the campaign detail checks, and read its parent block."""
+    selected = _validated_campaign_capability(execution)
     parent = selected.parent.artifact
     try:
         block = (
@@ -8319,27 +8357,103 @@ def _stored_spend_response(
         )
     except TypeError, ValueError:
         raise malformed_artifact() from None
+    return _RedeemedBlock(selected, block)
+
+
+def _block_unavailable(block: CampaignSpendResponseBlock | None) -> Unavailable | None:
     if block is None:
-        reason = Unavailable.NOT_BAKED
-    elif block.status is BlockStatus.UNAVAILABLE:
-        reason = block.unavailable_reason or Unavailable.STORE_UNAVAILABLE
-    else:
-        capability = selected.capability
-        stored = store.curve(
-            StoredCurveRequest(
-                capability.campaign.value,
-                capability.marketplace.value,
-                block.variant,
-                block.revision,
-            )
+        return Unavailable.NOT_BAKED
+    if block.status is BlockStatus.UNAVAILABLE:
+        return block.unavailable_reason or Unavailable.STORE_UNAVAILABLE
+    return None
+
+
+def _stored_curve(
+    redeemed: _RedeemedBlock, block: CampaignSpendResponseBlock, store: SpendResponseReadPort
+) -> StoredCurveResult | StoredCurveUnavailable:
+    capability = redeemed.selected.capability
+    return store.curve(
+        StoredCurveRequest(
+            capability.campaign.value, capability.marketplace.value, block.variant, block.revision
         )
+    )
+
+
+def _stored_spend_response(
+    owner: str, request: _SpendResponseInput, runtime: PresentationRuntime
+) -> SpendResponseAnswer:
+    """Redeem the row capability, then answer from its bake revision's stored record."""
+    policy, store = runtime.spend_response_policy, runtime.spend_response
+    if policy is None or store is None:
+        raise RuntimeError("spend response runtime is unavailable.")
+    redeemed = _redeemed_block(_spend_response_execution(owner, request, runtime))
+    block = redeemed.block
+    reason = _block_unavailable(block)
+    if reason is None and block is not None:
+        stored = _stored_curve(redeemed, block, store)
         if isinstance(stored, StoredCurveResult):
             return stored_answer(
                 StoredAnswerRequest(
-                    stored.record, selected.signature, stored.freshness, policy, request.change
+                    stored.record,
+                    redeemed.selected.signature,
+                    stored.freshness,
+                    policy,
+                    request.change,
                 )
             )
         reason = stored.reason
+    if reason is None:  # pragma: no cover -- a block is either available or names its reason
+        raise AssertionError("an unanswered spend response names its reason.")
+    _report_spend_response_unavailable(reason)
+    return unavailable_answer(reason, policy)
+
+
+def _moved_spend_response(
+    owner: str, request: _SpendResponseInput, runtime: PresentationRuntime
+) -> SpendResponseAnswer:
+    """Redeem both row capabilities, then answer the move from one bake revision's records.
+
+    Both rows must name one Campaigns variant and revision, else the page has moved on
+    (`revision_changed`). Two references to one campaign are not a move.
+    """
+    policy, store, move = runtime.spend_response_policy, runtime.spend_response, request.move
+    if policy is None or store is None or move is None or request.target is None:
+        raise RuntimeError("spend response runtime is unavailable.")
+    execution = _spend_response_execution(owner, request, runtime)
+    source = _redeemed_block(execution)
+    target = _redeemed_block(
+        replace(execution, request=replace(execution.request, selection_reference=request.target))
+    )
+    first, second = source.selected.capability, target.selected.capability
+    if (first.campaign, first.marketplace) == (second.campaign, second.marketplace):
+        raise _spend_response_invalid()
+    reason = _block_unavailable(source.block) or _block_unavailable(target.block)
+    if reason is None and source.block is not None and target.block is not None:
+        blocks = (source.block, target.block)
+        if len({(block.variant, block.revision) for block in blocks}) != 1:
+            reason = Unavailable.REVISION_CHANGED
+        else:
+            reads = (
+                _stored_curve(source, source.block, store),
+                _stored_curve(target, target.block, store),
+            )
+            unavailable = [read for read in reads if isinstance(read, StoredCurveUnavailable)]
+            if unavailable:
+                reason = unavailable[0].reason
+            else:
+                stored = cast("tuple[StoredCurveResult, StoredCurveResult]", reads)
+                return moved_answer(
+                    MoveAnswerRequest(
+                        MoveRecords(stored[0].record, stored[1].record),
+                        source.selected.signature,
+                        target.selected.signature,
+                        stored[0].freshness,
+                        policy,
+                        move,
+                    )
+                )
+    if reason is None:  # pragma: no cover -- a block is either available or names its reason
+        raise AssertionError("an unanswered spend response names its reason.")
     _report_spend_response_unavailable(reason)
     return unavailable_answer(reason, policy)
 
@@ -8347,19 +8461,19 @@ def _stored_spend_response(
 def _campaign_spend_response(
     event: dict[str, Any], owner: str, runtime: PresentationRuntime
 ) -> dict[str, Any]:
-    """Serve one campaign's stored spend response (ADR-164); nothing is refit or read live.
+    """Serve one campaign's stored spend response, or a move between two (ADR-164).
 
-    A move between two campaigns is refused before any redemption: no governed source rules
-    out shared attributed products (decisions D-4). Every unavailable store is a 200 refusal
-    with the policy's text and no figure (review finding 3).
+    Nothing is refit or read live. A move runs only between campaigns of different
+    attributed-product overlap groups (D-4). Every unavailable store is a 200 refusal with the
+    policy's text and no figure (review finding 3).
     """
     policy = runtime.spend_response_policy
     if policy is None:
         raise RuntimeError("spend response policy is unavailable.")
     request = _spend_response_request(event, policy)
     answer = (
-        pair_refused_answer(policy)
-        if request.pair
+        _moved_spend_response(owner, request, runtime)
+        if request.move is not None
         else _stored_spend_response(owner, request, runtime)
     )
     return _json(
