@@ -1,6 +1,7 @@
 # ADR-112: Fit campaign response curves with a hierarchical adstock-and-Hill model
 Date: 2026-10-07
 Status: Proposed. Not accepted or implemented; acceptance waits on the hosted run-time test of [ADR-094](adr-094-run-offline-modelling-on-sagemaker-processing-without-a-vpc.md). The owner chose the curve engine on 2026-10-06. The rest of the design was approved on the owner's behalf on 2026-10-07, under authority the owner delegated; the owner hasn't reviewed the final design yet. The design is summarised in [Response curves and budget simulation](../concepts/response-curves-and-budget-simulation.md).
+> **Deferred by [ADR-164](adr-164-ship-a-gated-power-curve-spend-response-before-the-hierarchical-model.md), 2026-12-03.** A gated per-campaign power curve ships first; this stays Proposed and deferred.
 ## Context
 A brand manager wants to know how attributed revenue would change if a campaign's spend changed. That needs a response curve per campaign: revenue against spend, with carryover, diminishing returns and an uncertainty band.
 Four facts shape the choice:

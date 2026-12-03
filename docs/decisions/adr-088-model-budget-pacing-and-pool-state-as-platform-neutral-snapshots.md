@@ -1,6 +1,7 @@
 # ADR-088: Model budget, pacing and pool state as platform-neutral snapshots
 Date: 2026-10-07
 Status: Proposed. Not accepted or implemented. The response-curve and forecasting design was approved on the owner's behalf on 2026-10-07, under authority the owner delegated; the owner hasn't reviewed the final design yet. It implements the `snap_` kind that [ADR-003](adr-003-canonical-model-decomposition.md) already decides; it doesn't re-decide it. The design is summarised in [Response curves and budget simulation](../concepts/response-curves-and-budget-simulation.md).
+> **Deferred by [ADR-164](adr-164-ship-a-gated-power-curve-spend-response-before-the-hierarchical-model.md), 2026-12-03.** A gated per-campaign power curve ships first; this stays Proposed and deferred.
 ## Context
 The simulator turns a proposed budget into expected spend with the platform's own rules. That needs budget, pacing, portfolio and capping state per campaign and day, which the canonical model doesn't hold today. AMC carries spend and outcomes, but not the sponsored budget amount; the Amazon Ads API does.
 Budgets aren't facts that can be summed. A budget is a state that holds from when it was seen. Amazon's rules on top of it (the monthly average, a day's allowed overspend, portfolio sharing) can change and differ by ad product. And two rules in the repository constrain the shape:

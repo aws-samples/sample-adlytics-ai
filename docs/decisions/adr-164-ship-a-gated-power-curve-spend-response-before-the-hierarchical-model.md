@@ -88,6 +88,45 @@ as the demand forecast does ([ADR-157](adr-157-show-chronos-2-only-where-it-beat
     than pairwise disjointness: two campaigns with no common product but linked through a third
     are refused. It is chosen because it is ADR-093's cluster rule the owner approved in Q5, and
     one number per record fits a curve shard where per-campaign ASIN lists would not.
+11. **Readout.** A published curve shows its average ROAS over usable weeks, its next-dollar ROAS
+    (`b·a·s₀^(b−1)`, p10/p50/p90 over the stored draws), its fitted spend range and weeks, and a
+    state: flattening when the refit's `b` p90 is below 0.85, else still rising. A withheld
+    campaign shows its reason text and next step, never a code.
+12. **A modelled metric and two measurement tools.** `saturation_marginal_return` moves from
+    `deferred` to a new `modelled` section of the metric dictionary, labelled "Next-dollar ROAS",
+    with `served_by` naming the two tools; a generic measurement request for it is refused
+    `served_by_tool`, naming them. `measurement_campaign_spend_response` (readout) and
+    `measurement_simulate_spend_change` (a cut, an add, or a move when both campaigns are given)
+    run on the existing measurement function, because the name prefix picks the answering
+    Lambda. They read the same stored records through the same port and answer builders as the
+    page route, so chat and the page state the same figures. Every figure carries the mandatory
+    qualifiers attributed-not-incremental, projection, range and fitted range, plus no carryover
+    on a change. The read grant is owner decision D-1: read-only, Campaigns prefixes only.
+13. **The dialog.** A "Spend response" action on Campaigns opens the filter's block (coverage,
+    published curves, withheld counts with each reason once); on campaign detail it opens that
+    campaign's readout and a cut, add or move simulator. It shows only when the held body carries
+    a block. The browser computes no figure.
+14. **Bake time and memory (with the production reads, pending D-5).** The fit runs once per
+    variant bake, in the Baker's headroom between the 570 s certified budget and its 900 s
+    timeout, in each of the four variants. `make accept-campaign-estate-local` bounds it at 60 s
+    on 10,000 worst-case series. The weekly folds hold `max_weeks` slots per campaign, so they
+    declare `per_key_slots` and are counted in resident memory, not in the longest daily window.
+    **This amends [ADR-152](adr-152-read-page-sized-answers-in-sql-with-no-arbitrary-row-ceiling.md):**
+    a fold with per-key slots is bounded by its slot count, and `BAKE_LONGEST_WINDOW_DAYS` stays 31.
+
+## Alternatives considered
+
+| Option | Why not |
+|---|---|
+| Build the October design (ADR-112, ADR-113) now | Needs hosted modelling, carryover and pooling evidence the product doesn't have; the owner chose the gated first version (Q1). |
+| Refit at request time | Puts Athena reads and a bootstrap in the request path; stored records keep page and chat on one revision's figures. |
+| Readout capabilities in the Campaigns parent transaction | A full segment already uses all 51 transaction items, so every full page would be refused. |
+| Raise `BAKE_LONGEST_WINDOW_DAYS` to cover 52 weeks | Would multiply every page's streamed-row bound (`BAKE_LONGEST_WINDOW_DAYS × BAKE_MAX_ROWS`) about twelvefold; per-key-slot folds cost only their slots. |
+| A new tool function and Gateway target | The measurement function already holds the reads, with D-1's grant added. |
+| Columns in the window table | The curve is per campaign over 52 weeks, not per window; it would repeat in every window's rows. |
+| A lake metric for next-dollar ROAS | It is a model output over stored draws, not an aggregate of a fact. |
+| Keep it deferred | The owner asked for the capability; a gated version withholds where it can't be trusted. |
+| Pairwise ASIN disjointness for moves | Per-campaign ASIN lists don't fit a curve shard; overlap groups are ADR-093's cluster rule (item 10). |
 
 ## Consequences
 
@@ -98,3 +137,22 @@ as the demand forecast does ([ADR-157](adr-157-show-chronos-2-only-where-it-beat
   the read returns counts, a zero included, so a conversion-side (halo) ASIN row can join two
   campaigns; how many moves this refuses on customer data is unmeasured until one lands (Q4).
 - Range accuracy is proven on synthetic dev data only until a customer lands data (Q4).
+- No carryover is modelled (Q6): each week of a 4- or 8-week horizon shows the same projection,
+  and weekly ranges don't add up to the horizon total's range. Both are labelled.
+- Weeks with spend and no attributed sales withhold a campaign (`weeks_without_sales`); a later
+  version can model them.
+- One marketplace and currency per curve and per move; sharing pools are not modelled, only
+  attributed-product overlap.
+- Chat states `revision_changed` with the page's text, "Reopen the campaign"; it arises only
+  when a move's two reads straddle a new bake, and the next chat turn reads the new revision.
+- Use is measured by `presentation.campaign_spend_response` route invocations and the two tools'
+  operations; v1 has no per-user measure.
+- [ADR-088](adr-088-model-budget-pacing-and-pool-state-as-platform-neutral-snapshots.md),
+  [ADR-090](adr-090-evaluate-budget-scenarios-at-request-time-over-stored-draws.md),
+  [ADR-112](adr-112-fit-campaign-response-curves-with-a-hierarchical-adstock-and-hill-model.md)
+  and [ADR-113](adr-113-publish-a-response-curve-only-after-held-out-identification-and-fragility-gates.md)
+  stay Proposed and deferred; budget input (Ads API), carryover and pooling come with them.
+
+## Review trigger
+
+A customer lands data (measure coverage, Q4), or the October design's prerequisites are met.
