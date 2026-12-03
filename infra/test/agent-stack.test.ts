@@ -693,7 +693,11 @@ describe('the IAM boundary between the two functions', () => {
     const unprovisioned = stored(synth());
     expect(unprovisioned).toHaveLength(2);
     const pointers = unprovisioned.find((statement) =>
-      JSON.stringify(statement.Resource).includes('publisherArtifactPointerTableArn'),
+      JSON.stringify(statement).includes('"Sid":"ReadStoredCurvePointers"'),
+    );
+    // The SSM-backed resource's logical id is case-folded, so match it lower-cased.
+    expect(JSON.stringify(pointers?.Resource).toLowerCase()).toContain(
+      'publisherartifactpointertablearn',
     );
     expect(statementActions(pointers ?? {})).toEqual(['dynamodb:TransactGetItems']);
     const objects = unprovisioned.find((statement) =>

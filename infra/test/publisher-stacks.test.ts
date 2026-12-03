@@ -254,7 +254,11 @@ describe('disposable preset artifact publisher', () => {
     expect(reads).toHaveLength(1);
     expect(reads[0]?.Sid).toBe('BakeSourceReadsObjects');
     expect([...actions(reads[0]?.Action)].sort()).toEqual(['s3:GetObject', 's3:PutObject']);
-    expect(JSON.stringify(reads[0]?.Resource)).toMatch(/:s3:::[^"]*\/bake-reads\/\*"/);
+    // One resource: the artifact bucket's bake-reads/* prefix, joined from the bucket parameter.
+    const readsResource = JSON.stringify(reads[0]?.Resource);
+    expect(readsResource).toContain('":s3:::"');
+    expect(readsResource.toLowerCase()).toContain('publisherartifactbucketname');
+    expect(readsResource).toMatch(/"\/bake-reads\/\*"\]\]\}$/);
     // Only the Baker touches the prefix: Enqueue and Backfill get nothing.
     const everyStatement = resourcesOfType(publisher, 'AWS::IAM::Policy').flatMap(
       (policy) => (((policy.PolicyDocument as Props).Statement ?? []) as Props[]),
