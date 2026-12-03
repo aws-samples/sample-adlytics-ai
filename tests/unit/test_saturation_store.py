@@ -90,31 +90,179 @@ def _entry_with(**changes: object) -> dict[str, object]:
     return payload
 
 
+def _entry_without(field: str) -> dict[str, object]:
+    payload = _payload()
+    entries: list[dict[str, object]] = payload["entries"]  # type: ignore[assignment]
+    del entries[0][field]
+    return payload
+
+
+_NOT_REQUESTED = "not the one requested"
+_EXACT_FIELDS = "does not hold exactly its fields"
+_ALIGNED = "not aligned to its custody rows"
+
+
 @pytest.mark.parametrize(
-    ("payload", "request_"),
+    ("payload", "request_", "signal"),
     [
-        pytest.param(_payload() | {"kind": "campaign_roster_shard"}, None, id="wrong_kind"),
-        pytest.param(_payload(), _request(revision="rev-2"), id="wrong_revision"),
-        pytest.param(_payload(), _request(shard=4), id="wrong_shard"),
         pytest.param(
-            _payload(), _request((CURVE.evidence.key, LINEAR.evidence.key)), id="fewer_entries"
+            _payload() | {"kind": "campaign_roster_shard"}, None, _NOT_REQUESTED, id="kind_before"
         ),
-        pytest.param(_entry_with(campaign="campaign:a"), None, id="canonical_key_in_body"),
-        pytest.param(_payload() | {"extra": 1}, None, id="extra_shard_key"),
-        pytest.param(_entry_with(extra=1), None, id="extra_entry_key"),
-        pytest.param(_entry_with(b=0.123456789), None, id="unrounded"),
-        pytest.param(_entry_with(usable_weeks=True), None, id="bool_count"),
-        pytest.param(_entry_with(overlap_group=-1), None, id="negative_group"),
-        pytest.param(_entry_with(overlap_group="1"), None, id="text_group"),
-        pytest.param(_entry_with(outcome="maybe"), None, id="unknown_outcome"),
-        pytest.param(_payload() | {"entries": cast("list[object]", [])}, None, id="empty"),
+        pytest.param(_payload() | {"kind": "zz_shard"}, None, _NOT_REQUESTED, id="kind_after"),
+        pytest.param(_payload(), _request(revision="rev-2"), _NOT_REQUESTED, id="revision_after"),
+        pytest.param(_payload(), _request(revision="rev-0"), _NOT_REQUESTED, id="revision_before"),
+        pytest.param(_payload(), _request(shard=4), _NOT_REQUESTED, id="shard_after"),
+        pytest.param(_payload(), _request(shard=2), _NOT_REQUESTED, id="shard_before"),
+        pytest.param(
+            _payload(), _request((CURVE.evidence.key, LINEAR.evidence.key)), _ALIGNED, id="fewer"
+        ),
+        pytest.param(
+            json.loads(json.dumps(curve_shard_payload((CURVE, LINEAR), 3, "rev-1"))),
+            None,
+            _ALIGNED,
+            id="more_entries",
+        ),
+        pytest.param(
+            _entry_with(campaign="campaign:a"), None, _EXACT_FIELDS, id="canonical_key_in_body"
+        ),
+        pytest.param(_payload() | {"extra": 1}, None, _EXACT_FIELDS, id="extra_shard_key"),
+        pytest.param(_entry_with(extra=1), None, _EXACT_FIELDS, id="extra_entry_key"),
+        pytest.param(_entry_without("b"), None, _EXACT_FIELDS, id="missing_entry_key"),
+        pytest.param(_entry_with(b=0.123456789), None, "stored precision", id="unrounded"),
+        pytest.param(
+            _entry_with(usable_weeks=True), None, "usable_weeks is not a count", id="bool_count"
+        ),
+        pytest.param(
+            _entry_with(settled_weeks=-1), None, "settled_weeks is not a count", id="negative_count"
+        ),
+        pytest.param(_entry_with(currency="  "), None, "currency is not text", id="blank_text"),
+        pytest.param(_entry_with(ln_a=True), None, "ln_a is not a number", id="bool_number"),
+        pytest.param(_entry_with(ln_a="1"), None, "ln_a is not a number", id="text_number"),
+        pytest.param(
+            _entry_with(overlap_group=-1), None, "overlap_group is not a count", id="negative_group"
+        ),
+        pytest.param(
+            _entry_with(overlap_group="1"), None, "overlap_group is not a count", id="text_group"
+        ),
+        pytest.param(
+            _entry_with(outcome="maybe"), None, "outcome is unknown", id="unknown_outcome"
+        ),
+        pytest.param(
+            _payload() | {"entries": cast("list[object]", [])}, None, "no entries", id="empty"
+        ),
+        pytest.param(_payload() | {"entries": "x"}, None, "no entries", id="entries_not_a_list"),
     ],
 )
-def test_a_shard_that_is_not_exactly_the_one_baked_is_refused(
-    payload: dict[str, object], request_: CurveShardRequest | None
+def test_a_shard_that_is_not_exactly_the_one_baked_is_refused_by_its_own_check(
+    payload: dict[str, object], request_: CurveShardRequest | None, signal: str
 ) -> None:
-    with pytest.raises(ValueError):
+    assert curve_shard_from_payload(_payload(), _request()) == (CURVE,)
+    with pytest.raises(ValueError, match=signal):
         curve_shard_from_payload(payload, request_ or _request())
+
+
+_EVIDENCE = CURVE.evidence
+
+
+@pytest.mark.parametrize(
+    ("changes", "signal"),
+    [
+        pytest.param({"marketplace": " "}, "names its campaign and marketplace", id="blank_market"),
+        pytest.param({"settled_weeks": 51}, "within the settled weeks", id="usable_over_settled"),
+        pytest.param(
+            {"settled_weeks": 53, "usable_weeks": 53}, "within the settled weeks", id="over_span"
+        ),
+        pytest.param({"usable_weeks": -1}, "within the settled weeks", id="negative_usable"),
+        pytest.param({"reference_spend": None}, "present exactly", id="usable_figure_missing"),
+        pytest.param(
+            {
+                "usable_weeks": 0,
+                "first_usable_start": None,
+                "last_usable_end": None,
+                "fitted_spend_min": None,
+                "fitted_spend_max": None,
+                "reference_spend": None,
+            },
+            "present exactly",
+            id="figure_without_usable_week",
+        ),
+        pytest.param({"span_spend": -1.0}, "span spend nonnegative", id="negative_span_spend"),
+        pytest.param(
+            {"fitted_spend_min": 2000.0, "fitted_spend_max": 1000.0},
+            "positive range",
+            id="inverted_range",
+        ),
+        pytest.param({"fitted_spend_min": 0.0}, "positive range", id="zero_min"),
+        pytest.param({"fitted_spend_min": -1.0}, "positive range", id="negative_min"),
+        pytest.param({"overlap_group": -1}, "nonnegative whole number", id="negative_group"),
+        pytest.param({"overlap_group": True}, "nonnegative whole number", id="bool_group"),
+    ],
+)
+def test_evidence_that_cannot_describe_its_weeks_is_refused(
+    changes: dict[str, object], signal: str
+) -> None:
+    """A decoded shard builds its records through these checks, so a tampered entry stops here."""
+    assert replace(_EVIDENCE, overlap_group=0).overlap_group == 0
+    with pytest.raises(ValueError, match=signal):
+        replace(_EVIDENCE, **changes)
+
+
+def _curve_with(**changes: object) -> StoredCurve:
+    assert isinstance(CURVE, StoredCurve)
+    return replace(CURVE, **changes)
+
+
+@pytest.mark.parametrize(
+    ("changes", "signal"),
+    [
+        pytest.param(
+            {"evidence": replace(_EVIDENCE, currency=None)}, "currency and reference", id="no_cur"
+        ),
+        pytest.param({"draws_ln_a": array("d", [0.0] * 199)}, "paired", id="fewer_ln_a"),
+        pytest.param({"draws_ln_a": array("d", [0.0] * 201)}, "paired", id="more_ln_a"),
+        pytest.param({"draws_ln_a": array("d"), "draws_b": array("d")}, "paired", id="no_draws"),
+        pytest.param({"residuals": array("d", [0.0] * 51)}, "one residual", id="fewer_residuals"),
+        pytest.param({"residuals": array("d", [0.0] * 53)}, "one residual", id="more_residuals"),
+    ],
+)
+def test_a_published_curve_without_its_paired_draws_and_residuals_is_refused(
+    changes: dict[str, object], signal: str
+) -> None:
+    assert _curve_with() == CURVE
+    with pytest.raises(ValueError, match=signal):
+        _curve_with(**changes)
+
+
+_NAMED = "names a shard and a revision"
+_ONE = (CURVE.evidence.key,)
+
+
+@pytest.mark.parametrize(
+    ("fields", "signal"),
+    [
+        pytest.param((-1, "rev-1", _ONE), _NAMED, id="negative_shard"),
+        pytest.param((True, "rev-1", _ONE), _NAMED, id="bool_shard"),
+        pytest.param((3, " ", _ONE), _NAMED, id="blank_revision"),
+        pytest.param(
+            (3, "rev-1", (CURVE.evidence.key, CURVE.evidence.key, LINEAR.evidence.key)),
+            "distinct and in key order",
+            id="repeated_key",
+        ),
+    ],
+)
+def test_a_shard_read_that_names_no_shard_revision_or_distinct_keys_is_refused(
+    fields: tuple[int, str, tuple[tuple[str, str], ...]], signal: str
+) -> None:
+    assert _request().keys == _ONE
+    shard, revision, keys = fields
+    with pytest.raises(ValueError, match=signal):
+        CurveShardRequest(shard, revision, DIGITS, keys)
+
+
+def test_a_shard_count_over_repeated_keys_is_refused() -> None:
+    assert shard_count((("campaign:a", "US"),), POLICY) == 1
+    with pytest.raises(ValueError, match="keys are distinct"):
+        shard_count((("campaign:a", "US"), ("campaign:a", "US")), POLICY)
 
 
 def test_custody_keys_out_of_key_order_are_refused() -> None:

@@ -224,6 +224,31 @@ def test_a_move_between_marketplaces_is_refused_before_the_products_check() -> N
     assert refusal.code is SimulationRefusal.DIFFERENT_MARKETPLACE
 
 
+@pytest.mark.parametrize(
+    ("source_changes", "target_changes"),
+    [
+        pytest.param({"marketplace": "UK"}, {}, id="source_marketplace_first"),
+        pytest.param({}, {"marketplace": "UK"}, id="target_marketplace_first"),
+        pytest.param({"currency": "GBP"}, {}, id="source_currency_first"),
+        pytest.param({}, {"currency": "GBP"}, id="target_currency_first"),
+    ],
+)
+def test_a_move_never_combines_two_marketplaces_or_currencies_in_either_order(
+    source_changes: dict[str, str], target_changes: dict[str, str]
+) -> None:
+    """Moving spend between currencies would net two money amounts of different units."""
+    assert isinstance(
+        simulate_move(_move("10"), MoveRecords(SOURCE, TARGET), POLICY), SpendMoveResult
+    )
+    records = MoveRecords(
+        replace(SOURCE, evidence=replace(SOURCE.evidence, **source_changes)),
+        replace(TARGET, evidence=replace(TARGET.evidence, **target_changes)),
+    )
+    refusal = simulate_move(_move("10"), records, POLICY)
+    assert isinstance(refusal, SpendChangeRefusal)
+    assert refusal.code is SimulationRefusal.DIFFERENT_MARKETPLACE
+
+
 def test_a_withheld_campaign_refuses_the_move_and_names_its_side() -> None:
     withheld = fit_campaign(stepped_series(b=1.0, campaign="campaign:c"), POLICY)
     refusal = simulate_move(_move("10"), MoveRecords(SOURCE, withheld), POLICY)

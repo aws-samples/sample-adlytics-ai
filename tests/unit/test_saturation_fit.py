@@ -8,6 +8,8 @@ doesn't support or send a vendor to the wrong next step.
 from __future__ import annotations
 
 import hashlib
+import math
+import statistics
 from dataclasses import replace
 from decimal import Decimal
 
@@ -197,6 +199,46 @@ def test_a_zero_baseline_error_is_never_beaten() -> None:
     # Sales exactly twice spend: constant ROAS has zero held-out error.
     spend = stepped_series().spend
     assert _reason(series_of(spend, tuple(2 * s for s in spend))) is R.NO_BETTER_THAN_STRAIGHT_LINE
+
+
+def _held_out_mae_ratio(series: CampaignWeeklySeries, held: int) -> float:
+    """Return the curve's held-out mean absolute error over constant ROAS's, from scratch."""
+    spend, sales = series.spend, series.sales
+    slope, intercept = statistics.linear_regression(
+        [math.log(s) for s in spend[:-held]], [math.log(r) for r in sales[:-held]]
+    )
+    roas = sum(sales[:-held]) / sum(spend[:-held])
+    pairs = list(zip(spend[-held:], sales[-held:], strict=True))
+    line = sum(abs(roas * s - r) for s, r in pairs) / held
+    curve = sum(abs(math.exp(intercept) * s**slope - r) for s, r in pairs) / held
+    return curve / line
+
+
+@pytest.mark.parametrize(
+    ("factor", "published"), [(1 + 1e-6, True), (1 - 1e-6, False)], ids=["above", "below"]
+)
+def test_the_curve_publishes_only_while_its_held_out_error_ratio_is_within_the_maximum(
+    factor: float, published: bool
+) -> None:
+    """The gate that keeps a curve no better than constant ROAS from publishing a figure."""
+    series = stepped_series()
+    ratio = _held_out_mae_ratio(series, POLICY.gate.held_out_weeks)
+    assert ratio < float(POLICY.gate.mae_ratio_max)
+    rules = replace(POLICY, gate=replace(POLICY.gate, mae_ratio_max=Decimal(repr(ratio * factor))))
+    record = fit_campaign(series, rules)
+    if published:
+        assert isinstance(record, StoredCurve)
+    else:
+        assert isinstance(record, Withheld)
+        assert record.reason is R.NO_BETTER_THAN_STRAIGHT_LINE
+
+
+def test_a_record_states_average_roas_as_span_sales_over_span_spend_of_usable_weeks() -> None:
+    series = stepped_series()
+    record = fit_campaign(series, POLICY)
+    assert record.evidence.average_roas == pytest.approx(
+        sum(series.sales) / sum(series.spend), rel=1e-4
+    )
 
 
 def test_fit_weeks_with_one_spend_level_have_no_slope_and_never_publish() -> None:
