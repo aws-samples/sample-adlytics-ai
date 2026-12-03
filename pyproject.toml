@@ -51,7 +51,7 @@ dependencies = [
     # Security-sensitive outbound HTTP calls use the adapter-owned HTTPS-only
     # session boundary. Exact by policy: this is already the resolved lock version.
     "requests==2.34.2",
-    "aws-opentelemetry-distro>=0.18.0",
+    "aws-opentelemetry-distro>=0.23.0",
 ]
 
 [project.optional-dependencies]
