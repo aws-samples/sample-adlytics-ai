@@ -174,6 +174,9 @@ DEEP_INPUT_REVISIONS: Final[tuple[tuple[str, str], ...]] = (
     # bake cap gains its derivation; deep inputs are unchanged. Deploys with 2026-11-17.1 and
     # .2, so deep insights regenerate once.
     ("2026-11-17.3", "6953230c482b6931442c4131a101fedf0fe725f612aa65d873488c134f679203"),
+    # Saturation v1 slice 2 (ADR-164): QualifierKind gains the five spend-response qualifiers;
+    # deep inputs are unchanged. Named .12-03.2 because .1 may name a dev integration closure.
+    ("2026-12-03.2", "fdf462144a57e450d8f222b9279423d5043c1f91f7e0c99f345b74240dbdf747"),
 )
 DEEP_INPUT_REVISION: Final[str] = DEEP_INPUT_REVISIONS[-1][0]
 """The revision every deep cache key carries (``#DEEPINPUT#<revision>``)."""

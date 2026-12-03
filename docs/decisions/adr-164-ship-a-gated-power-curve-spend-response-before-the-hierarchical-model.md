@@ -1,0 +1,55 @@
+# ADR-164: Ship a gated power-curve spend response before the hierarchical model
+
+Date: 2026-12-03
+Status: Proposed (2026-12-03), owner decisions Q1 to Q6 and D-1 to D-4 on the saturation discovery
+report. Being built on `feat/saturation-v1`; accepted once live on dev on synthetic data. Defers
+[ADR-088](adr-088-model-budget-pacing-and-pool-state-as-platform-neutral-snapshots.md),
+[ADR-090](adr-090-evaluate-budget-scenarios-at-request-time-over-stored-draws.md),
+[ADR-112](adr-112-fit-campaign-response-curves-with-a-hierarchical-adstock-and-hill-model.md) and
+[ADR-113](adr-113-publish-a-response-curve-only-after-held-out-identification-and-fragility-gates.md), which stay Proposed.
+
+## Context
+
+Vendors ask how a campaign's attributed sales respond to its weekly spend, and what a cut or an add
+would do. The October design (hierarchical curves with carryover) needs data and modelling the
+product doesn't have yet. The owner approved a simple gated first version that publishes a curve
+only where it beats a straight line on held-out weeks, and withholds it with a reason otherwise,
+as the demand forecast does ([ADR-157](adr-157-show-chronos-2-only-where-it-beats-both-simple-models.md)).
+
+## Decision
+
+1. **Method.** Per campaign, `ln sales = ln a + b ln spend` on usable weeks: complete settled ISO
+   weeks (ending at least the largest restatement window, 30 days, before the last data day; at
+   most the latest 52) with spend > 0 and attributed sales > 0. Every gate value, reason, text,
+   label and numeric rule lives in `contracts/saturation/campaign-spend-response.yaml`.
+2. **Publish gate, first failure wins.** In the policy's order: history unavailable, no attributed
+   sales, too few settled weeks (24 = 16 fit + 8 held out), weeks without sales, too little spend
+   variation, not delivering recently, no better than a straight line (held-out MAE above 0.90 of
+   constant ROAS's, or the fit-week or refit bootstrap's `b` p10 ≤ 0 or p90 ≥ 1), range not
+   reliable (fewer than half of held-out week-to-week changes inside the p10–p90 predictive band).
+   Each reason has server text and a next step.
+3. **Deterministic draws.** 200 bootstrap draws over weeks, one `shake_256` call per attempt over
+   `{seed}|{campaign}|{span_start}|{span_end}|{stream}|{attempt}`, streams `gate`, `publish` and
+   `simulate`; invalid resamples are replaced up to 800 attempts. Nearest-rank quantiles.
+4. **Stored records per bake revision.** The Campaigns bake fits each campaign once and writes every
+   record (spend rounded to cents, every other figure to 5 significant digits; draws and
+   residuals as `array('d')`) as curve shards of
+   its own revision. The page and chat read them through one port; nothing is refit at request
+   time. A policy value change bumps `CAMPAIGN_PRESET_RENDER_FORMAT`, so curves always match the
+   deployed policy.
+5. **Simulation.** Input is a change in delivered weekly spend (Q3), from the reference spend (mean
+   of the latest 4 span weeks, paused weeks included, clipped to the fitted range). The change is
+   clipped to the fitted range and the rest is stated as not projected; cuts below the lowest
+   fitted week aren't projected. Weekly entries for 4 or 8 weeks show the same one-week projection
+   because no carryover is modelled (Q6); the horizon total's range isn't the sum of the weekly
+   ranges. A move between two campaigns runs only when their attributed ASIN sets in the fitted
+   span are disjoint (D-4); otherwise it is refused, and each ad type's change shows on its own
+   line with a net spend total, never a combined sales total (Q2).
+6. **Labels.** Every figure is labelled attributed, not incremental; a projection; its range; and
+   the spend range and weeks it was fitted on.
+
+## Consequences
+
+- Coverage needs spend variation: campaigns run at one steady spend are withheld, honestly.
+- One refused or partial read withholds every campaign of that bake as `history_unavailable`.
+- Range accuracy is proven on synthetic dev data only until a customer lands data (Q4).

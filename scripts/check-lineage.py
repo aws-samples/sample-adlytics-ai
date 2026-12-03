@@ -120,6 +120,8 @@ def contracts() -> list[tuple[pathlib.Path, dict[str, object]]]:
             or path.is_relative_to(CONTRACTS / "alerts")
             # The demand-forecast policy writes no table; its own validator checks it.
             or path.is_relative_to(CONTRACTS / "forecasting")
+            # The spend-response policy writes no table; its own loader checks it (ADR-164).
+            or path.is_relative_to(CONTRACTS / "saturation")
         ):
             continue
         parsed = yaml.safe_load(path.read_text())

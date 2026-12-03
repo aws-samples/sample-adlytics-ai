@@ -68,6 +68,16 @@ class QualifierKind(StrEnum):
     """A `causal: false` metric (ADR-102): the answer says "association, not cause"."""
     FORECAST = "forecast"
     """A forecast figure (ADR-163): not observed, not causal, and excludes promotions."""
+    ATTRIBUTED_NOT_INCREMENTAL = "attributed_not_incremental"
+    """A spend-response figure (ADR-164) is attributed sales, never incremental."""
+    PROJECTION = "projection"
+    """A spend-response figure (ADR-164) is a projection from a fitted curve, not observed."""
+    RANGE = "range"
+    """A spend-response range (ADR-164): which uncertainty its 80% range covers."""
+    NO_CARRYOVER = "no_carryover"
+    """A spend-change projection (ADR-164) models no carryover between weeks."""
+    FITTED_RANGE = "fitted_range"
+    """A spend-response figure (ADR-164) holds only within the weekly spend it was fitted on."""
 
 
 @dataclass(frozen=True, slots=True)

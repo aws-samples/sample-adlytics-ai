@@ -574,6 +574,24 @@ tiers:
     - unit: src/domain/forecasting/weekly_series.py
       tests:
       - tests/unit/test_forecasting_weekly_series.py
+    - unit: src/domain/saturation/fit.py
+      tests:
+      - tests/unit/test_saturation_fit.py
+    - unit: src/domain/saturation/policy.py
+      tests:
+      - tests/unit/test_saturation_policy.py
+    - unit: src/domain/saturation/readout.py
+      tests:
+      - tests/unit/test_saturation_store.py
+    - unit: src/domain/saturation/simulate.py
+      tests:
+      - tests/unit/test_saturation_simulate.py
+    - unit: src/domain/saturation/store.py
+      tests:
+      - tests/unit/test_saturation_store.py
+    - unit: src/domain/saturation/weekly.py
+      tests:
+      - tests/unit/test_saturation_weekly.py
     - unit: src/domain/identity/authorization.py
       tests:
       - tests/unit/test_auth_handler_tracing.py
