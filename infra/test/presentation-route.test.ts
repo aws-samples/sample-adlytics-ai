@@ -175,6 +175,7 @@ describe('the protected presentation routes', () => {
       'POST /api/presentation/amazon-channel-performance',
       'POST /api/presentation/campaigns',
       'POST /api/presentation/campaign-detail',
+      'POST /api/presentation/campaign-spend-response',
       'POST /api/presentation/campaign-metric-focus',
       'POST /api/presentation/portfolio-metric-focus',
       'POST /api/presentation/retail-metric-focus',

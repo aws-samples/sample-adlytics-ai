@@ -61,6 +61,18 @@ as the demand forecast does ([ADR-157](adr-157-show-chronos-2-only-where-it-beat
    stores each row's reads content-addressed under `bake-reads/` in the existing artifact bucket
    with only the digest in the item; until it is decided the production bake doesn't run the
    spend-response reads.
+9. **One read port and one page route.** `POST /api/presentation/campaign-spend-response` takes
+   `{session_id, selection_reference}` for a readout, or `{session_id, move}` with exactly one of
+   `from_reference` (a cut) or `to_reference` (an add), a `weekly_amount` of at most two decimal
+   places and a declared `horizon_weeks`. It redeems the served row's capability with the campaign
+   detail checks unchanged and reads the stored record of the parent block's revision through
+   `SpendResponseReadPort`. The store shares the page's serving gate and attested custody reads
+   (`adapters/outbound/preset_artifact_reads.py`), so it never serves a generation or bytes the
+   page refuses. A withheld campaign, a change outside the fitted range and every unavailable
+   store (`read_refused`, `store_unavailable`, `not_baked`, `revision_changed`, `not_in_bake`,
+   `malformed`) answer 200 `refused` with the policy's text and next step and no figure; a
+   `malformed` read is also logged as a warning. Until a source can show two campaigns share no
+   attributed products, a two-endpoint move is refused (`overlap_unverified`) before any read.
 
 ## Consequences
 

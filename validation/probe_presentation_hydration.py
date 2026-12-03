@@ -784,6 +784,36 @@ def _walk_campaigns(
                     "metric": metric,
                 },
             )
+        _spend_response_record(session, state, session_id, focus_reference)
+
+
+_SPEND_RESPONSE_PATH: Final = "/api/presentation/campaign-spend-response"
+_SPEND_RESPONSE_OUTCOMES: Final = frozenset({"readout", "refused"})
+
+
+def _spend_response_record(
+    session: ApiSession, state: WalkState, session_id: str, reference: str
+) -> None:
+    """Serve one campaign's spend-response readout (ADR-164) on a served row's capability.
+
+    It passes on 200 with the route's own kind and a readout or a typed refusal: a campaign
+    with no published curve, or a bake with no stored curves, is a designed refusal, never a
+    failure. ADR-148: this is the one request that moves the route's page alarm to `OK`.
+    """
+    where: JsonObject = {"page": "campaign-spend-response", "preset": _FOCUS_SAMPLE_PRESET}
+    status, decoded = _post(
+        session, _SPEND_RESPONSE_PATH, {"session_id": session_id, "selection_reference": reference}
+    )
+    outcome = decoded.get("outcome")
+    state.records.append(
+        {**where, "http_status": status, "kind": "spend_response", "outcome": outcome}
+    )
+    if status != _HTTP_OK:
+        state.fail("non_200_response", where, f"status {status} code {decoded.get('code')}")
+    elif (
+        decoded.get("kind") != "campaign_spend_response" or outcome not in _SPEND_RESPONSE_OUTCOMES
+    ):
+        state.fail("malformed_envelope", where, "spend response body has no served outcome")
 
 
 def _walk_retail(session: ApiSession, state: WalkState, session_id: str) -> str | None:

@@ -112,13 +112,32 @@ from adapters.outbound.media_scope_catalog import (
 )
 from adapters.outbound.media_taxonomy import load_media_taxonomy
 from adapters.outbound.metric_dictionary import load_catalog
+from adapters.outbound.preset_artifact_reads import (
+    ARTIFACT_MALFORMED,
+    PRESENTATION_UNAVAILABLE,
+    PresetArtifactReaders,
+    attest_preset_body,
+    attest_preset_custody,
+    indexed_descriptor,
+    indexed_sibling,
+    malformed_artifact,
+    parent_index,
+    read_indexed,
+    serving_gate,
+)
 from adapters.outbound.publication_selection import PublicationSelector
 from adapters.outbound.s3.preset_artifacts import (
     S3PresetArtifactBodyStore,
     S3PresetArtifactCustodyStore,
 )
 from adapters.outbound.s3.semantic_storage import S3CanonicalAdapter
+from adapters.outbound.saturation_policy import POLICY_PATH as SPEND_RESPONSE_POLICY_PATH
+from adapters.outbound.saturation_policy import load_policy as load_spend_response_policy
 from adapters.outbound.source_pack import load_source_packs
+from adapters.outbound.spend_response_store import (
+    SpendResponseStore,
+    SpendResponseStoreDependencies,
+)
 from adapters.outbound.spend_roster import SpendRosterReader, ad_product_labels
 from adapters.outbound.sqs.insight_continuation import SqsInsightContinuation
 from adapters.outbound.telemetry.bootstrap import configure_tracing, flushes_traces
@@ -131,7 +150,6 @@ from adapters.outbound.telemetry.reporting import (
     report_denial,
     report_error,
     report_operation,
-    report_serving_refusal,
 )
 from adapters.outbound.telemetry.tracing import PRESENTATION_REQUEST, span, trace_boundary
 from adapters.retail_insight_requests import (
@@ -144,9 +162,7 @@ from domain.data_contracts.contract import DataContract
 from domain.identity.session import IdentityError
 from domain.measurement.planning import MEASURE_ALIAS, measure_alias
 from domain.narrative.shaped_response import ShapedResponse, UnitKind, Units
-from domain.operations.execution_graph_release import UngrantedGenerationError
 from domain.presentation.absence_copy import (
-    SERVING_CHECK_TEXT,
     AbsenceTrigger,
     absence_message,
 )
@@ -283,6 +299,14 @@ from domain.presentation.campaign_portfolio import (
     campaign_roster_shard_identity,
     reduce_campaign_portfolio,
 )
+from domain.presentation.campaign_spend_response import (
+    SpendResponseAnswer,
+    StoredAnswerRequest,
+    pair_refused_answer,
+    spend_response_answer_payload,
+    stored_answer,
+    unavailable_answer,
+)
 from domain.presentation.campaigns import (
     CampaignListPage,
     CampaignPresentation,
@@ -326,13 +350,9 @@ from domain.presentation.data_health import (
 )
 from domain.presentation.graph_serving import (
     SERVING_REFRESH_PENDING_REASON,
-    SERVING_REFUSAL_SETTLE,
     UNGRANTED_GENERATION_REASON,
     PageGeneration,
-    RefreshPendingError,
-    granted_generation,
     legacy_generation,
-    refusal_age_seconds,
 )
 from domain.presentation.insights import (
     NO_SERVED_CAPABILITIES,
@@ -432,26 +452,16 @@ from domain.presentation.page_schemas import (
 )
 from domain.presentation.preset_artifacts import (
     PresetArtifactBody,
-    PresetArtifactChildIdentity,
-    PresetArtifactCustodyManifest,
     PresetArtifactFilterIdentity,
-    PresetArtifactIndexShardIdentity,
     PresetArtifactPage,
     PresetArtifactPointer,
     PresetArtifactPointerRosterRequest,
     PresetArtifactPointerRosterResult,
     PresetArtifactProductAdsIdentity,
     PresetArtifactProductChildIdentity,
-    PresetArtifactSiblingBody,
-    PresetArtifactSiblingCustody,
-    PresetArtifactSiblingDescriptor,
     PresetArtifactSiblingIdentity,
     PresetArtifactSiblingIndexEntry,
-    PresetArtifactSiblingReadRequest,
     PresetArtifactVariant,
-    covering_index_shard,
-    index_shard_descriptors,
-    split_parent_custody,
 )
 from domain.presentation.reach import (
     REACH_ARTIFACT_TYPE,
@@ -536,6 +546,9 @@ from domain.presentation.temporal_v2 import (
     baked_preset_control_v2,
     decode_selection_v2,
 )
+from domain.saturation.policy import SpendResponsePolicy, Unavailable
+from domain.saturation.readout import BlockStatus
+from domain.saturation.simulate import ChangeDirection, SpendChangeRequest
 from domain.semantics.analytical_resolution import (
     AuthorizedAnalyticalScope,
     EntityAlias,
@@ -604,11 +617,18 @@ from ports.outbound.publication_selection import (
     PresentationEvidenceRole,
 )
 from ports.outbound.source_coverage import SourceCoverageRequest, metric_coverage_requirement
+from ports.outbound.spend_response import (
+    SpendResponseReadPort,
+    StoredCurveRequest,
+    StoredCurveResult,
+)
 
 __all__ = ["PresentationRuntime", "handle", "handler"]
 
 CAMPAIGN_LIST_PATH = "/api/presentation/campaigns"
 CAMPAIGN_DETAIL_PATH = "/api/presentation/campaign-detail"
+# ADR-164: one campaign's stored spend-response readout, or a projected cut or add.
+CAMPAIGN_SPEND_RESPONSE_PATH = "/api/presentation/campaign-spend-response"
 CAMPAIGN_METRIC_FOCUS_PATH = "/api/presentation/campaign-metric-focus"
 PORTFOLIO_METRIC_FOCUS_PATH = "/api/presentation/portfolio-metric-focus"
 RETAIL_METRIC_FOCUS_PATH = "/api/presentation/retail-metric-focus"
@@ -652,6 +672,7 @@ ANALYTICAL_PAGES = {
 PRESENTATION_PATHS = frozenset(
     {
         CAMPAIGN_LIST_PATH,
+        CAMPAIGN_SPEND_RESPONSE_PATH,
         CAMPAIGN_METRIC_FOCUS_PATH,
         PORTFOLIO_METRIC_FOCUS_PATH,
         RETAIL_METRIC_FOCUS_PATH,
@@ -686,12 +707,10 @@ V2_PARENT_PAGE_IDS = {
 PAGE_TTL = timedelta(hours=1)
 MAX_SESSION_ID_LENGTH = 200
 PRESENTATION_REFUSED = ErrorCode("PRESENTATION", 1)
-PRESENTATION_UNAVAILABLE = ErrorCode("PRESENTATION", 2)
 PRESENTATION_REFRESH_REQUIRED = ErrorCode("PRESENTATION", 4)
 PRESENTATION_FILTER_NOT_OFFERED = ErrorCode("PRESENTATION", 5)
 """A well-formed channel filter the preset doesn't offer (ADR-127): the browser shows All
 channels for it, which no other refusal of the request may trigger."""
-ARTIFACT_MALFORMED = ErrorCode("PAGE_CONTEXT", 4)
 CHANNEL_ARTIFACT_TYPE = "ChannelAttributionRobustness"
 CHANNEL_ARTIFACT_VERSION = 2
 DATA_HEALTH_ARTIFACT_TYPE = "DataHealthDetail"
@@ -715,6 +734,7 @@ INVALID_OPERATION = "presentation.invalid"
 TELEMETRY_OPERATIONS = {
     CAMPAIGN_LIST_PATH: "presentation.campaigns",
     CAMPAIGN_DETAIL_PATH: "presentation.campaign_detail",
+    CAMPAIGN_SPEND_RESPONSE_PATH: "presentation.campaign_spend_response",
     CAMPAIGN_METRIC_FOCUS_PATH: "presentation.campaign_metric_focus",
     PORTFOLIO_METRIC_FOCUS_PATH: "presentation.portfolio_metric_focus",
     RETAIL_METRIC_FOCUS_PATH: "presentation.retail_metric_focus",
@@ -1129,6 +1149,9 @@ class PresentationRuntime:
     preset_artifact_custody: PresetArtifactCustodyStorePort | None = None
     graph_serving: PresentationGraphReadPort | None = None
     """S6 §2.9: the graph table's mode item and `SERVING#`; None where it isn't provisioned."""
+    spend_response: SpendResponseReadPort | None = None
+    """ADR-164: stored spend-response records of the current Campaigns bake."""
+    spend_response_policy: SpendResponsePolicy | None = None
 
     def prepare_record(self, request: _PageMintRequest) -> PageContextRecord:
         """Prepare one page record so dependent artifacts can share its exact expiry."""
@@ -1209,6 +1232,8 @@ def handle(  # noqa: PLR0911, PLR0912
         return _media_scope_response(event, owner, runtime)
     if operation == MEDIA_ARTIFACT_PATH:
         return _media_artifact_response(event, owner, runtime)
+    if operation == CAMPAIGN_SPEND_RESPONSE_PATH:
+        return _campaign_spend_response(event, owner, runtime)
     if _accepts_presentation_v2(event):
         if _is_v2_campaign_child_request(event, operation):
             return _v2_campaign_child_response(
@@ -1396,34 +1421,13 @@ class _PresetFocusReadRequest:
 def _granted_generation(
     runtime: PresentationRuntime, pointer: PresetArtifactPointer
 ) -> PageGeneration | None:
-    """S6 §2.9 cases 3 and 4: serve a grant-bearing pointer only if its binding names it.
+    """S6 §2.9 cases 3 and 4, through the gate the spend-response store shares (`serving_gate`)."""
+    return serving_gate(runtime.graph_serving, pointer, runtime.clock)
 
-    A grant-less pointer (case 1) is legacy history: it is served with no read, and this
-    returns None. A refusal is the existing not-available error, with its reason in the context:
-    `ungranted_generation` (case 3), or `serving_refresh_pending` while the pointer's cohort is
-    still open (case 4, D7 Q1 "refresh pending"). Every refusal is counted
-    `PresentationServingRefused` with its settle class (ADR-139): the finalizer moves `CURRENT`
-    only under an authorizing binding, so a refusal means the write-side invariant broke.
-    """
-    if pointer.grant_id is None:
-        return None
-    graph = runtime.graph_serving
-    if graph is None:
-        raise RuntimeError("graph serving runtime is unavailable for a grant-bearing pointer.")
-    binding = graph.serving_binding(pointer.grant_id)
-    try:
-        return granted_generation(pointer, binding)
-    except UngrantedGenerationError:
-        reason = UNGRANTED_GENERATION_REASON
-    except RefreshPendingError as pending:
-        reason = pending.reason
-    age = refusal_age_seconds(pointer, binding, runtime.clock())
-    report_serving_refusal(reason, past_settle=age >= SERVING_REFUSAL_SETTLE.total_seconds())
-    raise DomainError(
-        PRESENTATION_UNAVAILABLE,
-        SERVING_CHECK_TEXT,
-        context={"reason": reason, "refusal_age_seconds": age},
-    )
+
+def _readers(runtime: PresentationRuntime) -> PresetArtifactReaders:
+    """Return the runtime's body and custody stores for one attested sibling read."""
+    return PresetArtifactReaders(runtime.preset_artifact_bodies, runtime.preset_artifact_custody)
 
 
 def _served_generation(
@@ -1485,11 +1489,11 @@ def _read_preset_focus_body(request: _PresetFocusReadRequest) -> _PresetFocusRea
     # The focus read carries no `generation`: the footnote renders from the parent response.
     _granted_generation(runtime, pointer)
     body = bodies.read(pointer)
-    _attest_campaign_preset_body(pointer, body)
+    attest_preset_body(pointer, body)
     try:
         payload = json.loads(body.payload_json)
     except TypeError, ValueError, json.JSONDecodeError:
-        raise _malformed_artifact() from None
+        raise malformed_artifact() from None
     return _PresetFocusRead(
         payload=payload,
         revision=pointer.revision.value,
@@ -1526,7 +1530,7 @@ def _portfolio_metric_focus_response(
     try:
         artifact = campaign_portfolio_artifact_from_payload(read.payload)
     except TypeError, ValueError:
-        raise _malformed_artifact() from None
+        raise malformed_artifact() from None
     temporal = _campaign_preset_temporal(read.parent_input, artifact, read.roster)
     # The focus reads the same sibling as its tile (ADR-127 decision 6).
     artifact = _campaign_filter_parent(
@@ -1607,7 +1611,7 @@ def _retail_metric_focus_response(
     try:
         artifact = retail_health_artifact_from_payload(read.payload)
     except TypeError, ValueError:
-        raise _malformed_artifact() from None
+        raise malformed_artifact() from None
     temporal = _retail_health_preset_temporal(read.parent_input, artifact, read.roster)
     if artifact.outcome is not RetailHealthOutcome.COMPLETE:
         raise DomainError(
@@ -1674,7 +1678,7 @@ def _redeemed_campaign_detail(execution: _AnalyticalExecution) -> _RedeemedCampa
         raise RuntimeError("campaign detail artifact is unavailable.")
     decoded = campaign_page_artifact_from_payload(rendered.payload)
     if not isinstance(decoded, CampaignAttributionDetailArtifact):
-        raise _malformed_artifact()
+        raise malformed_artifact()
     # F12: the deep section re-derives the detail cards, so it reads the served delivery the
     # cards were fingerprinted over, never the bare delivery read.
     delivery = _served_detail_delivery(decoded, _campaign_delivery(selected, execution))
@@ -1919,7 +1923,7 @@ def _sibling_entries(  # noqa: PLR0913, PLR0917 -- one roster read and its extra
 
     def read_payload(pointer: PresetArtifactPointer) -> dict[str, object]:
         body = bodies.read(pointer)
-        _attest_campaign_preset_body(pointer, body)
+        attest_preset_body(pointer, body)
         # PresetArtifactBody admits only a canonical JSON object, so this decode cannot fail.
         return cast("dict[str, object]", json.loads(body.payload_json))
 
@@ -1938,7 +1942,7 @@ def _portfolio_direction_extract(
         try:
             artifact = campaign_portfolio_artifact_from_payload(payload)
         except TypeError, ValueError:
-            raise _malformed_artifact() from None
+            raise malformed_artifact() from None
         total = next((item for item in artifact.totals if item.metric.value == metric), None)
         if (
             metric not in portfolio_focus_metrics(artifact)
@@ -1965,7 +1969,7 @@ def _retail_direction_extract(
         try:
             artifact = retail_health_artifact_from_payload(payload)
         except TypeError, ValueError:
-            raise _malformed_artifact() from None
+            raise malformed_artifact() from None
         if all(item.metric != metric for item in artifact.totals):
             # Typed absent on this sibling: the focused retail metric is not carried.
             return None
@@ -2016,7 +2020,7 @@ def _deep_parent_resolution(  # noqa: PLR0915 -- one ordered parent and sibling 
         else:
             artifact = campaign_portfolio_artifact_from_payload(read.payload)
     except TypeError, ValueError:
-        raise _malformed_artifact() from None
+        raise malformed_artifact() from None
     if not retail:
         # The dialog reads the same channel filter sibling as its card (ADR-127 decision 6).
         filtered = _campaign_filter_parent(
@@ -2669,7 +2673,7 @@ def _media_v2_page(
         or artifact_version != MEDIA_EFFICIENCY_VERSION
         or not isinstance(outcome, str)
     ):
-        raise _malformed_artifact()
+        raise malformed_artifact()
     schema = _v2_page_schema(MEDIA_SCOPE_PATH)
     declaration = next(
         (
@@ -2682,7 +2686,7 @@ def _media_v2_page(
         None,
     )
     if declaration is None:
-        raise _malformed_artifact()
+        raise malformed_artifact()
     page: dict[str, object] = {
         "actions": [
             {
@@ -3198,24 +3202,24 @@ def _v2_campaign_detail_page(request: _V2CampaignDetailProjectionInput) -> dict[
     legacy_page = request.legacy_page
     temporal = request.temporal
     if not isinstance(legacy_page, dict):
-        raise _malformed_artifact()
+        raise malformed_artifact()
     source = cast("dict[str, object]", legacy_page)
     artifact = source.get("artifact")
     revision = source.get("artifact_revision")
     parent_revision = source.get("parent_revision")
     if not isinstance(artifact, dict) or not isinstance(revision, str) or not revision.strip():
-        raise _malformed_artifact()
+        raise malformed_artifact()
     if not isinstance(parent_revision, str) or not parent_revision.strip():
-        raise _malformed_artifact()
+        raise malformed_artifact()
     payload = cast("dict[str, object]", artifact)
     try:
         decoded = campaign_page_artifact_from_payload(payload)
     except TypeError, ValueError:
-        raise _malformed_artifact() from None
+        raise malformed_artifact() from None
     if not isinstance(decoded, CampaignAttributionDetailArtifact):
-        raise _malformed_artifact()
+        raise malformed_artifact()
     if decoded.period != temporal.resolved.window:
-        raise _malformed_artifact()
+        raise malformed_artifact()
     delivery = _served_detail_delivery(decoded, request.delivery)
     derivation = detail_insight_request_derivation(
         DetailInsightRequestDerivationInput(
@@ -3270,7 +3274,7 @@ def _v2_campaign_detail_page(request: _V2CampaignDetailProjectionInput) -> dict[
             for grain in request.delivery.available_grains
         )
     ):
-        raise _malformed_artifact()
+        raise malformed_artifact()
     return {
         "actions": [
             {"action_id": action.action_id, "target_route": _v2_page_route(action.target_page)}
@@ -3438,7 +3442,7 @@ def _v2_campaign_preset_parent_response(
         return _campaign_preset_unavailable(request, input_request.runtime, roster)
     generation = _served_generation(input_request.runtime, pointer)
     body = bodies.read(pointer)
-    _attest_campaign_preset_body(pointer, body)
+    attest_preset_body(pointer, body)
     if request.campaign_roster_shard is not None:
         return _campaign_roster_shard_response(
             request, input_request.runtime, (pointer, body), request.campaign_roster_shard
@@ -3446,7 +3450,7 @@ def _v2_campaign_preset_parent_response(
     try:
         payload = json.loads(body.payload_json)
     except json.JSONDecodeError:
-        raise _malformed_artifact() from None
+        raise malformed_artifact() from None
     if campaign_portfolio_artifact_superseded(payload):
         # A body baked before render format 15 is this preset's not-yet-published absence, as a
         # missing pointer is, until the page's next bake replaces it (never decoded, never 500).
@@ -3461,7 +3465,7 @@ def _v2_campaign_preset_parent_response(
     try:
         artifact = campaign_portfolio_artifact_from_payload(payload)
     except TypeError, ValueError:
-        raise _malformed_artifact() from None
+        raise malformed_artifact() from None
     temporal = _campaign_preset_temporal(request, artifact, roster)
     sort = request.campaign_sort or CampaignPortfolioSort(CampaignPortfolioSortField.SPEND, "desc")
     filtered = _campaign_filter_parent(
@@ -3515,25 +3519,25 @@ def _campaign_roster_shard_response(  # noqa: PLR0913, PLR0917 -- the request, r
     pointer, body = parent
     custody_store = runtime.preset_artifact_custody
     if custody_store is None or pointer.custody_digest is None:
-        raise _malformed_artifact()
+        raise malformed_artifact()
     manifest = custody_store.read(pointer)
-    _attest_campaign_preset_custody(pointer, manifest)
-    header, index = _parent_index(manifest)
+    attest_preset_custody(pointer, manifest)
+    header, index = parent_index(manifest)
     if header.get("body_digest") != body.digest:
-        raise _malformed_artifact()
+        raise malformed_artifact()
     identity = campaign_roster_shard_identity(request.filter_id, shard)
-    descriptor = _indexed_descriptor(runtime, pointer, index, identity)
+    descriptor = indexed_descriptor(_readers(runtime), pointer, index, identity)
     if descriptor is None:
         raise ValidationError(PRESENTATION_REFUSED, "The campaign roster shard is invalid.")
-    sibling = _read_indexed(runtime, pointer, identity, descriptor)
+    sibling = read_indexed(_readers(runtime), pointer, identity, descriptor)
     try:
         payload = cast("dict[str, object]", json.loads(sibling.body.payload_json))
         campaign_roster_shard_from_payload(payload, shard, pointer.revision.value)
         custody = campaign_custody_manifest_from_payload(json.loads(sibling.custody.payload_json))
     except TypeError, ValueError, json.JSONDecodeError:
-        raise _malformed_artifact() from None
+        raise malformed_artifact() from None
     if custody.body_digest != sibling.body.digest or custody.rows:
-        raise _malformed_artifact()
+        raise malformed_artifact()
     return _json(
         200,
         {
@@ -3558,7 +3562,7 @@ def _campaign_preset_segment(  # noqa: PLR0912 -- one custody chain, each refusa
     if filtered is not None and filtered.manifest is not None:
         # A filter sibling's custody was read and attested through the pointer's custody.
         if custody_store is None:
-            raise _malformed_artifact()
+            raise malformed_artifact()
         parent_manifest = filtered.manifest
         index = filtered.index
     else:
@@ -3569,19 +3573,19 @@ def _campaign_preset_segment(  # noqa: PLR0912 -- one custody chain, each refusa
                 and input_request.segment_index == 0
             )
             if not canonical:
-                raise _malformed_artifact()
+                raise malformed_artifact()
             return _CampaignPresetResolvedSegment(input_request.artifact, None)
         if custody_store is None:
-            raise _malformed_artifact()
+            raise malformed_artifact()
         manifest_object = custody_store.read(pointer)
-        _attest_campaign_preset_custody(pointer, manifest_object)
-        header, index = _parent_index(manifest_object)
+        attest_preset_custody(pointer, manifest_object)
+        header, index = parent_index(manifest_object)
         try:
             parent_manifest = campaign_custody_manifest_from_payload(header)
         except TypeError, ValueError:
-            raise _malformed_artifact() from None
+            raise malformed_artifact() from None
         if parent_manifest.body_digest != input_request.body.digest:
-            raise _malformed_artifact()
+            raise malformed_artifact()
 
     canonical = (
         input_request.sort == CampaignPortfolioSort(CampaignPortfolioSortField.SPEND, "desc")
@@ -3592,14 +3596,14 @@ def _campaign_preset_segment(  # noqa: PLR0912 -- one custody chain, each refusa
             parent_manifest,
             tuple(row.signature for row in input_request.artifact.rows),
         ):
-            raise _malformed_artifact()
+            raise malformed_artifact()
         return _CampaignPresetResolvedSegment(input_request.artifact, parent_manifest.rows)
 
     pagination = input_request.artifact.pagination
     if pagination is None or not 0 <= input_request.segment_index < pagination.segment_count:
         raise ValidationError(PRESENTATION_REFUSED, "The campaign segment is out of range.")
-    sibling = _indexed_sibling(
-        input_request.runtime,
+    sibling = indexed_sibling(
+        _readers(input_request.runtime),
         pointer,
         index,
         PresetArtifactSiblingIdentity(
@@ -3616,7 +3620,7 @@ def _campaign_preset_segment(  # noqa: PLR0912 -- one custody chain, each refusa
             json.loads(sibling.custody.payload_json)
         )
     except TypeError, ValueError, json.JSONDecodeError:
-        raise _malformed_artifact() from None
+        raise malformed_artifact() from None
     if (
         segment.sort != input_request.sort
         or segment.pagination is None
@@ -3624,146 +3628,8 @@ def _campaign_preset_segment(  # noqa: PLR0912 -- one custody chain, each refusa
         or segment_manifest.body_digest != sibling.body.digest
         or not custody_rows_align(segment_manifest, tuple(row.signature for row in segment.rows))
     ):
-        raise _malformed_artifact()
+        raise malformed_artifact()
     return _CampaignPresetResolvedSegment(segment, segment_manifest.rows)
-
-
-def _parent_index(
-    manifest: PresetArtifactCustodyManifest,
-) -> tuple[dict[str, object], tuple[PresetArtifactSiblingIndexEntry, ...]]:
-    """Split an attested parent custody into its page header and its sibling index."""
-    try:
-        return split_parent_custody(manifest)
-    except TypeError, ValueError, json.JSONDecodeError:
-        raise _malformed_artifact() from None
-
-
-@dataclass(frozen=True, slots=True)
-class _IndexedSibling:
-    """One sibling read through the index: its descriptor, public body and private custody."""
-
-    descriptor: PresetArtifactSiblingDescriptor
-    body: PresetArtifactSiblingBody
-    custody: PresetArtifactSiblingCustody
-
-
-def _indexed_sibling(  # noqa: PLR0913, PLR0917 -- one pointer-bound, index-bound read
-    runtime: PresentationRuntime,
-    pointer: PresetArtifactPointer,
-    index: tuple[PresetArtifactSiblingIndexEntry, ...],
-    identity: PresetArtifactChildIdentity,
-) -> _IndexedSibling:
-    """Read one sibling through the parent custody's index (ADR-145, the two-level read).
-
-    pointer -> parent custody (attested by the caller) -> the index shard whose range covers the
-    identity, digest-checked against the parent's entry -> the identity's descriptor -> its body
-    and custody, each digest-checked. An identity no shard covers or lists, an unreadable or
-    tampered shard, or a sibling whose bytes don't match is the malformed-artifact refusal,
-    never a fallback.
-    """
-    descriptor = _indexed_descriptor(runtime, pointer, index, identity)
-    if descriptor is None:
-        raise _malformed_artifact()
-    return _read_indexed(runtime, pointer, identity, descriptor)
-
-
-def _indexed_descriptor(  # noqa: PLR0913, PLR0917 -- one pointer-bound, index-bound lookup
-    runtime: PresentationRuntime,
-    pointer: PresetArtifactPointer,
-    index: tuple[PresetArtifactSiblingIndexEntry, ...],
-    identity: PresetArtifactChildIdentity,
-) -> PresetArtifactSiblingDescriptor | None:
-    """Find an identity's descriptor in the covering index shard, or None when it isn't listed.
-
-    An unreadable or tampered shard is the malformed-artifact refusal; an identity no shard
-    covers or lists is the caller's to refuse.
-    """
-    custody_store = runtime.preset_artifact_custody
-    position = covering_index_shard(index, identity)
-    if custody_store is None:
-        raise _malformed_artifact()
-    if position is None:
-        return None
-    entry = index[position]
-    try:
-        shard = custody_store.read_sibling(
-            PresetArtifactSiblingReadRequest(
-                pointer.page,
-                pointer.variant,
-                pointer.revision,
-                PresetArtifactSiblingDescriptor(
-                    PresetArtifactIndexShardIdentity(position), None, entry.digest
-                ),
-            )
-        )
-        descriptors = index_shard_descriptors(shard, entry)
-    except InvariantError, TypeError, ValueError, json.JSONDecodeError:
-        raise _malformed_artifact() from None
-    return next((item for item in descriptors if item.identity == identity), None)
-
-
-def _read_indexed(  # noqa: PLR0913, PLR0917 -- one pointer-bound read of a listed sibling
-    runtime: PresentationRuntime,
-    pointer: PresetArtifactPointer,
-    identity: PresetArtifactChildIdentity,
-    descriptor: PresetArtifactSiblingDescriptor,
-) -> _IndexedSibling:
-    """Read a listed sibling's body and custody, each checked against its descriptor."""
-    bodies = runtime.preset_artifact_bodies
-    custody_store = runtime.preset_artifact_custody
-    if bodies is None or custody_store is None:
-        raise _malformed_artifact()
-    request = PresetArtifactSiblingReadRequest(
-        pointer.page, pointer.variant, pointer.revision, descriptor
-    )
-    try:
-        public = bodies.read_sibling(request)
-        private = custody_store.read_sibling(request)
-    except InvariantError:
-        raise _malformed_artifact() from None
-    expected = (pointer.page, pointer.variant, pointer.revision, identity)
-    if (
-        (public.page, public.variant, public.revision, public.identity) != expected
-        or (private.page, private.variant, private.revision, private.identity) != expected
-        or public.digest != descriptor.body_digest
-        or private.digest != descriptor.custody_digest
-    ):
-        raise _malformed_artifact()
-    return _IndexedSibling(descriptor, public, private)
-
-
-def _attest_campaign_preset_custody(
-    pointer: PresetArtifactPointer, manifest: PresetArtifactCustodyManifest
-) -> None:
-    """Reject an adapter response whose identity or immutable bytes differ from the pointer."""
-    if (
-        manifest.page,
-        manifest.variant,
-        manifest.revision,
-        manifest.digest,
-    ) != (
-        pointer.page,
-        pointer.variant,
-        pointer.revision,
-        pointer.custody_digest,
-    ):
-        raise _malformed_artifact()
-
-
-def _attest_campaign_preset_body(pointer: PresetArtifactPointer, body: PresetArtifactBody) -> None:
-    """Reject an adapter response whose identity or immutable bytes differ from the pointer."""
-    if (
-        body.page,
-        body.variant,
-        body.revision,
-        body.digest,
-    ) != (
-        pointer.page,
-        pointer.variant,
-        pointer.revision,
-        pointer.body_digest,
-    ):
-        raise _malformed_artifact()
 
 
 def _roster_temporal_control(
@@ -3884,7 +3750,7 @@ def _campaign_preset_temporal(
         isinstance(resolution, TemporalResolutionUnavailable)
         or resolution.control.resolved.window != artifact.period
     ):
-        raise _malformed_artifact()
+        raise malformed_artifact()
     return _roster_temporal_control(resolution.control, policy, roster)
 
 
@@ -3922,11 +3788,11 @@ def _v2_retail_health_preset_parent_response(
         return _retail_health_preset_unavailable(request, input_request.runtime, roster)
     generation = _served_generation(input_request.runtime, pointer)
     body = bodies.read(pointer)
-    _attest_campaign_preset_body(pointer, body)
+    attest_preset_body(pointer, body)
     try:
         payload = json.loads(body.payload_json)
     except json.JSONDecodeError:
-        raise _malformed_artifact() from None
+        raise malformed_artifact() from None
     if retail_health_artifact_superseded(payload):
         # A body baked before render format 13 is this preset's not-yet-published absence, as a
         # missing pointer is, until the page's next bake replaces it (never decoded, never 500).
@@ -3942,7 +3808,7 @@ def _v2_retail_health_preset_parent_response(
     try:
         artifact = retail_health_artifact_from_payload(payload)
     except TypeError, ValueError:
-        raise _malformed_artifact() from None
+        raise malformed_artifact() from None
     temporal = _retail_health_preset_temporal(request, artifact, roster)
     custody = _retail_health_custody(input_request.runtime, pointer, body, artifact)
     product_ads: dict[str, object] | None = None
@@ -3997,23 +3863,23 @@ def _retail_product_ads_part(  # noqa: PLR0913, PLR0917 -- one pointer- and inde
     malformed-artifact refusal.
     """
     identity = PresetArtifactProductAdsIdentity()
-    descriptor = _indexed_descriptor(runtime, pointer, index, identity)
+    descriptor = indexed_descriptor(_readers(runtime), pointer, index, identity)
     if descriptor is None:
         return None
-    sibling = _read_indexed(runtime, pointer, identity, descriptor)
+    sibling = read_indexed(_readers(runtime), pointer, identity, descriptor)
     try:
         payload = json.loads(sibling.body.payload_json)
         ads = retail_product_ads_from_payload(payload)
         custody = retail_product_ads_custody_from_payload(json.loads(sibling.custody.payload_json))
     except TypeError, ValueError, json.JSONDecodeError:
-        raise _malformed_artifact() from None
+        raise malformed_artifact() from None
     if (
         custody.body_digest != sibling.body.digest
         or (ads.period, ads.prior_period) != (artifact.period, artifact.prior_period)
         or tuple(row.child_asin for row in ads.rows)
         != tuple(row.child_asin for row in artifact.rows)
     ):
-        raise _malformed_artifact()
+        raise malformed_artifact()
     return cast("dict[str, object]", payload)
 
 
@@ -4077,7 +3943,7 @@ def _retail_health_preset_temporal(
         isinstance(resolution, TemporalResolutionUnavailable)
         or resolution.control.resolved.window != artifact.period
     ):
-        raise _malformed_artifact()
+        raise malformed_artifact()
     return _roster_temporal_control(resolution.control, policy, roster)
 
 
@@ -4513,27 +4379,27 @@ def _audiences_part_response(  # noqa: PLR0913, PLR0917 -- the request, runtime,
     pointer, body = parent
     custody_store = runtime.preset_artifact_custody
     if custody_store is None or pointer.custody_digest is None:
-        raise _malformed_artifact()
+        raise malformed_artifact()
     manifest = custody_store.read(pointer)
-    _attest_campaign_preset_custody(pointer, manifest)
-    header, index = _parent_index(manifest)
+    attest_preset_custody(pointer, manifest)
+    header, index = parent_index(manifest)
     if header.get("body_digest") != body.digest:
-        raise _malformed_artifact()
-    descriptor = _indexed_descriptor(runtime, pointer, index, part.identity)
+        raise malformed_artifact()
+    descriptor = indexed_descriptor(_readers(runtime), pointer, index, part.identity)
     if descriptor is None:
         raise ValidationError(PRESENTATION_REFUSED, _AUDIENCES_PART_INVALID)
-    sibling = _read_indexed(runtime, pointer, part.identity, descriptor)
+    sibling = read_indexed(_readers(runtime), pointer, part.identity, descriptor)
     try:
         payload = require_audiences_part_payload(
             json.loads(sibling.body.payload_json), part.part, pointer.revision.value
         )
         custody = cast("dict[str, object]", json.loads(sibling.custody.payload_json))
     except TypeError, ValueError, json.JSONDecodeError:
-        raise _malformed_artifact() from None
+        raise malformed_artifact() from None
     if custody.get("body_digest") != sibling.body.digest or any(
         payload.get(key) != value for key, value in part.fields.items()
     ):
-        raise _malformed_artifact()
+        raise malformed_artifact()
     return _json(
         200,
         {
@@ -4642,7 +4508,7 @@ def _v2_scorecard_parent_response(input_request: _V2ParentResponseRequest) -> di
     # refresh-pending generation is refused here, as campaigns and retail-health refuse it.
     generation = _served_generation(runtime, pointer)
     body = bodies.read(pointer)
-    _attest_campaign_preset_body(pointer, body)
+    attest_preset_body(pointer, body)
     try:
         payload = cast("dict[str, object]", json.loads(body.payload_json))
         period = cast("dict[str, str]", payload["period"])
@@ -4662,7 +4528,7 @@ def _v2_scorecard_parent_response(input_request: _V2ParentResponseRequest) -> di
             raise ValueError("scorecard body is not the pointer's.")
         served_period = ServedPeriod(preset, window, prior_window, period_label)
     except KeyError, TypeError, ValueError, json.JSONDecodeError:
-        raise _malformed_artifact() from None
+        raise malformed_artifact() from None
     temporal = baked_preset_control_v2(
         BakedControlRequest(policy, request.temporal_selection, served_period, windows)
     )
@@ -4765,7 +4631,7 @@ def _v2_new_customers_parent_response(input_request: _V2ParentResponseRequest) -
     # refresh-pending generation is refused here, as campaigns and retail-health refuse it.
     generation = _served_generation(runtime, pointer)
     body = bodies.read(pointer)
-    _attest_campaign_preset_body(pointer, body)
+    attest_preset_body(pointer, body)
     try:
         payload = cast("dict[str, object]", json.loads(body.payload_json))
         period = cast("dict[str, str]", payload["period"])
@@ -4788,7 +4654,7 @@ def _v2_new_customers_parent_response(input_request: _V2ParentResponseRequest) -
         served_period = ServedPeriod(preset, window, prior_window, period_label)
         served = resolve_new_customers_payload(payload, runtime.clock().date())
     except KeyError, TypeError, ValueError, json.JSONDecodeError:
-        raise _malformed_artifact() from None
+        raise malformed_artifact() from None
     temporal = baked_preset_control_v2(
         BakedControlRequest(policy, request.temporal_selection, served_period, windows)
     )
@@ -4887,18 +4753,18 @@ def _v2_audiences_parent_response(  # noqa: PLR0912, PLR0915 -- one strict serve
             raise ValidationError(PRESENTATION_REFUSED, _AUDIENCES_PART_INVALID)
         return _audiences_window_unavailable(request, runtime, preset, windows)
     if pointer.resolved_window is None:
-        raise _malformed_artifact()
+        raise malformed_artifact()
     # S6 §2.9 (B4): the pointer case is decided before any body read; an ungranted or
     # refresh-pending generation is refused here, as campaigns and retail-health refuse it.
     generation = _served_generation(runtime, pointer)
     body = bodies.read(pointer)
-    _attest_campaign_preset_body(pointer, body)
+    attest_preset_body(pointer, body)
     if part is not None:
         return _audiences_part_response(request, runtime, (pointer, body), part)
     try:
         decoded = cast("object", json.loads(body.payload_json))
     except json.JSONDecodeError:
-        raise _malformed_artifact() from None
+        raise malformed_artifact() from None
     if audiences_artifact_superseded(decoded):
         # A body baked before this artifact version is the page's not-yet-published absence,
         # as a missing pointer is, until the first re-bake after the deploy replaces it.
@@ -4915,7 +4781,7 @@ def _v2_audiences_parent_response(  # noqa: PLR0912, PLR0915 -- one strict serve
         served = resolve_audiences_payload(payload, runtime.clock().date())
         served_period = ServedPeriod(preset, window, None, month["label"])
     except KeyError, TypeError, ValueError, json.JSONDecodeError:
-        raise _malformed_artifact() from None
+        raise malformed_artifact() from None
     temporal = baked_preset_control_v2(
         BakedControlRequest(policy, request.temporal_selection, served_period, windows)
     )
@@ -4948,7 +4814,7 @@ def _v2_audiences_parent_response(  # noqa: PLR0912, PLR0915 -- one strict serve
     try:
         require_audiences_artifact_payload(served, served=True)
     except TypeError, ValueError:
-        raise _malformed_artifact() from None
+        raise malformed_artifact() from None
     record = PageArtifactRecord(
         reference=page_record.reference,
         artifact=PageArtifact(
@@ -5029,7 +4895,7 @@ def _reach_body(
         if not all(isinstance(slot, dict) for slot in slots):
             raise TypeError("a reach insight slot is not an object.")
     except KeyError, TypeError, ValueError, json.JSONDecodeError:
-        raise _malformed_artifact() from None
+        raise malformed_artifact() from None
     return payload, _ReachPeriod(window, label), cast("list[dict[str, object]]", slots)
 
 
@@ -5073,7 +4939,7 @@ def _v2_reach_parent_response(input_request: _V2ParentResponseRequest) -> dict[s
     # refresh-pending generation is refused here, as campaigns and retail-health refuse it.
     generation = _served_generation(runtime, pointer)
     body = bodies.read(pointer)
-    _attest_campaign_preset_body(pointer, body)
+    attest_preset_body(pointer, body)
     served, period, slots = _reach_body(pointer, body, preset)
     temporal = baked_preset_control_v2(
         BakedControlRequest(
@@ -5109,7 +4975,7 @@ def _v2_reach_parent_response(input_request: _V2ParentResponseRequest) -> dict[s
     try:
         require_reach_artifact_payload(served)
     except TypeError, ValueError:
-        raise _malformed_artifact() from None
+        raise malformed_artifact() from None
     record = PageArtifactRecord(
         reference=page_record.reference,
         artifact=PageArtifact(
@@ -5188,13 +5054,13 @@ def _v2_retention_parent_response(input_request: _V2ParentResponseRequest) -> di
             ),
         )
     if pointer.resolved_window is None:
-        raise _malformed_artifact()
+        raise malformed_artifact()
     offered_month = pointer.resolved_window.end.isoformat()[:7]
     # S6 §2.9 (B4): the pointer case is decided before any body read; an ungranted or
     # refresh-pending generation is refused here, as campaigns and retail-health refuse it.
     generation = _served_generation(runtime, pointer)
     body = bodies.read(pointer)
-    _attest_campaign_preset_body(pointer, body)
+    attest_preset_body(pointer, body)
     try:
         payload = require_retention_artifact_payload(json.loads(body.payload_json))
         vintage = cast("dict[str, object]", payload["vintage"])
@@ -5207,7 +5073,7 @@ def _v2_retention_parent_response(input_request: _V2ParentResponseRequest) -> di
         if month != offered_month or window != pointer.resolved_window:
             raise ValueError("retention body window does not match its pointer")
     except KeyError, TypeError, ValueError, json.JSONDecodeError:
-        raise _malformed_artifact() from None
+        raise malformed_artifact() from None
     temporal = VintageControl(
         resolved=VintageResolved(as_of_month=month, period_label=label, window=window)
     )
@@ -5312,19 +5178,19 @@ def _retail_health_custody(  # noqa: PLR0913, PLR0917 -- one pointer-bound read
     if pointer.custody_digest is None:
         if not artifact.rows:
             return None
-        raise _malformed_artifact()
+        raise malformed_artifact()
     store = runtime.preset_artifact_custody
     if store is None:
-        raise _malformed_artifact()
+        raise malformed_artifact()
     manifest_object = store.read(pointer)
-    _attest_campaign_preset_custody(pointer, manifest_object)
-    header, index = _parent_index(manifest_object)
+    attest_preset_custody(pointer, manifest_object)
+    header, index = parent_index(manifest_object)
     try:
         manifest = retail_health_custody_manifest_from_payload(header)
     except TypeError, ValueError:
-        raise _malformed_artifact() from None
+        raise malformed_artifact() from None
     if manifest.body_digest != body.digest or len(manifest.products) != len(artifact.rows):
-        raise _malformed_artifact()
+        raise malformed_artifact()
     return manifest, index
 
 
@@ -5652,37 +5518,37 @@ def _redeem_retail_product(
         or parts[1] != preset.value
         or parts[3] != product_ref_for(capability.product)
     ):
-        raise _malformed_artifact()
+        raise malformed_artifact()
     page, variant = PresetArtifactPage(parts[0]), PresetArtifactVariant(parts[1])
     pointer = pointers.current(page, variant)
     if pointer is None or pointer.revision.value != parts[2]:
         # The bake advanced since the row was served: the page re-serves its parent.
         raise _refresh_required()
     if pointer.custody_digest is None:
-        raise _malformed_artifact()
+        raise malformed_artifact()
     manifest_object = custody_store.read(pointer)
-    _attest_campaign_preset_custody(pointer, manifest_object)
-    header, index = _parent_index(manifest_object)
+    attest_preset_custody(pointer, manifest_object)
+    header, index = parent_index(manifest_object)
     try:
         manifest = retail_health_custody_manifest_from_payload(header)
     except TypeError, ValueError:
-        raise _malformed_artifact() from None
+        raise malformed_artifact() from None
     product_ref = parts[3]
     if (
         manifest.body_digest != pointer.body_digest
         or manifest.product(product_ref) != capability.product
     ):
-        raise _malformed_artifact()
+        raise malformed_artifact()
     # The child's one digest home is the index (ADR-145): a ref it doesn't list is malformed.
-    child = _indexed_sibling(
-        runtime, pointer, index, PresetArtifactProductChildIdentity(product_ref)
+    child = indexed_sibling(
+        _readers(runtime), pointer, index, PresetArtifactProductChildIdentity(product_ref)
     )
     child_body, child_custody = child.body, child.custody
     try:
         private = retail_product_child_custody_from_payload(json.loads(child_custody.payload_json))
         detail = retail_product_detail_from_payload(json.loads(child_body.payload_json))
     except TypeError, ValueError, json.JSONDecodeError:
-        raise _malformed_artifact() from None
+        raise malformed_artifact() from None
     if (
         private.product_ref != product_ref
         or private.product != capability.product
@@ -5690,7 +5556,7 @@ def _redeem_retail_product(
         or detail.period != temporal.resolved.window
         or detail.outcome is not RetailProductDetailOutcome.SELECTED
     ):
-        raise _malformed_artifact()
+        raise malformed_artifact()
     return _RedeemedRetailProduct(
         request, capability, parent, temporal, pointer, product_ref, detail
     )
@@ -5752,7 +5618,7 @@ def _retail_health_product_response(
         or declaration.artifact_type != RETAIL_PRODUCT_DETAIL_ARTIFACT_TYPE
         or declaration.version != RETAIL_PRODUCT_DETAIL_ARTIFACT_VERSION
     ):
-        raise _malformed_artifact()
+        raise malformed_artifact()
     page: dict[str, object] = {
         "actions": [],
         "artifact": payload,
@@ -5872,7 +5738,7 @@ def _reissue_campaign_preset_page(input_request: _CampaignPresetServeRequest) ->
             and request.campaign_segment != 0
         )
     ):
-        raise _malformed_artifact()
+        raise malformed_artifact()
     segment = artifact
     custody_by_signature: dict[SafeCampaignDisplaySignature, CampaignCustodyRow] = (
         {}
@@ -6047,11 +5913,11 @@ def _v2_page_projection(
 ) -> dict[str, object]:
     """Replace legacy page identity/actions only after exact artifact and period binding."""
     if not isinstance(legacy_page, dict):
-        raise _malformed_artifact()
+        raise malformed_artifact()
     page = cast("dict[str, object]", legacy_page)
     artifact = page.get("artifact")
     if not isinstance(artifact, dict):
-        raise _malformed_artifact()
+        raise malformed_artifact()
     payload = cast("dict[str, object]", artifact)
     artifact_type = page.get("artifact_type")
     artifact_version = page.get("artifact_version")
@@ -6066,7 +5932,7 @@ def _v2_page_projection(
         or not isinstance(kind, str)
         or not kind.strip()
     ):
-        raise _malformed_artifact()
+        raise malformed_artifact()
     schema = _v2_page_schema(operation)
     declaration = next(
         (
@@ -6077,12 +5943,12 @@ def _v2_page_projection(
         None,
     )
     if declaration is None:
-        raise _malformed_artifact()
+        raise malformed_artifact()
     outcome = _v2_artifact_outcome(artifact_type, payload)
     if outcome not in declaration.outcomes:
-        raise _malformed_artifact()
+        raise malformed_artifact()
     if _v2_artifact_period(artifact_type, payload) != _window_json(temporal.resolved.window):
-        raise _malformed_artifact()
+        raise malformed_artifact()
     projected: dict[str, object] = {
         "actions": [
             {
@@ -6103,7 +5969,7 @@ def _v2_page_projection(
     parent_revision = page.get("parent_revision")
     if parent_revision is not None:
         if not isinstance(parent_revision, str) or not parent_revision.strip():
-            raise _malformed_artifact()
+            raise malformed_artifact()
         projected["parent_revision"] = parent_revision
     return projected
 
@@ -6246,14 +6112,14 @@ def _v2_artifact_outcome(artifact_type: str, payload: dict[str, object]) -> str:
     if artifact_type == CHANNEL_ARTIFACT_TYPE:
         current = payload.get("current")
         if not isinstance(current, dict):
-            raise _malformed_artifact()
+            raise malformed_artifact()
         value = cast("dict[str, object]", current).get("outcome")
     elif artifact_type in {MARKETPLACE_COMPARISON_ARTIFACT_TYPE, DATA_HEALTH_ARTIFACT_TYPE}:
         value = payload.get("state")
     else:
         value = payload.get("outcome")
     if not isinstance(value, str) or not value.strip():
-        raise _malformed_artifact()
+        raise malformed_artifact()
     return value
 
 
@@ -6262,19 +6128,19 @@ def _v2_artifact_period(artifact_type: str, payload: dict[str, object]) -> dict[
     if artifact_type == CHANNEL_ARTIFACT_TYPE:
         current = payload.get("current")
         if not isinstance(current, dict):
-            raise _malformed_artifact()
+            raise malformed_artifact()
         value = cast("dict[str, object]", current).get("period")
     elif artifact_type == MARKETPLACE_COMPARISON_ARTIFACT_TYPE:
         value = payload.get("current_window")
     else:
         value = payload.get("period")
     if not isinstance(value, dict):
-        raise _malformed_artifact()
+        raise malformed_artifact()
     period = cast("dict[str, object]", value)
     if set(period) != {"start", "end"} or any(
         not isinstance(item, str) for item in period.values()
     ):
-        raise _malformed_artifact()
+        raise malformed_artifact()
     return cast("dict[str, str]", period)
 
 
@@ -6287,17 +6153,17 @@ def _v2_channel_row_capabilities(
         return []
     raw_capabilities = legacy_body.get("row_capabilities", [])
     if not isinstance(raw_capabilities, list):
-        raise _malformed_artifact()
+        raise malformed_artifact()
     raw_capability_list = cast("list[object]", raw_capabilities)
     capabilities: list[dict[str, str]] = []
     for raw in raw_capability_list:
         if not isinstance(raw, dict):
-            raise _malformed_artifact()
+            raise malformed_artifact()
         capability = cast("dict[str, object]", raw)
         if set(capability) != {"expires_at", "safe_channel_label", "selection_reference"}:
-            raise _malformed_artifact()
+            raise malformed_artifact()
         if any(not isinstance(value, str) or not value.strip() for value in capability.values()):
-            raise _malformed_artifact()
+            raise malformed_artifact()
         capabilities.append(cast("dict[str, str]", capability))
     return capabilities
 
@@ -6429,22 +6295,24 @@ def _campaign_filter_parent(  # noqa: PLR0913, PLR0917 -- one pointer-bound sibl
         )
     custody_store = runtime.preset_artifact_custody
     if pointer.custody_digest is None or custody_store is None:
-        raise _malformed_artifact()
+        raise malformed_artifact()
     manifest_object = custody_store.read(pointer)
-    _attest_campaign_preset_custody(pointer, manifest_object)
-    header, index = _parent_index(manifest_object)
+    attest_preset_custody(pointer, manifest_object)
+    header, index = parent_index(manifest_object)
     try:
         parent_manifest = campaign_custody_manifest_from_payload(header)
     except TypeError, ValueError:
-        raise _malformed_artifact() from None
+        raise malformed_artifact() from None
     if parent_manifest.body_digest != body.digest:
-        raise _malformed_artifact()
-    sibling = _indexed_sibling(runtime, pointer, index, PresetArtifactFilterIdentity(filter_id))
+        raise malformed_artifact()
+    sibling = indexed_sibling(
+        _readers(runtime), pointer, index, PresetArtifactFilterIdentity(filter_id)
+    )
     try:
         filtered = campaign_portfolio_artifact_from_payload(json.loads(sibling.body.payload_json))
         manifest = campaign_custody_manifest_from_payload(json.loads(sibling.custody.payload_json))
     except TypeError, ValueError, json.JSONDecodeError:
-        raise _malformed_artifact() from None
+        raise malformed_artifact() from None
     if (
         filtered.channel_filter is None
         or filtered.channel_filter.selected != filter_id
@@ -6453,7 +6321,7 @@ def _campaign_filter_parent(  # noqa: PLR0913, PLR0917 -- one pointer-bound sibl
         or manifest.body_digest != sibling.body.digest
         or not custody_rows_align(manifest, tuple(row.signature for row in filtered.rows))
     ):
-        raise _malformed_artifact()
+        raise malformed_artifact()
     return _CampaignFilterParent(filtered, sibling.body.digest, manifest, index, filter_id)
 
 
@@ -6984,14 +6852,6 @@ def _schema_for_operation(
     if schema is None:
         raise RuntimeError("presentation page schema is unavailable.")
     return schema
-
-
-def _malformed_artifact() -> InvariantError:
-    return InvariantError(
-        ARTIFACT_MALFORMED,
-        "Persisted durable artifact bytes are malformed.",
-        context={"record_kind": "artifact"},
-    )
 
 
 def _telemetry_operation(event: dict[str, Any]) -> str:
@@ -8283,7 +8143,7 @@ def _validated_campaign_capability(
             else campaign_page_artifact_from_payload(parent.artifact.payload)
         )
     except TypeError, ValueError:
-        raise _malformed_artifact() from None
+        raise malformed_artifact() from None
     matching_choices = (
         tuple(
             choice
@@ -8355,6 +8215,160 @@ def _validated_campaign_capability(
         signature=current_signature,
         period=parent_model.period,
         prior_period=_preceding_period(parent_model.period),
+    )
+
+
+_WEEKLY_AMOUNT = re.compile(r"[0-9]+(\.[0-9]{1,2})?")
+_MOVE_ENDPOINTS = frozenset({"from_reference", "to_reference"})
+_MOVE_FIELDS = _MOVE_ENDPOINTS | {"weekly_amount", "horizon_weeks"}
+
+
+@dataclass(frozen=True, slots=True)
+class _SpendResponseInput:
+    """One spend-response request: a readout, a one-campaign change, or a two-campaign move."""
+
+    session_id: str
+    reference: PageContextReference | None
+    change: SpendChangeRequest | None = None
+    pair: bool = False
+
+
+def _spend_response_invalid() -> ValidationError:
+    return ValidationError(PRESENTATION_REFUSED, "The presentation request fields are invalid.")
+
+
+def _spend_change(move: dict[str, object], policy: SpendResponsePolicy) -> SpendChangeRequest:
+    """Validate the weekly amount and horizon; `from` alone is a cut, `to` alone an add."""
+    amount, horizon = move["weekly_amount"], move["horizon_weeks"]
+    if not isinstance(amount, str) or not _WEEKLY_AMOUNT.fullmatch(amount):
+        raise ValidationError(PRESENTATION_REFUSED, "The weekly amount is invalid.")
+    if isinstance(horizon, bool) or not isinstance(horizon, int):
+        raise ValidationError(PRESENTATION_REFUSED, "The horizon is invalid.")
+    direction = ChangeDirection.CUT if "from_reference" in move else ChangeDirection.ADD
+    try:
+        return SpendChangeRequest(direction, Decimal(amount), horizon, policy.simulation)
+    except ValueError:
+        raise ValidationError(PRESENTATION_REFUSED, "The spend change is invalid.") from None
+
+
+def _spend_response_request(
+    event: dict[str, Any], policy: SpendResponsePolicy
+) -> _SpendResponseInput:
+    """Decode the closed grammar: `selection_reference`, or `move` with one or two endpoints."""
+    payload = _body(event)
+    fields = set(payload)
+    if fields not in ({"session_id", "selection_reference"}, {"session_id", "move"}):
+        raise _spend_response_invalid()
+    session_id = _text(payload["session_id"], "session_id")
+    if len(session_id) > MAX_SESSION_ID_LENGTH:
+        raise ValidationError(PRESENTATION_REFUSED, "session_id is too long.")
+    if "selection_reference" in payload:
+        return _SpendResponseInput(session_id, _selection_reference(payload["selection_reference"]))
+    move = payload["move"]
+    if not isinstance(move, dict):
+        raise _spend_response_invalid()
+    move = cast("dict[str, object]", move)
+    endpoints = sorted(set(move) & _MOVE_ENDPOINTS)
+    if set(move) - _MOVE_FIELDS or {"weekly_amount", "horizon_weeks"} - set(move) or not endpoints:
+        raise _spend_response_invalid()
+    references = tuple(_selection_reference(move[name]) for name in endpoints)
+    change = _spend_change(move, policy)
+    if len(references) == 2:  # noqa: PLR2004 -- a move names its two endpoints
+        return _SpendResponseInput(session_id, None, change, pair=True)
+    return _SpendResponseInput(session_id, references[0], change)
+
+
+def _report_spend_response_unavailable(reason: Unavailable) -> None:
+    """Log every unavailable answer; unattested bytes are a warning (ADR-145)."""
+    report_operation(
+        OperationLog(
+            operation=TELEMETRY_OPERATIONS[CAMPAIGN_SPEND_RESPONSE_PATH],
+            component="presentation_api",
+            phase="stored_curve_read",
+            outcome="refused",
+            severity=(LogSeverity.WARNING if reason is Unavailable.MALFORMED else LogSeverity.INFO),
+            details={"reason": reason.value},
+        ),
+        LOGGER,
+    )
+
+
+def _stored_spend_response(
+    owner: str, request: _SpendResponseInput, runtime: PresentationRuntime
+) -> SpendResponseAnswer:
+    """Redeem the row capability, then answer from its bake revision's stored record."""
+    policy, store = runtime.spend_response_policy, runtime.spend_response
+    if policy is None or store is None or request.reference is None:
+        raise RuntimeError("spend response runtime is unavailable.")
+    selected = _validated_campaign_capability(
+        _AnalyticalExecution(
+            owner,
+            CAMPAIGN_DETAIL_PATH,
+            _AnalyticalPresentationInput(
+                session_id=request.session_id, selection_reference=request.reference
+            ),
+            runtime,
+        )
+    )
+    parent = selected.parent.artifact
+    try:
+        block = (
+            campaign_portfolio_artifact_from_payload(parent.payload).spend_response
+            if parent.artifact_type == CAMPAIGN_PORTFOLIO_ARTIFACT_TYPE
+            else None
+        )
+    except TypeError, ValueError:
+        raise malformed_artifact() from None
+    if block is None:
+        reason = Unavailable.NOT_BAKED
+    elif block.status is BlockStatus.UNAVAILABLE:
+        reason = block.unavailable_reason or Unavailable.STORE_UNAVAILABLE
+    else:
+        capability = selected.capability
+        stored = store.curve(
+            StoredCurveRequest(
+                capability.campaign.value,
+                capability.marketplace.value,
+                block.variant,
+                block.revision,
+            )
+        )
+        if isinstance(stored, StoredCurveResult):
+            return stored_answer(
+                StoredAnswerRequest(
+                    stored.record, selected.signature, stored.freshness, policy, request.change
+                )
+            )
+        reason = stored.reason
+    _report_spend_response_unavailable(reason)
+    return unavailable_answer(reason, policy)
+
+
+def _campaign_spend_response(
+    event: dict[str, Any], owner: str, runtime: PresentationRuntime
+) -> dict[str, Any]:
+    """Serve one campaign's stored spend response (ADR-164); nothing is refit or read live.
+
+    A move between two campaigns is refused before any redemption: no governed source rules
+    out shared attributed products (decisions D-4). Every unavailable store is a 200 refusal
+    with the policy's text and no figure (review finding 3).
+    """
+    policy = runtime.spend_response_policy
+    if policy is None:
+        raise RuntimeError("spend response policy is unavailable.")
+    request = _spend_response_request(event, policy)
+    answer = (
+        pair_refused_answer(policy)
+        if request.pair
+        else _stored_spend_response(owner, request, runtime)
+    )
+    return _json(
+        200,
+        {
+            "kind": "campaign_spend_response",
+            "session_id": request.session_id,
+            **spend_response_answer_payload(answer),
+        },
     )
 
 
@@ -10839,6 +10853,23 @@ MEASUREMENTS = MeasurementTooling(
         ),
     ),
 )
+SPEND_RESPONSE_POLICY = load_spend_response_policy(ROOT / SPEND_RESPONSE_POLICY_PATH).policy
+SPEND_RESPONSE = (
+    SpendResponseStore(
+        SpendResponseStoreDependencies(
+            PRESET_ARTIFACT_POINTERS,
+            PRESET_ARTIFACT_BODIES,
+            PRESET_ARTIFACT_CUSTODY,
+            GRAPH_SERVING,
+            SPEND_RESPONSE_POLICY,
+            lambda: datetime.now(UTC),
+        )
+    )
+    if PRESET_ARTIFACT_POINTERS is not None
+    and PRESET_ARTIFACT_BODIES is not None
+    and PRESET_ARTIFACT_CUSTODY is not None
+    else None
+)
 RUNTIME = PresentationRuntime(
     catalog=ENTITY_CATALOG,
     page_context=PAGE_CONTEXT,
@@ -10884,6 +10915,8 @@ RUNTIME = PresentationRuntime(
     preset_artifact_pointers=PRESET_ARTIFACT_POINTERS,
     preset_artifact_custody=PRESET_ARTIFACT_CUSTODY,
     graph_serving=GRAPH_SERVING,
+    spend_response=SPEND_RESPONSE,
+    spend_response_policy=SPEND_RESPONSE_POLICY,
     clock=lambda: datetime.now(UTC),
     token_minter=_mint_token,
 )

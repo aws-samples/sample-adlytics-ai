@@ -710,8 +710,8 @@ describe('T2 alarm coverage (ADR-133 clause 4)', () => {
 
   it('declares exactly the routed Presentation operations as page routes', () => {
     expect(pageRosterViolations(fs.readFileSync(HANDLER_PY, 'utf8'))).toStrictEqual([]);
-    // Not vacuous: 17 routed pages, each owned by its page alarm in check 2.
-    expect(PAGE_ROUTES).toHaveLength(17);
+    // Not vacuous: 18 routed pages, each owned by its page alarm in check 2.
+    expect(PAGE_ROUTES).toHaveLength(18);
   });
 
   it('gives every page route exactly one page alarm', () => {

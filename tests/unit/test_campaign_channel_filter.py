@@ -88,6 +88,7 @@ from domain.presentation.preset_artifacts import (
     index_shard_descriptors,
     split_parent_custody,
 )
+from domain.saturation.policy import SpendResponsePolicy
 from domain.semantics.analytical_resolution import (
     AuthorizedAnalyticalScope,
     EffectiveLabel,
@@ -142,6 +143,7 @@ def _alias(campaign: FictionalCampaign) -> EntityAlias:
 def _bake(
     compiler: FilterCompiler | None = None,
     estate: tuple[FictionalCampaign, ...] = ESTATE,
+    spend_response: SpendResponsePolicy | None = None,
 ) -> PresetArtifactPublicationRequest:
     source = RetainedCampaignPresetArtifactSource(
         coverage=Coverage(),
@@ -163,6 +165,7 @@ def _bake(
         clock=lambda: __import__("datetime").datetime(2026, 8, 22, 12),
         labels=LABELS,
         channel_order=CHANNEL_ORDER,
+        spend_response=spend_response,
     )
     request = source.publication_for(VARIANT)
     assert isinstance(request, PresetArtifactPublicationRequest)

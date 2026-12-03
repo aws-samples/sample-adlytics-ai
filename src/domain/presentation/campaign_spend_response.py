@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: MIT-0
-"""The Campaigns body's served spend response block and its exact codec (ADR-164).
+"""The Campaigns body's spend response block, its exact codec, and one campaign's answer (ADR-164).
 
 The bake builds one block per channel filter from the stored records of its revision. The block
 is display data: every readout names its campaign by its safe display signature, never a
 canonical selector, and every figure is the stored record's own, written beside its display
 string. Reason text, next steps and labels are the policy's server text, carried verbatim.
+One campaign's answer (`stored_answer`) is built from its stored record for the page route and
+chat alike, so both serve the same figures.
 """
 
 from __future__ import annotations
@@ -13,6 +15,7 @@ import math
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from enum import StrEnum
 from typing import TYPE_CHECKING, Final, cast
 
 from domain.presentation.campaign_attribution import (
@@ -21,9 +24,10 @@ from domain.presentation.campaign_attribution import (
     safe_campaign_display_signature_payload,
 )
 from domain.presentation.currency_display import currency_display_text, currency_display_value
-from domain.saturation.policy import Unavailable, WithheldReason
-from domain.saturation.readout import BlockStatus
-from domain.saturation.store import CurveState
+from domain.saturation.policy import SimulationRefusal, Unavailable, WithheldReason
+from domain.saturation.readout import BlockStatus, campaign_readout
+from domain.saturation.simulate import ChangeDirection, SpendChangeRefusal, simulate
+from domain.saturation.store import CurveState, Withheld, cents, significant
 from domain.saturation.weekly import SpendResponseSpan
 from domain.semantics.calendar_periods import day_label
 from domain.shared_kernel.provenance import FreshnessStatus
@@ -32,7 +36,9 @@ if TYPE_CHECKING:  # pragma: no cover
     from collections.abc import Mapping
 
     from domain.saturation.policy import SpendResponsePolicy
-    from domain.saturation.readout import CampaignSpendReadout, EstateSpendResponse
+    from domain.saturation.readout import Band, CampaignSpendReadout, EstateSpendResponse
+    from domain.saturation.simulate import SpendChangeRequest, SpendChangeResult
+    from domain.saturation.store import SpendResponseRecord
     from domain.saturation.weekly import CampaignKey
 
 SPEND_RESPONSE_KEY: Final = "spend_response"
@@ -496,3 +502,266 @@ def spend_response_block_from_payload(value: object) -> CampaignSpendResponseBlo
     if spend_response_block_payload(block) != value:
         raise ValueError("spend response block payload is not canonical.")
     return block
+
+
+class SpendResponseOutcome(StrEnum):
+    """What one campaign's spend response answer holds."""
+
+    READOUT = "readout"
+    SIMULATED = "simulated"
+    REFUSED = "refused"
+
+
+READOUT_LABELS: Final = BLOCK_LABELS
+SIMULATION_LABELS: Final = (
+    "attributed",
+    "projection",
+    "simulation_range",
+    "no_carryover",
+    "non_additive",
+    "below_range_cut",
+)
+"""A change's labels: its ranges are predictive, weeks carry nothing over and don't add up."""
+
+
+@dataclass(frozen=True, slots=True)
+class SpendResponseRefusalView:
+    """Why nothing (or nothing more) is projected: a code, its server text and next step."""
+
+    code: str
+    text: str
+    next_step: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class SpendChangeWeekView:
+    """One horizon week of a change: spend change, amount not projected, sales change range."""
+
+    week_index: int
+    spend_change: SpendResponseValue
+    not_projected: SpendResponseValue
+    sales_change: SpendResponseBand
+
+
+@dataclass(frozen=True, slots=True)
+class SpendChangeView:
+    """A projected change as served: money to cents, ratios to the stored precision."""
+
+    direction: ChangeDirection
+    horizon_weeks: int
+    currency: str
+    reference_spend: SpendResponseValue
+    new_spend: SpendResponseValue
+    spend_change: SpendResponseValue
+    not_projected: SpendResponseValue
+    weeks: tuple[SpendChangeWeekView, ...]
+    horizon_spend_change: SpendResponseValue
+    horizon_not_projected: SpendResponseValue
+    horizon_sales_change: SpendResponseBand
+    roas_current: SpendResponseBand
+    roas_new: SpendResponseBand
+
+
+@dataclass(frozen=True, slots=True)
+class SpendResponseAnswer:
+    """One campaign's answer, the same on the page route and in chat (ADR-164).
+
+    `readout` is present exactly when the campaign has a published curve, `change` exactly when
+    a change was projected, and `refusal` exactly when the outcome is refused. A refusal for an
+    unavailable store states no span and no figure.
+    """
+
+    outcome: SpendResponseOutcome
+    labels: tuple[tuple[str, str], ...]
+    span: SpendResponseSpan | None = None
+    freshness: FreshnessStatus | None = None
+    readout: SpendResponseReadoutView | None = None
+    change: SpendChangeView | None = None
+    refusal: SpendResponseRefusalView | None = None
+
+    def __post_init__(self) -> None:
+        refused = self.outcome is SpendResponseOutcome.REFUSED
+        if refused != (self.refusal is not None):
+            raise ValueError("a refused answer, and only one, states its refusal.")
+        if (self.outcome is SpendResponseOutcome.SIMULATED) != (self.change is not None):
+            raise ValueError("a simulated answer, and only one, holds a change.")
+        if self.outcome is SpendResponseOutcome.READOUT and self.readout is None:
+            raise ValueError("a readout answer holds a readout.")
+        if self.change is not None and self.readout is None:
+            raise ValueError("a change is projected on a published curve.")
+        if self.span is None and (self.readout is not None or self.labels):
+            raise ValueError("an answer with no span holds no figure and no label.")
+
+
+@dataclass(frozen=True, slots=True)
+class StoredAnswerRequest:
+    """A campaign's stored record, how it is named, and the change asked for, if any."""
+
+    record: SpendResponseRecord
+    signature: SafeCampaignDisplaySignature
+    freshness: FreshnessStatus | None
+    policy: SpendResponsePolicy
+    change: SpendChangeRequest | None = None
+
+
+def unavailable_answer(reason: Unavailable, policy: SpendResponsePolicy) -> SpendResponseAnswer:
+    """Refuse with the unavailable reason's server text: no span, no figure (finding 3)."""
+    text = policy.unavailable_text(reason)
+    return SpendResponseAnswer(
+        SpendResponseOutcome.REFUSED,
+        (),
+        refusal=SpendResponseRefusalView(reason.value, text.text, text.next_step),
+    )
+
+
+def pair_refused_answer(policy: SpendResponsePolicy) -> SpendResponseAnswer:
+    """Refuse a move between two campaigns: no governed source rules out shared products."""
+    code = SimulationRefusal.OVERLAP_UNVERIFIED
+    return SpendResponseAnswer(
+        SpendResponseOutcome.REFUSED,
+        (),
+        refusal=SpendResponseRefusalView(code.value, policy.refusal(code).text, None),
+    )
+
+
+def _money(value: float) -> SpendResponseValue:
+    """Serve a computed money figure at cents; a rounded zero is unsigned."""
+    return money(cents(value) + 0.0)
+
+
+def _ratio(value: float, policy: SpendResponsePolicy) -> SpendResponseValue:
+    return ratio(significant(value, policy.fit.significant_digits) + 0.0)
+
+
+def _money_band(band: Band) -> SpendResponseBand:
+    return SpendResponseBand(_money(band.p10), _money(band.p50), _money(band.p90))
+
+
+def _ratio_band(band: Band, policy: SpendResponsePolicy) -> SpendResponseBand:
+    return SpendResponseBand(
+        _ratio(band.p10, policy), _ratio(band.p50, policy), _ratio(band.p90, policy)
+    )
+
+
+def _change_view(result: SpendChangeResult, policy: SpendResponsePolicy) -> SpendChangeView:
+    total = result.horizon_total
+    first = result.weeks[0]
+    return SpendChangeView(
+        result.direction,
+        result.horizon_weeks,
+        result.currency,
+        _money(result.reference_spend),
+        _money(result.new_spend),
+        _money(first.spend_change),
+        _money(first.not_projected),
+        tuple(
+            SpendChangeWeekView(
+                week.week_index,
+                _money(week.spend_change),
+                _money(week.not_projected),
+                _money_band(week.sales_change),
+            )
+            for week in result.weeks
+        ),
+        _money(total.spend_change),
+        _money(total.not_projected),
+        _money_band(total.sales_change),
+        _ratio_band(result.roas_current, policy),
+        _ratio_band(result.roas_new, policy),
+    )
+
+
+def _labels(names: tuple[str, ...], policy: SpendResponsePolicy) -> tuple[tuple[str, str], ...]:
+    return tuple((name, policy.label(name)) for name in names)
+
+
+def stored_answer(request: StoredAnswerRequest) -> SpendResponseAnswer:
+    """Answer from one stored record: its readout, a projected change, or why there is none."""
+    record, policy = request.record, request.policy
+    span = record.evidence.span
+    if isinstance(record, Withheld):
+        text = policy.reason(record.reason)
+        return SpendResponseAnswer(
+            SpendResponseOutcome.REFUSED,
+            (),
+            span,
+            request.freshness,
+            refusal=SpendResponseRefusalView(record.reason.value, text.text, text.next_step),
+        )
+    readout = _readout_view(campaign_readout(record, policy), request.signature, policy)
+    if request.change is None:
+        return SpendResponseAnswer(
+            SpendResponseOutcome.READOUT,
+            _labels(READOUT_LABELS, policy),
+            span,
+            request.freshness,
+            readout,
+        )
+    result = simulate(request.change, record, policy)
+    if isinstance(result, SpendChangeRefusal):
+        return SpendResponseAnswer(
+            SpendResponseOutcome.REFUSED,
+            _labels(READOUT_LABELS, policy),
+            span,
+            request.freshness,
+            readout,
+            refusal=SpendResponseRefusalView(result.code.value, result.text, result.next_step),
+        )
+    return SpendResponseAnswer(
+        SpendResponseOutcome.SIMULATED,
+        _labels(SIMULATION_LABELS, policy),
+        span,
+        request.freshness,
+        readout,
+        _change_view(result, policy),
+    )
+
+
+def _change_payload(change: SpendChangeView) -> dict[str, object]:
+    return {
+        "currency": change.currency,
+        "direction": change.direction.value,
+        "horizon_total": {
+            "not_projected": _value_payload(change.horizon_not_projected),
+            "sales_change": _band_payload(change.horizon_sales_change),
+            "spend_change": _value_payload(change.horizon_spend_change),
+        },
+        "horizon_weeks": change.horizon_weeks,
+        "new_spend": _value_payload(change.new_spend),
+        "not_projected": _value_payload(change.not_projected),
+        "reference_spend": _value_payload(change.reference_spend),
+        "roas_current": _band_payload(change.roas_current),
+        "roas_new": _band_payload(change.roas_new),
+        "spend_change": _value_payload(change.spend_change),
+        "weeks": [
+            {
+                "not_projected": _value_payload(week.not_projected),
+                "sales_change": _band_payload(week.sales_change),
+                "spend_change": _value_payload(week.spend_change),
+                "week_index": week.week_index,
+            }
+            for week in change.weeks
+        ],
+    }
+
+
+def spend_response_answer_payload(answer: SpendResponseAnswer) -> dict[str, object]:
+    """Encode one answer with exact keys; absent parts are null."""
+    refusal = answer.refusal
+    return {
+        "change": None if answer.change is None else _change_payload(answer.change),
+        "fitted_span": (
+            None
+            if answer.span is None
+            else {"end": answer.span.end.isoformat(), "start": answer.span.start.isoformat()}
+        ),
+        "freshness": None if answer.freshness is None else answer.freshness.value,
+        "labels": [{"name": name, "text": text} for name, text in answer.labels],
+        "outcome": answer.outcome.value,
+        "readout": None if answer.readout is None else _readout_payload(answer.readout),
+        "refusal": (
+            None
+            if refusal is None
+            else {"code": refusal.code, "next_step": refusal.next_step, "text": refusal.text}
+        ),
+    }

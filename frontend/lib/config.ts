@@ -36,6 +36,7 @@ export const REFRESH_PATH = `${API_PREFIX}/auth/refresh`;
 export const LOGOUT_PATH = `${API_PREFIX}/auth/logout`;
 export const CAMPAIGN_LIST_PATH = `${API_PREFIX}/presentation/campaigns`;
 export const CAMPAIGN_DETAIL_PATH = `${API_PREFIX}/presentation/campaign-detail`;
+export const CAMPAIGN_SPEND_RESPONSE_PATH = `${API_PREFIX}/presentation/campaign-spend-response`;
 export const CAMPAIGN_METRIC_FOCUS_PATH = `${API_PREFIX}/presentation/campaign-metric-focus`;
 export const PORTFOLIO_METRIC_FOCUS_PATH = `${API_PREFIX}/presentation/portfolio-metric-focus`;
 export const RETAIL_METRIC_FOCUS_PATH = `${API_PREFIX}/presentation/retail-metric-focus`;

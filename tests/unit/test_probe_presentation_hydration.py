@@ -231,6 +231,7 @@ _WALKED_IN_DEPTH_PATHS = frozenset(
         "campaigns",
         "campaign-detail",
         "campaign-metric-focus",
+        "campaign-spend-response",
         "portfolio-metric-focus",
         "retail-health",
         "retail-metric-focus",
@@ -275,7 +276,7 @@ def test_the_probes_serve_every_routed_presentation_page_once() -> None:
     for path in _WALKED_IN_DEPTH_PATHS | {probe._RETAIL_PRODUCT_PATH}:  # pyright: ignore[reportPrivateUsage]
         assert f'"{path}"' in source
     routed = _routed_presentation_paths()
-    assert len(routed) == 17
+    assert len(routed) == 18
     assert _probed_paths(probe.UNROSTERED_PAGES) == routed
     # Paired control: a page dropped from the unrostered list goes unprobed.
     assert _probed_paths(probe.UNROSTERED_PAGES[1:]) != routed
@@ -325,6 +326,33 @@ def test_each_unrostered_page_gets_its_own_request_shape(monkeypatch: pytest.Mon
     ]
     assert state.failures == []
     assert state.parents == 5
+
+
+@pytest.mark.covers("ADR-148", "ADR-164")
+@pytest.mark.parametrize(
+    ("status", "body", "fails"),
+    [
+        (200, {"kind": "campaign_spend_response", "outcome": "readout"}, False),
+        (200, {"kind": "campaign_spend_response", "outcome": "refused"}, False),
+        (200, {"kind": "page", "outcome": "readout"}, True),
+        (200, {"kind": "campaign_spend_response", "outcome": None}, True),
+        (400, {"code": "ADLY-PRESENTATION-0001"}, True),
+    ],
+)
+def test_the_spend_response_route_passes_only_on_a_served_outcome(  # noqa: PLR0913, PLR0917
+    monkeypatch: pytest.MonkeyPatch, status: int, body: dict[str, object], fails: bool
+) -> None:
+    sent: list[tuple[str, dict[str, object], str]] = []
+    monkeypatch.setattr(probe, "_post", _recording_post(sent, status, body))
+    state = probe.WalkState()
+    probe._spend_response_record(None, state, "s", "ref-1")  # pyright: ignore[reportPrivateUsage, reportArgumentType]
+    assert bool(state.failures) is fails
+    assert [(path, request) for path, request, _ in sent] == [
+        (
+            "/api/presentation/campaign-spend-response",
+            {"session_id": "s", "selection_reference": "ref-1"},
+        )
+    ]
 
 
 @pytest.mark.parametrize(

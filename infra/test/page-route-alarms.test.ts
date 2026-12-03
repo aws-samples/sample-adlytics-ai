@@ -3,7 +3,7 @@
  * ADR-148: every Presentation page route has one alarm that only an observed success clears, read
  * back from the synthesized ApiStack.
  *
- * The oracle is literal. The expression, the 17 `{path, operation, page}` triples and the runbook
+ * The oracle is literal. The expression, the 18 `{path, operation, page}` triples and the runbook
  * pointer are written out here, independently of the module that builds the alarms, so a change to
  * that module that also changed what it exports could not pass by agreeing with itself.
  */
@@ -29,12 +29,13 @@ const EXPECTED_EXPRESSION = 'IF((m_count - FILL(m_4xx, 0)) > 0, FILL(m_5xx, 0))'
 const EXPECTED_RUNBOOK =
   'docs/capabilities/operational-data-flow-status/operator-tools.md#page-alarms-page-page-server-errors';
 
-/** The 17 page routes, in route-declaration order, each with its `TELEMETRY_OPERATIONS` value. */
+/** The 18 page routes, in route-declaration order, each with its `TELEMETRY_OPERATIONS` value. */
 const EXPECTED_PAGES: ReadonlyArray<{ path: string; operation: string; page: string }> = [
   ['overview', 'presentation.overview'],
   ['amazon-channel-performance', 'presentation.channel_performance'],
   ['campaigns', 'presentation.campaigns'],
   ['campaign-detail', 'presentation.campaign_detail'],
+  ['campaign-spend-response', 'presentation.campaign_spend_response'],
   ['campaign-metric-focus', 'presentation.campaign_metric_focus'],
   ['portfolio-metric-focus', 'presentation.portfolio_metric_focus'],
   ['retail-metric-focus', 'presentation.retail_metric_focus'],
@@ -171,15 +172,15 @@ describe('page route alarms (ADR-148)', () => {
     }
   });
 
-  it('builds exactly 17 page alarms', () => {
+  it('builds exactly 18 page alarms', () => {
     const pageAlarms = alarms.filter((alarm) =>
       /^adlytics-dev-page-.+-server-errors$/.test(String(alarm.AlarmName)),
     );
-    expect(pageAlarms).toHaveLength(17);
-    expect(EXPECTED_PAGES).toHaveLength(17);
+    expect(pageAlarms).toHaveLength(18);
+    expect(EXPECTED_PAGES).toHaveLength(18);
   });
 
-  it('enables detailed metrics on exactly the 17 page routes, each a synthesized route key', () => {
+  it('enables detailed metrics on exactly the 18 page routes, each a synthesized route key', () => {
     const [, stage] = only(ofType('AWS::ApiGatewayV2::Stage'), 'stage');
     const settings = stage.Properties.RouteSettings as Record<string, unknown> | undefined;
     const expectedKeys = EXPECTED_PAGES.map((page) => `POST ${page.path}`);
