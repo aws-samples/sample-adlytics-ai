@@ -175,7 +175,7 @@ artifact carries every channel, so the selector switches with no re-request.
 | `channel_label` | the selector option | — | — | no |
 | `state` | — | — | — | `rows`, `no_ntb_purchases` or `not_covered` |
 | `text` | the line that replaces the table | — | — | present for `no_ntb_purchases` and `not_covered`, with the server text from "Designed states" |
-| `rows[].asin`, `rows[].title` | Product, with the ASIN under it | — | — | the title comes from the effective-title resolver, as on Repeat purchase by product |
+| `rows[].asin`, `rows[].title` | Product, with the ASIN under it | — | — | the title comes from the effective-title resolver, as on Repeat purchase by product; a product with no title shows its upper-case ASIN once, with no caption (ADR-086 §16, S7 2026-12-03) |
 | `rows[].ntb_purchases` | New-to-brand purchases, brand halo included | `purchases_new_to_brand_incl_halo_12mo` (wave 2) at ad product × `tracked_asin`, summed across that channel's campaigns only | count | no; a product with no purchases isn't listed |
 | `rows[].share_of_channel` | Share of channel new-to-brand purchases | the row's `purchases_new_to_brand_incl_halo_12mo` ÷ the same metric at that ad product's grain, built in the domain from the two planned answers | rate, shown as a percentage | no |
 | `more_count` | the foot line "And {N} more products." | the channel's count of products with a purchase, less those listed, from the ranked read's population count | count | absent when every product is listed |

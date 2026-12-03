@@ -1184,7 +1184,12 @@ def _movers(
     asin_by_name: dict[str, str] = {}
     for asin in keys:
         identity = _shown_identity(hierarchy, asin)
-        name = f"{identity.title} ({identity.child_asin})"
+        # A product with no title is named once, by its upper-case ASIN (owner S7 2026-12-03).
+        name = (
+            identity.child_asin.upper()
+            if identity.title.strip().upper() == identity.child_asin.strip().upper()
+            else f"{identity.title} ({identity.child_asin})"
+        )
         asin_by_name[name] = asin
         key = (asin, context.marketplace)
         operands.append(

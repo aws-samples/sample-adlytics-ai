@@ -312,7 +312,7 @@ export function parseRetailProductAds(raw: unknown, parent: { readonly period: D
 /** The caption an unnamed product shows under its ASIN (F-04 P1; the fix is owner decision S7). */
 export const PRODUCT_NAME_PENDING = 'Name not in retail data yet';
 /** The one info pop-up beside that caption. */
-export const PRODUCT_NAME_TIP = "Retail data names some products only by their ASIN. Demand forecast may show the product's name. One name everywhere is planned.";
+export const PRODUCT_NAME_TIP = 'Retail data has no name for this product yet, so it is shown by its ASIN.';
 /**
  * A product's display name and caption (F-04 P1): retail data serves some titles as the ASIN
  * itself, so a title equal to its ASIN (any case) shows the ASIN once, upper case, captioned

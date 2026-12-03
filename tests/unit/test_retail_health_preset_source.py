@@ -1099,15 +1099,16 @@ def test_a_product_with_no_title_anywhere_shows_its_upper_case_asin_with_every_f
     reconciliation = artifact.reconciliation
     assert reconciliation is not None
     assert reconciliation.outcome == "reconciled"
-    # The movers finding names the product by its ASIN, with the titled render's figures.
+    # The movers finding names the product once, by its upper-case ASIN, with the titled
+    # render's figures (owner S7 2026-12-03).
     movers = artifact.insights[3]
     assert movers.text is not None
     titled_text = titled.insights[3].text
     assert titled_text is not None
-    assert "FICT00002 (fict00002)" in movers.text
-    assert movers.text == titled_text.replace(
-        "Fictional Product 00002 (FICT00002)", "FICT00002 (fict00002)"
-    )
+    assert "fict00002" not in movers.text
+    assert movers.text == titled_text.replace("Fictional Product 00002 (FICT00002)", "FICT00002")
+    # Paired control: the titled product keeps its title and ASIN.
+    assert "Fictional Product 00001 (FICT00001)" in movers.text
 
 
 def test_a_read_hierarchy_with_no_effective_identity_labels_every_product_by_asin() -> None:
@@ -1119,6 +1120,10 @@ def test_a_read_hierarchy_with_no_effective_identity_labels_every_product_by_asi
     assert tuple((row.child_asin, row.parent_asin, row.title) for row in artifact.rows) == (
         ("fict00002", "fict00002", "FICT00002"),
         ("fict00001", "fict00001", "FICT00001"),
+    )
+    # Largest movers names each untitled product once, by its upper-case ASIN.
+    assert artifact.insights[3].text == (
+        "FICT00002 changed by 18.00 USD; FICT00001 changed by 9.00 USD."
     )
     assert sum(
         (_shipped_revenue(row.comparisons) for row in artifact.rows), Decimal(0)
