@@ -10,6 +10,7 @@ show a figure no stored curve supports.
 from __future__ import annotations
 
 import json
+import pathlib
 from dataclasses import dataclass, replace
 from datetime import timedelta
 from typing import Any, cast
@@ -508,3 +509,46 @@ def test_each_bad_amount_and_horizon_is_refused(  # noqa: PLR0913, PLR0917 -- fi
     }
     body: dict[str, object] = {"move": move}
     assert _refused(served, body).description == description
+
+
+# --- The browser decodes the server's own responses ----------------------------------------
+_FIXTURES = pathlib.Path(__file__).resolve().parents[2] / "frontend/test/fixtures"
+SPEND_RESPONSE_FIXTURE = "campaigns-spend-response-v2.json"
+"""The served All channels page with its block, and one answer of each kind (fictional)."""
+
+
+def browser_fixture_responses(module: _PresentationModule) -> dict[str, dict[str, Any]]:
+    """Serve the page, then a readout, an add, a clipped cut, a move and two refusals."""
+    served = _served(module, groups=DISJOINT)
+    page = served.post(LIST_PATH, {})
+    assert page["statusCode"] == 200, page["body"]
+    body = _body(page)
+    artifact = cast("dict[str, Any]", body["page"])["artifact"]
+    rows = cast("list[dict[str, Any]]", artifact["rows"])
+    references = {
+        row["signature"]["effective_name"]: row["capability"]["selection_reference"] for row in rows
+    }
+    source, target = references["Fictional DSP Retargeting"], references["Fictional SP Exact"]
+    withheld = references["Fictional SB Launch"]
+    return {
+        "page": body,
+        "readout": served.answer({"selection_reference": source}),
+        "add": served.answer(
+            {"move": {"to_reference": source, "weekly_amount": "50.00", "horizon_weeks": 4}}
+        ),
+        "cut": served.answer(
+            {"move": {"from_reference": source, "weekly_amount": "100000", "horizon_weeks": 8}}
+        ),
+        "move": served.answer(_move_body((source, target), "25.50", 8)),
+        "withheld": served.answer({"selection_reference": withheld}),
+        "move_refused": served.answer(_move_body((source, withheld), "25.50", 4)),
+    }
+
+
+def test_the_browser_fixture_is_the_servers_own_page_and_answers(
+    presentation_module: _PresentationModule,  # noqa: F811
+) -> None:
+    """`frontend/test` decodes these bytes, so a server change the browser can't read fails."""
+    served = json.loads(json.dumps(browser_fixture_responses(presentation_module)))
+    committed = json.loads((_FIXTURES / SPEND_RESPONSE_FIXTURE).read_text())
+    assert committed == served, f"regenerate frontend/test/fixtures/{SPEND_RESPONSE_FIXTURE}"

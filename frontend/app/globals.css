@@ -1744,3 +1744,24 @@ textarea.prompt-text:focus-visible { outline: 2px solid var(--ai); outline-offse
   .demand-forecast .df-measures .seg { display: flex; width: 100%; }
   .demand-forecast .df-run { grid-template-columns: minmax(0, 1fr); }
 }
+/* ---------- spend response (ADR-164): the action row and its dialog ---------- */
+.cp-tools { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+/* The dialog body is the content column its tables stack in, as `main` is on the page. */
+.spend-response-dialog .dialog-body { container-type: inline-size; container-name: main; }
+.sr-pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.sr-notes { margin: 0; padding-left: 18px; display: grid; gap: 2px; font-size: var(--size-caption); color: var(--text-dim); }
+.sr-sub { display: block; font-size: var(--size-caption); font-weight: 400; color: var(--text-dim); white-space: normal; }
+.sr-name { display: block; font-weight: 600; }
+table.dt th .pill { margin: 2px 0; }
+.sr-withheld h3, .sr-sim h3, .sr-line h3 { margin: 0 0 6px; font: var(--type-title-sm); color: var(--text); }
+.sr-withheld ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: var(--size-body-sm); color: var(--text-dim); }
+.sr-withheld strong { color: var(--text); }
+.sr-sim { display: flex; flex-direction: column; gap: 12px; border-top: 1px solid var(--line); padding-top: 14px; }
+.sr-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.sr-error { margin: 0; font-size: var(--size-caption); color: var(--bad); }
+.sr-line-dir { margin: 0; font-size: var(--size-caption); color: var(--text-dim); }
+.sr-line dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; margin: 8px 0 0; font-size: var(--size-body-sm); }
+.sr-line dt { color: var(--text-dim); }
+.sr-line dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+table.dt tr.total > * { font-weight: 600; border-top: 1px solid var(--stroke-strong); }
+@container main (max-width: 559px) { .sr-form > * { width: 100%; } .sr-form .seg { display: flex; } }

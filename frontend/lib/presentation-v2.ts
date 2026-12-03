@@ -739,7 +739,8 @@ function parentPath(route: RouteName): string {
   return fail();
 }
 
-async function responseJson(response: Response): Promise<unknown> {
+/** A presentation response's JSON, or its served error as a `PresentationRequestError`. */
+export async function responseJson(response: Response): Promise<unknown> {
   if (response.ok) {
     try {
       return await response.json();

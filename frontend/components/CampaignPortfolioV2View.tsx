@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT-0
 'use client';
 
-import { campaignsAnswer } from '@/lib/campaign-attribution';
+import { campaignsAnswer, sameCampaignSignature } from '@/lib/campaign-attribution';
 import { AnswerSentence } from './AnswerSentence';
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from 'react';
 
@@ -21,6 +21,7 @@ import type {
   CampaignReturnEntry,
   CampaignReturnLists,
   CampaignSelectionCapability,
+  SpendResponseBlock,
 } from '@/lib/campaign-attribution';
 import { formatCount, formatIsoDate, formatIsoDateRange, headlineMoney } from '@/lib/exact-format';
 import type { InsightNextStep, InsightNextStepHandlers } from '@/lib/insight-next-step';
@@ -53,6 +54,7 @@ import { StatTile } from './StatTile';
 import { InsightCard, InsightNextStepControl } from './InsightCard';
 import { InsightFocusDialog, type InsightFocusSurface } from './InsightFocusDialog';
 import { MetricFocusDialog, type MetricFocusSurface } from './MetricFocusDialog';
+import { SpendResponseDialog, type SpendResponseSource } from './SpendResponseDialog';
 
 // Re-exported so existing imports of the shared primitives keep resolving.
 export { ChangeChip, ChartLegend, numberText, SeriesChart, Spark } from './ChartPrimitives';
@@ -1281,14 +1283,35 @@ function useCampaignDetailFocus(key: string): void {
   }, [key]);
 }
 
-function CampaignDetail({ detail, focusSelectionReference, focusSessionId, onClear, scorecardStep }: { readonly detail: CampaignAttributionDetailV2; readonly focusSelectionReference: string | null; readonly focusSessionId: string; readonly onClear: () => void; readonly scorecardStep: InsightNextStep | null }) {
+/**
+ * The "Spend response" action (ADR-164) and its dialog. It shows only when the bake made the
+ * filter's block, so a body without one offers no action rather than an empty dialog.
+ */
+function SpendResponseAction({ source }: { readonly source: SpendResponseSource }) {
+  const [open, setOpen] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  return <div className="cp-tools">
+    <button ref={opener} type="button" className="btn sm" onClick={() => setOpen(true)}>Spend response</button>
+    {open ? <SpendResponseDialog onClose={() => setOpen(false)} opener={opener} source={source} /> : null}
+  </div>;
+}
+
+function CampaignDetail({ detail, focusSelectionReference, focusSessionId, onClear, parent, scorecardStep }: { readonly detail: CampaignAttributionDetailV2; readonly focusSelectionReference: string | null; readonly focusSessionId: string; readonly onClear: () => void; readonly parent: CampaignPortfolioArtifact; readonly scorecardStep: InsightNextStep | null }) {
   const name = detail.selection.effective_name ?? 'Name unavailable';
   // Back to campaigns sits above the h1, before the scope bar (campaign-detail.html).
   useOpenEntity(name, onClear, 'Back to campaigns');
   useCampaignDetailFocus(rowKey(detail.selection));
   const window = formatIsoDateRange(detail.period.start, detail.period.end);
+  const block: SpendResponseBlock | null = parent.spend_response;
+  // A move goes to another campaign of the held segment, on the capability its row carries.
+  const targets = parent.rows
+    .filter((row) => row.capability.selection_reference !== focusSelectionReference && !sameCampaignSignature(row.signature, detail.selection))
+    .map((row) => ({ name: campaignName(row), reference: row.capability.selection_reference }));
   // Design §4.2: the tiles, then the readings.
   return <section className="campaign-command-center" aria-labelledby={PAGE_HEADING_ID}>
+    {block === null || focusSelectionReference === null ? null : <SpendResponseAction source={{
+      block, kind: 'campaign', name, reference: focusSelectionReference, sessionId: focusSessionId, targets,
+    }} />}
     <DetailTiles detail={detail} focusSelectionReference={focusSelectionReference} focusSessionId={focusSessionId} />
     <InsightRow
       period={detail.period}
@@ -1544,7 +1567,7 @@ export function CampaignPortfolioV2View({ child, closedCampaign = null, detailSt
   // the breadcrumb published by the detail returns to the portfolio.
   if (child !== null) {
     return <div className="campaign-portfolio">
-      <CampaignDetail detail={child} focusSelectionReference={focusSelectionReference} focusSessionId={focusSessionId} onClear={onClear} scorecardStep={detailStep} />
+      <CampaignDetail detail={child} focusSelectionReference={focusSelectionReference} focusSessionId={focusSessionId} onClear={onClear} parent={parent} scorecardStep={detailStep} />
     </div>;
   }
   if (selection.kind === 'loading') {
@@ -1565,6 +1588,9 @@ export function CampaignPortfolioV2View({ child, closedCampaign = null, detailSt
     </div>}
     {parent.outcome === 'complete'
       ? <CoverageProvider status={parent.evidence_status} subject="Campaigns">
+        {parent.spend_response === null ? null : <SpendResponseAction source={{
+          block: parent.spend_response, filterLabel: selectedLabel(parent.channel_filter), kind: 'estate',
+        }} />}
         <AnswerSentence answer={campaignsAnswer(parent, portfolioOutcomeCopy(parent.outcome).description)} />
         <PortfolioTiles artifact={parent} filterId={filterId} focus={portfolioFocus} sessionId={focusSessionId} temporalSelection={focusTemporalSelection} />
         <ReturnLists lists={parent.return_lists} />
