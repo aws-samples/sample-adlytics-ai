@@ -179,6 +179,9 @@ class FakeDynamo:
     before_transaction: Any = None
     fail_query: str | None = None
     """S5: fail every query whose arguments contain this text (a shard name, for example)."""
+    bake_reads: dict[str, bytes] = field(default_factory=dict[str, bytes])
+    """The artifact bucket's `bake-reads/` objects (ADR-164, D-5): every release store over
+    this table reads the same pinned reads lists."""
     key_names: tuple[str, str] = ("pk", "sk")
     """S5: the table's key attribute names (the status table uses partition_key/sort_key)."""
     ambiguous_next: bool = False

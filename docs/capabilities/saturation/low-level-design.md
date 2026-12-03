@@ -30,7 +30,7 @@ Previous: [Architecture](architecture.md).
 
 ## 9. Risks and open questions
 
-- The production bake reads wait on owner decision D-5 (bake-source reads moved to content-addressed objects); without it, two or more marketplaces would pass the pin item limit.
+- The fit's bake time on the Lambda is unmeasured until dev: about 28 s for 10,000 campaigns locally, inside the Baker's 330 s headroom over its 570 s budget [measured locally, 2026-12-03].
 - Coverage on customer data is unmeasured until a customer lands data; range accuracy is proven on synthetic data only.
 - A conversion-side (halo) product can join two campaigns' groups and refuse their move; the refusal rate on customer data is unmeasured.
 - Carryover, zero-sales weeks, budget input and sharing pools wait on the deferred October design.

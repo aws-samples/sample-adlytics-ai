@@ -137,7 +137,7 @@ def test_ten_thousand_campaigns_find_a_shard_count_within_the_search_cap() -> No
     counts = [0] * shards
     for key in keys:
         counts[shard_of(key, shards)] += 1
-    assert max(counts) <= 48
+    assert max(counts) <= POLICY.store.entries_max
 
 
 def test_no_shard_count_within_the_cap_is_none_and_an_empty_population_needs_none() -> None:

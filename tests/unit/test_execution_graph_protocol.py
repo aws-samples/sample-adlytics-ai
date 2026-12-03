@@ -453,15 +453,15 @@ _BUDGET_ROW = '    "retail-health#14d": 240\n'
             "  final_authority_members: 10\n",
             "  final_authority_members: 17\n",
         ),
-        ("BAKE_CERTIFIED_PLAN_COUNTS_INVALID", '    "campaigns#1d": 26\n', ""),
+        ("BAKE_CERTIFIED_PLAN_COUNTS_INVALID", '    "campaigns#1d": 29\n', ""),
         (
             "BAKE_CERTIFIED_PLAN_COUNTS_INVALID",
-            '    "campaigns#1d": 26\n',
+            '    "campaigns#1d": 29\n',
             '    "campaigns#1d": 0\n',
         ),
         (
             "BAKE_CERTIFIED_PLAN_COUNT_OVER_BUDGET",
-            '    "campaigns#1d": 26\n',
+            '    "campaigns#1d": 29\n',
             '    "campaigns#1d": 61\n',
         ),
         (

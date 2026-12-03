@@ -192,17 +192,17 @@
     {
       "command": "uv run python -m adapters.jobs.preset_artifact_publisher.bakeability --d2-roster",
       "raw_output": "d2-roster.out",
-      "sha256": "sha256:a2f182c20eaaa9faa147f5497deb7dfd09beb806fbee118faa68ee7930d6c499"
+      "sha256": "sha256:776dbeca8bba8ebd704290d5c88d6bcee0bfd6a9bb135f7fdeb97028039f4f1a"
     },
     {
       "command": "make check-bakeability",
       "raw_output": "check-bakeability.out",
-      "sha256": "sha256:a0af0cdee5db2007b52a17ed1debbe3d3ec4feb1b0fcc1c5b00aa9c427e6a5eb"
+      "sha256": "sha256:9aabdd6e6989a22dcefb1b61f32f6ba28a4c955b427f530eb7e2c12fbec846e0"
     },
     {
       "command": "uv run python <custody>/pin_section.py",
       "raw_output": "pin-section.json",
-      "sha256": "sha256:6e0a6a3ffeee087f860835368ef42928bcbb820cf407115c1ce8fb4be821b124"
+      "sha256": "sha256:b3433876e6dc8ceddbdd9fd71b24bb92d375a83713b814e26ac5023ba4310178"
     },
     {
       "command": "python3 <custody>/write_seconds_extract.py graph-bake-delivery/benchmark/extract-bake/spans.json",
@@ -230,10 +230,10 @@
   "rows": [
     {
       "key": "campaigns#1d",
-      "certified_count": 26,
-      "derivation": "portfolio bake batch over 1d and its equal prior, at any campaign count: 22 compares into one compact record per campaign, 4 daily sums over 7 filters; 0 spend-roster reads",
+      "certified_count": 29,
+      "derivation": "portfolio bake batch over 1d and its equal prior, at any campaign count: 22 compares into one compact record per campaign, 4 daily sums over 7 filters, 3 spend-response reads over 52 weeks in the same execution; 0 spend-roster reads",
       "phases": [
-        26
+        29
       ],
       "write_seconds": {
         "value": 450.0,
@@ -243,10 +243,10 @@
       "certification_seconds": 570.0,
       "budget_seconds": 570,
       "budget_basis": "contract budget, re-certified",
-      "source_horizon_days": 123,
+      "source_horizon_days": 433,
       "source_horizon_terms": {
-        "window_days": 30,
-        "comparison_days": 30,
+        "window_days": 370,
+        "comparison_days": 0,
         "lookback_days": 32,
         "slack_days": 31,
         "contributing_contracts": [
@@ -260,7 +260,8 @@
       },
       "counter": {
         "builder": [
-          "adapters.campaign_measurement.CampaignArtifactMeasurementService.portfolio_batch"
+          "adapters.campaign_measurement.CampaignArtifactMeasurementService.portfolio_batch",
+          "adapters.campaign_measurement.CampaignArtifactMeasurementService.spend_response_batch"
         ],
         "fixture": {
           "reference_instant": "2025-01-01T00:00:00+00:00",
@@ -270,17 +271,18 @@
           "selection_marketplaces": "1",
           "filters": "7",
           "sort": "spend desc",
+          "spend_response_span": "2025-03-03..2026-03-01",
           "roster_port": "counting port answering an empty roster"
         },
-        "output": "  campaigns#1d: count 26, phases [26], write 450.0 s [derived], 570.0 s <= 570 s (contract budget, re-certified), source horizon 123 d"
+        "output": "  campaigns#1d: count 29, phases [29], write 450.0 s [derived], 570.0 s <= 570 s (contract budget, re-certified), source horizon 433 d"
       }
     },
     {
       "key": "campaigns#7d",
-      "certified_count": 26,
-      "derivation": "portfolio bake batch over 7d and its equal prior, at any campaign count: 22 compares into one compact record per campaign, 4 daily sums over 7 filters; 0 spend-roster reads",
+      "certified_count": 29,
+      "derivation": "portfolio bake batch over 7d and its equal prior, at any campaign count: 22 compares into one compact record per campaign, 4 daily sums over 7 filters, 3 spend-response reads over 52 weeks in the same execution; 0 spend-roster reads",
       "phases": [
-        26
+        29
       ],
       "write_seconds": {
         "value": 450.0,
@@ -290,10 +292,10 @@
       "certification_seconds": 570.0,
       "budget_seconds": 570,
       "budget_basis": "contract budget, re-certified",
-      "source_horizon_days": 123,
+      "source_horizon_days": 433,
       "source_horizon_terms": {
-        "window_days": 30,
-        "comparison_days": 30,
+        "window_days": 370,
+        "comparison_days": 0,
         "lookback_days": 32,
         "slack_days": 31,
         "contributing_contracts": [
@@ -307,7 +309,8 @@
       },
       "counter": {
         "builder": [
-          "adapters.campaign_measurement.CampaignArtifactMeasurementService.portfolio_batch"
+          "adapters.campaign_measurement.CampaignArtifactMeasurementService.portfolio_batch",
+          "adapters.campaign_measurement.CampaignArtifactMeasurementService.spend_response_batch"
         ],
         "fixture": {
           "reference_instant": "2025-01-01T00:00:00+00:00",
@@ -317,17 +320,18 @@
           "selection_marketplaces": "1",
           "filters": "7",
           "sort": "spend desc",
+          "spend_response_span": "2025-03-03..2026-03-01",
           "roster_port": "counting port answering an empty roster"
         },
-        "output": "  campaigns#7d: count 26, phases [26], write 450.0 s [derived], 570.0 s <= 570 s (contract budget, re-certified), source horizon 123 d"
+        "output": "  campaigns#7d: count 29, phases [29], write 450.0 s [derived], 570.0 s <= 570 s (contract budget, re-certified), source horizon 433 d"
       }
     },
     {
       "key": "campaigns#14d",
-      "certified_count": 26,
-      "derivation": "portfolio bake batch over 14d and its equal prior, at any campaign count: 22 compares into one compact record per campaign, 4 daily sums over 7 filters; 0 spend-roster reads",
+      "certified_count": 29,
+      "derivation": "portfolio bake batch over 14d and its equal prior, at any campaign count: 22 compares into one compact record per campaign, 4 daily sums over 7 filters, 3 spend-response reads over 52 weeks in the same execution; 0 spend-roster reads",
       "phases": [
-        26
+        29
       ],
       "write_seconds": {
         "value": 450.0,
@@ -337,10 +341,10 @@
       "certification_seconds": 570.0,
       "budget_seconds": 570,
       "budget_basis": "contract budget, re-certified",
-      "source_horizon_days": 123,
+      "source_horizon_days": 433,
       "source_horizon_terms": {
-        "window_days": 30,
-        "comparison_days": 30,
+        "window_days": 370,
+        "comparison_days": 0,
         "lookback_days": 32,
         "slack_days": 31,
         "contributing_contracts": [
@@ -354,7 +358,8 @@
       },
       "counter": {
         "builder": [
-          "adapters.campaign_measurement.CampaignArtifactMeasurementService.portfolio_batch"
+          "adapters.campaign_measurement.CampaignArtifactMeasurementService.portfolio_batch",
+          "adapters.campaign_measurement.CampaignArtifactMeasurementService.spend_response_batch"
         ],
         "fixture": {
           "reference_instant": "2025-01-01T00:00:00+00:00",
@@ -364,17 +369,18 @@
           "selection_marketplaces": "1",
           "filters": "7",
           "sort": "spend desc",
+          "spend_response_span": "2025-03-03..2026-03-01",
           "roster_port": "counting port answering an empty roster"
         },
-        "output": "  campaigns#14d: count 26, phases [26], write 450.0 s [derived], 570.0 s <= 570 s (contract budget, re-certified), source horizon 123 d"
+        "output": "  campaigns#14d: count 29, phases [29], write 450.0 s [derived], 570.0 s <= 570 s (contract budget, re-certified), source horizon 433 d"
       }
     },
     {
       "key": "campaigns#30d",
-      "certified_count": 26,
-      "derivation": "portfolio bake batch over 30d and its equal prior, at any campaign count: 22 compares into one compact record per campaign, 4 daily sums over 7 filters; 0 spend-roster reads",
+      "certified_count": 29,
+      "derivation": "portfolio bake batch over 30d and its equal prior, at any campaign count: 22 compares into one compact record per campaign, 4 daily sums over 7 filters, 3 spend-response reads over 52 weeks in the same execution; 0 spend-roster reads",
       "phases": [
-        26
+        29
       ],
       "write_seconds": {
         "value": 450.0,
@@ -384,10 +390,10 @@
       "certification_seconds": 570.0,
       "budget_seconds": 570,
       "budget_basis": "contract budget, re-certified",
-      "source_horizon_days": 123,
+      "source_horizon_days": 433,
       "source_horizon_terms": {
-        "window_days": 30,
-        "comparison_days": 30,
+        "window_days": 370,
+        "comparison_days": 0,
         "lookback_days": 32,
         "slack_days": 31,
         "contributing_contracts": [
@@ -401,7 +407,8 @@
       },
       "counter": {
         "builder": [
-          "adapters.campaign_measurement.CampaignArtifactMeasurementService.portfolio_batch"
+          "adapters.campaign_measurement.CampaignArtifactMeasurementService.portfolio_batch",
+          "adapters.campaign_measurement.CampaignArtifactMeasurementService.spend_response_batch"
         ],
         "fixture": {
           "reference_instant": "2025-01-01T00:00:00+00:00",
@@ -411,9 +418,10 @@
           "selection_marketplaces": "1",
           "filters": "7",
           "sort": "spend desc",
+          "spend_response_span": "2025-03-03..2026-03-01",
           "roster_port": "counting port answering an empty roster"
         },
-        "output": "  campaigns#30d: count 26, phases [26], write 450.0 s [derived], 570.0 s <= 570 s (contract budget, re-certified), source horizon 123 d"
+        "output": "  campaigns#30d: count 29, phases [29], write 450.0 s [derived], 570.0 s <= 570 s (contract budget, re-certified), source horizon 433 d"
       }
     },
     {
@@ -2019,11 +2027,11 @@
     "rows": [
       {
         "key": "campaigns#1d",
-        "source_horizon_days": 123,
+        "source_horizon_days": 433,
         "reads": 14,
-        "blob_bytes": 27215,
+        "blob_bytes": 171191,
         "item_sk": "BAKE_SOURCE#campaigns#1d",
-        "item_bytes": 38643,
+        "item_bytes": 2768,
         "scope_reads": [
           {
             "scope": "dim_campaign|amazon_retail_us|amazon_us|lens-44afe5f0db1ad0490dd9c9a7|snapshot|iso_gregorian|0|UTC|source_business_date",
@@ -2050,32 +2058,32 @@
             "scope": "fct_ad_exposure|amazon_retail_us|amazon_us|lens-05d358b939f1cef3bc57bdaa|daily_additive|iso_gregorian|0|UTC|source_business_date",
             "family": "coverage",
             "grain": "day",
-            "horizon": "from=2026-06-12",
-            "pinned_width": 124
+            "horizon": "from=2025-08-06",
+            "pinned_width": 434
           },
           {
             "scope": "fct_ad_exposure|amazon_retail_us|amazon_us|lens-f4979ff324501568e1f9e461|daily_additive|iso_gregorian|0|UTC|source_business_date",
             "family": "coverage",
             "grain": "day",
-            "horizon": "from=2026-06-12",
-            "pinned_width": 124
+            "horizon": "from=2025-08-06",
+            "pinned_width": 434
           },
           {
             "scope": "fct_attributed_conversion|amazon_retail_us|amazon_us|lens-6d08ddbe5fb27d75d8d47ff5|daily_additive|iso_gregorian|0|UTC|source_business_date",
             "family": "coverage",
             "grain": "day",
-            "horizon": "from=2026-06-12",
-            "pinned_width": 124
+            "horizon": "from=2025-08-06",
+            "pinned_width": 434
           }
         ]
       },
       {
         "key": "campaigns#7d",
-        "source_horizon_days": 123,
+        "source_horizon_days": 433,
         "reads": 14,
-        "blob_bytes": 31577,
+        "blob_bytes": 172945,
         "item_sk": "BAKE_SOURCE#campaigns#7d",
-        "item_bytes": 44459,
+        "item_bytes": 2768,
         "scope_reads": [
           {
             "scope": "dim_campaign|amazon_retail_us|amazon_us|lens-44afe5f0db1ad0490dd9c9a7|snapshot|iso_gregorian|0|UTC|source_business_date",
@@ -2102,32 +2110,32 @@
             "scope": "fct_ad_exposure|amazon_retail_us|amazon_us|lens-05d358b939f1cef3bc57bdaa|daily_additive|iso_gregorian|0|UTC|source_business_date",
             "family": "coverage",
             "grain": "day",
-            "horizon": "from=2026-06-12",
-            "pinned_width": 124
+            "horizon": "from=2025-08-06",
+            "pinned_width": 434
           },
           {
             "scope": "fct_ad_exposure|amazon_retail_us|amazon_us|lens-f4979ff324501568e1f9e461|daily_additive|iso_gregorian|0|UTC|source_business_date",
             "family": "coverage",
             "grain": "day",
-            "horizon": "from=2026-06-12",
-            "pinned_width": 124
+            "horizon": "from=2025-08-06",
+            "pinned_width": 434
           },
           {
             "scope": "fct_attributed_conversion|amazon_retail_us|amazon_us|lens-6d08ddbe5fb27d75d8d47ff5|daily_additive|iso_gregorian|0|UTC|source_business_date",
             "family": "coverage",
             "grain": "day",
-            "horizon": "from=2026-06-12",
-            "pinned_width": 124
+            "horizon": "from=2025-08-06",
+            "pinned_width": 434
           }
         ]
       },
       {
         "key": "campaigns#14d",
-        "source_horizon_days": 123,
+        "source_horizon_days": 433,
         "reads": 14,
-        "blob_bytes": 36734,
+        "blob_bytes": 174988,
         "item_sk": "BAKE_SOURCE#campaigns#14d",
-        "item_bytes": 51337,
+        "item_bytes": 2770,
         "scope_reads": [
           {
             "scope": "dim_campaign|amazon_retail_us|amazon_us|lens-44afe5f0db1ad0490dd9c9a7|snapshot|iso_gregorian|0|UTC|source_business_date",
@@ -2154,32 +2162,32 @@
             "scope": "fct_ad_exposure|amazon_retail_us|amazon_us|lens-05d358b939f1cef3bc57bdaa|daily_additive|iso_gregorian|0|UTC|source_business_date",
             "family": "coverage",
             "grain": "day",
-            "horizon": "from=2026-06-12",
-            "pinned_width": 124
+            "horizon": "from=2025-08-06",
+            "pinned_width": 434
           },
           {
             "scope": "fct_ad_exposure|amazon_retail_us|amazon_us|lens-f4979ff324501568e1f9e461|daily_additive|iso_gregorian|0|UTC|source_business_date",
             "family": "coverage",
             "grain": "day",
-            "horizon": "from=2026-06-12",
-            "pinned_width": 124
+            "horizon": "from=2025-08-06",
+            "pinned_width": 434
           },
           {
             "scope": "fct_attributed_conversion|amazon_retail_us|amazon_us|lens-6d08ddbe5fb27d75d8d47ff5|daily_additive|iso_gregorian|0|UTC|source_business_date",
             "family": "coverage",
             "grain": "day",
-            "horizon": "from=2026-06-12",
-            "pinned_width": 124
+            "horizon": "from=2025-08-06",
+            "pinned_width": 434
           }
         ]
       },
       {
         "key": "campaigns#30d",
-        "source_horizon_days": 123,
+        "source_horizon_days": 433,
         "reads": 14,
-        "blob_bytes": 48442,
+        "blob_bytes": 179674,
         "item_sk": "BAKE_SOURCE#campaigns#30d",
-        "item_bytes": 66949,
+        "item_bytes": 2770,
         "scope_reads": [
           {
             "scope": "dim_campaign|amazon_retail_us|amazon_us|lens-44afe5f0db1ad0490dd9c9a7|snapshot|iso_gregorian|0|UTC|source_business_date",
@@ -2206,22 +2214,22 @@
             "scope": "fct_ad_exposure|amazon_retail_us|amazon_us|lens-05d358b939f1cef3bc57bdaa|daily_additive|iso_gregorian|0|UTC|source_business_date",
             "family": "coverage",
             "grain": "day",
-            "horizon": "from=2026-06-12",
-            "pinned_width": 124
+            "horizon": "from=2025-08-06",
+            "pinned_width": 434
           },
           {
             "scope": "fct_ad_exposure|amazon_retail_us|amazon_us|lens-f4979ff324501568e1f9e461|daily_additive|iso_gregorian|0|UTC|source_business_date",
             "family": "coverage",
             "grain": "day",
-            "horizon": "from=2026-06-12",
-            "pinned_width": 124
+            "horizon": "from=2025-08-06",
+            "pinned_width": 434
           },
           {
             "scope": "fct_attributed_conversion|amazon_retail_us|amazon_us|lens-6d08ddbe5fb27d75d8d47ff5|daily_additive|iso_gregorian|0|UTC|source_business_date",
             "family": "coverage",
             "grain": "day",
-            "horizon": "from=2026-06-12",
-            "pinned_width": 124
+            "horizon": "from=2025-08-06",
+            "pinned_width": 434
           }
         ]
       },
@@ -2231,7 +2239,7 @@
         "reads": 11,
         "blob_bytes": 15936,
         "item_sk": "BAKE_SOURCE#retail-health#1d",
-        "item_bytes": 25290,
+        "item_bytes": 4236,
         "scope_reads": [
           {
             "scope": "dim_campaign|amazon_retail_us|amazon_us|lens-44afe5f0db1ad0490dd9c9a7|snapshot|iso_gregorian|0|UTC|source_business_date",
@@ -2283,7 +2291,7 @@
         "reads": 11,
         "blob_bytes": 19122,
         "item_sk": "BAKE_SOURCE#retail-health#7d",
-        "item_bytes": 29538,
+        "item_bytes": 4236,
         "scope_reads": [
           {
             "scope": "dim_campaign|amazon_retail_us|amazon_us|lens-44afe5f0db1ad0490dd9c9a7|snapshot|iso_gregorian|0|UTC|source_business_date",
@@ -2335,7 +2343,7 @@
         "reads": 11,
         "blob_bytes": 22672,
         "item_sk": "BAKE_SOURCE#retail-health#14d",
-        "item_bytes": 34276,
+        "item_bytes": 4238,
         "scope_reads": [
           {
             "scope": "dim_campaign|amazon_retail_us|amazon_us|lens-44afe5f0db1ad0490dd9c9a7|snapshot|iso_gregorian|0|UTC|source_business_date",
@@ -2387,7 +2395,7 @@
         "reads": 14,
         "blob_bytes": 35131,
         "item_sk": "BAKE_SOURCE#scorecard#7d",
-        "item_bytes": 48688,
+        "item_bytes": 2038,
         "scope_reads": [
           {
             "scope": "dim_campaign|amazon_retail_us|amazon_us|lens-44afe5f0db1ad0490dd9c9a7|snapshot|iso_gregorian|0|UTC|source_business_date",
@@ -2439,7 +2447,7 @@
         "reads": 14,
         "blob_bytes": 51910,
         "item_sk": "BAKE_SOURCE#scorecard#30d",
-        "item_bytes": 71062,
+        "item_bytes": 2040,
         "scope_reads": [
           {
             "scope": "dim_campaign|amazon_retail_us|amazon_us|lens-44afe5f0db1ad0490dd9c9a7|snapshot|iso_gregorian|0|UTC|source_business_date",
@@ -2491,7 +2499,7 @@
         "reads": 14,
         "blob_bytes": 32566,
         "item_sk": "BAKE_SOURCE#scorecard#last_complete_week",
-        "item_bytes": 44716,
+        "item_bytes": 1486,
         "scope_reads": [
           {
             "scope": "dim_campaign|amazon_retail_us|amazon_us|lens-44afe5f0db1ad0490dd9c9a7|snapshot|iso_gregorian|0|UTC|source_business_date",
@@ -2543,7 +2551,7 @@
         "reads": 14,
         "blob_bytes": 41342,
         "item_sk": "BAKE_SOURCE#scorecard#last_complete_month",
-        "item_bytes": 56418,
+        "item_bytes": 1488,
         "scope_reads": [
           {
             "scope": "dim_campaign|amazon_retail_us|amazon_us|lens-44afe5f0db1ad0490dd9c9a7|snapshot|iso_gregorian|0|UTC|source_business_date",
@@ -2595,7 +2603,7 @@
         "reads": 16,
         "blob_bytes": 32735,
         "item_sk": "BAKE_SOURCE#new-customers#7d",
-        "item_bytes": 44769,
+        "item_bytes": 1315,
         "scope_reads": [
           {
             "scope": "dim_campaign|amazon_retail_us|amazon_us|lens-44afe5f0db1ad0490dd9c9a7|snapshot|iso_gregorian|0|UTC|source_business_date",
@@ -2675,7 +2683,7 @@
         "reads": 16,
         "blob_bytes": 39512,
         "item_sk": "BAKE_SOURCE#new-customers#30d",
-        "item_bytes": 53807,
+        "item_bytes": 1317,
         "scope_reads": [
           {
             "scope": "dim_campaign|amazon_retail_us|amazon_us|lens-44afe5f0db1ad0490dd9c9a7|snapshot|iso_gregorian|0|UTC|source_business_date",
@@ -2755,7 +2763,7 @@
         "reads": 18,
         "blob_bytes": 32376,
         "item_sk": "BAKE_SOURCE#new-customers#last_complete_week",
-        "item_bytes": 44687,
+        "item_bytes": 1713,
         "scope_reads": [
           {
             "scope": "dim_campaign|amazon_retail_us|amazon_us|lens-44afe5f0db1ad0490dd9c9a7|snapshot|iso_gregorian|0|UTC|source_business_date",
@@ -2835,7 +2843,7 @@
         "reads": 18,
         "blob_bytes": 37708,
         "item_sk": "BAKE_SOURCE#new-customers#last_complete_month",
-        "item_bytes": 51801,
+        "item_bytes": 1715,
         "scope_reads": [
           {
             "scope": "dim_campaign|amazon_retail_us|amazon_us|lens-44afe5f0db1ad0490dd9c9a7|snapshot|iso_gregorian|0|UTC|source_business_date",
@@ -2915,7 +2923,7 @@
         "reads": 16,
         "blob_bytes": 12099,
         "item_sk": "BAKE_SOURCE#reach#last_complete_week",
-        "item_bytes": 17196,
+        "item_bytes": 1258,
         "scope_reads": [
           {
             "scope": "dim_campaign|amazon_retail_us|amazon_us|lens-44afe5f0db1ad0490dd9c9a7|snapshot|iso_gregorian|0|UTC|source_business_date",
@@ -3030,7 +3038,7 @@
         "reads": 20,
         "blob_bytes": 16933,
         "item_sk": "BAKE_SOURCE#reach#last_complete_month",
-        "item_bytes": 24231,
+        "item_bytes": 1845,
         "scope_reads": [
           {
             "scope": "dim_campaign|amazon_retail_us|amazon_us|lens-44afe5f0db1ad0490dd9c9a7|snapshot|iso_gregorian|0|UTC|source_business_date",
@@ -3145,7 +3153,7 @@
         "reads": 19,
         "blob_bytes": 25980,
         "item_sk": "BAKE_SOURCE#reach#last_complete_quarter",
-        "item_bytes": 35710,
+        "item_bytes": 1264,
         "scope_reads": [
           {
             "scope": "dim_campaign|amazon_retail_us|amazon_us|lens-44afe5f0db1ad0490dd9c9a7|snapshot|iso_gregorian|0|UTC|source_business_date",
@@ -3260,7 +3268,7 @@
         "reads": 10,
         "blob_bytes": 9103,
         "item_sk": "BAKE_SOURCE#retention#latest_with_current_publication",
-        "item_bytes": 13092,
+        "item_bytes": 1146,
         "scope_reads": [
           {
             "scope": "dim_campaign|amazon_retail_us|amazon_us|lens-44afe5f0db1ad0490dd9c9a7|snapshot|iso_gregorian|0|UTC|source_business_date",
@@ -3319,7 +3327,7 @@
         "reads": 14,
         "blob_bytes": 3868,
         "item_sk": "BAKE_SOURCE#audiences#last_complete_month",
-        "item_bytes": 7403,
+        "item_bytes": 2437,
         "scope_reads": [
           {
             "scope": "dim_audience_segment|amazon_retail_us|amazon_us|lens-3957043c3d757ec09641cf2c|periodic|iso_gregorian|0|UTC|source_business_date",
@@ -3396,33 +3404,37 @@
     ],
     "pin_item_bytes": 1387,
     "largest_item": {
-      "sk": "BAKE_SOURCE#scorecard#30d",
-      "bytes": 71062
+      "sk": "BAKE_SOURCE#retail-health#14d",
+      "bytes": 4238
     },
-    "aggregate_bytes": 830035,
-    "oracle_aggregate_bytes": 805459,
+    "aggregate_bytes": 70811,
+    "oracle_aggregate_bytes": 46235,
+    "object_bytes": 1127791,
+    "largest_object_bytes": 179674,
     "headroom": {
-      "item_bytes": 328938,
-      "aggregate_bytes": 3169965,
-      "vs_previous_aggregate_bytes": 384924,
-      "vs_previous_largest_item_bytes": 22471
+      "item_bytes": 395762,
+      "aggregate_bytes": 3929189
     },
     "by_history_days": {
       "85": {
-        "largest_item_bytes": 55733,
-        "aggregate_bytes": 614671
+        "largest_item_bytes": 4238,
+        "aggregate_bytes": 70811,
+        "object_bytes": 714465
       },
       "463": {
-        "largest_item_bytes": 71062,
-        "aggregate_bytes": 825275
+        "largest_item_bytes": 4238,
+        "aggregate_bytes": 70811,
+        "object_bytes": 1124221
       },
       "731": {
-        "largest_item_bytes": 71062,
-        "aggregate_bytes": 828911
+        "largest_item_bytes": 4238,
+        "aggregate_bytes": 70811,
+        "object_bytes": 1126948
       },
       "1257": {
-        "largest_item_bytes": 71062,
-        "aggregate_bytes": 830035
+        "largest_item_bytes": 4238,
+        "aggregate_bytes": 70811,
+        "object_bytes": 1127791
       }
     },
     "invariance": {
@@ -3435,9 +3447,11 @@
       "byte_identical": true
     },
     "negative_control_unbounded": {
-      "item_over_400000_at_history_days": 670,
-      "aggregate_over_4000000_at_history_days": 381,
-      "aggregate_bytes_at_measured_history": 1079835
+      "object_bytes_by_history_days": {
+        "85": 1063305,
+        "463": 3857642,
+        "731": 5829574
+      }
     },
     "over_cap_plans": []
   }

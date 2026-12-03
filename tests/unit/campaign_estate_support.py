@@ -145,6 +145,9 @@ class EstateQueries:
 
     selections: tuple[CampaignMeasurementSelection, ...]
     statements: list[str] = field(default_factory=list[str])
+    spend_reads: list[str] = field(default_factory=list[str])
+    """The spend-response folds (a window past 31 days), in arrival order: they run beside the
+    portfolio's folds in one execution, so `statements` interleaves them (ADR-164)."""
     negative: str | None = None
     """A metric whose first row is negative: a held parse refuses it, and so must the record."""
     mixed_currency: str | None = None
@@ -274,6 +277,8 @@ class EstateQueries:
         # here, as it was in the dev bake (D1, 2026-10-25), rather than passing on fake rows.
         require_engine_accepts(request)
         self.statements.append(f"fold:{plan.metric.name}")
+        if plan.window.days > _LONGEST_PORTFOLIO_DAYS:
+            self.spend_reads.append(f"fold:{plan.metric.name}")
         accumulator = _SuppressionAccumulator(plan)
         count = 0
         for row in self.stream(plan):

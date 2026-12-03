@@ -39,6 +39,8 @@ from adapters.outbound.publication_selection import (
     PublicationSelector,
 )
 from adapters.outbound.s3.semantic_storage import S3CanonicalAdapter
+from adapters.outbound.saturation_policy import POLICY_PATH as SPEND_RESPONSE_POLICY_PATH
+from adapters.outbound.saturation_policy import load_policy as load_spend_response_policy
 from adapters.outbound.source_pack import load_source_packs
 from adapters.outbound.spend_roster import (
     BakePinnedNames,
@@ -117,6 +119,7 @@ from domain.saturation.store import (
     shard_count,
     shard_of,
 )
+from domain.saturation.weekly import SpendResponseSpan
 from domain.semantics.analytical_resolution import (
     AuthorizedAnalyticalScope,
     EntityContext,
@@ -143,6 +146,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from pathlib import Path
 
     from adapters.config import PresetArtifactBakeSettings
+    from adapters.inbound.tool_handlers.measurement import PreparedMeasurementBatch
     from adapters.outbound.bake_sources import BakeSourceReads
     from domain.presentation.page_schemas import PresentationTemporalPolicy
     from domain.presentation.preset_artifacts import PresetArtifactSiblingPair
@@ -156,6 +160,7 @@ __all__ = [
     "RetainedCampaignPresetArtifactSource",
     "campaign_portfolio_bake_plan_count",
     "representative_bake_batch",
+    "representative_spend_response_batch",
     "representative_windows",
     "retained_campaign_preset_artifact_source",
 ]
@@ -727,10 +732,34 @@ def representative_bake_batch(  # noqa: PLR0913, PLR0917 -- the service, its coh
     )
 
 
-def campaign_portfolio_bake_plan_count(root: Path, days: int) -> int:
-    """Count the real portfolio bake batch of one `days` window.
+def longest_spend_response_span(policy: SpendResponsePolicy) -> SpendResponseSpan:
+    """Return the longest span the policy reads: `max_weeks` weeks ending a fixed Sunday."""
+    end = _REPRESENTATIVE_END - timedelta(days=(_REPRESENTATIVE_END.weekday() + 1) % 7)
+    return SpendResponseSpan(end - timedelta(days=7 * policy.weeks.max_weeks - 1), end)
 
-    The build-time bakeability check budgets the exact batch
+
+def representative_spend_response_batch(
+    service: CampaignArtifactMeasurementService,
+    bridge: CommerceIdentityBridge,
+    policy: SpendResponsePolicy,
+) -> PreparedMeasurementBatch:
+    """Build the real spend-response reads ``render_portfolio`` runs beside the portfolio batch.
+
+    At the longest span the policy reads, for the fictional cohort: its plans don't depend on
+    the cohort's size, and they run in the portfolio batch's one execution (ADR-164).
+    """
+    population = frozenset(
+        (item.campaign.value, item.marketplace.value) for item in _representative_selections(bridge)
+    )
+    return service.spend_response_batch(
+        longest_spend_response_span(policy), population, policy.weeks.max_weeks
+    )
+
+
+def campaign_portfolio_bake_plan_count(root: Path, days: int) -> int:
+    """Count the real portfolio bake batch of one `days` window and its spend-response reads.
+
+    The build-time bakeability check budgets the exact plans
     ``CampaignArtifactRenderer.render_portfolio`` executes, at any population.
     """
     bridge = load_commerce_identity_bridge(root)
@@ -742,7 +771,10 @@ def campaign_portfolio_bake_plan_count(root: Path, days: int) -> int:
             clock=_counter_clock,
         )
     )
-    return len(representative_bake_batch(service, bridge, days).prepared.plans)
+    policy = load_spend_response_policy(root / SPEND_RESPONSE_POLICY_PATH).policy
+    return len(representative_bake_batch(service, bridge, days).prepared.plans) + len(
+        representative_spend_response_batch(service, bridge, policy).plans
+    )
 
 
 def _representative_selections(
@@ -866,4 +898,6 @@ def retained_campaign_preset_artifact_source(  # noqa: PLR0913, PLR0917 -- compo
         channel_order=tuple(
             term.key.value for term in taxonomy.terms if isinstance(term.key, ChannelKey)
         ),
+        # Every bake fits the spend-response curves (ADR-164; reads pinned per D-5).
+        spend_response=load_spend_response_policy(root / SPEND_RESPONSE_POLICY_PATH).policy,
     )

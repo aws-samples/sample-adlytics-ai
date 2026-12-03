@@ -4,7 +4,7 @@
 from typing import Any, Final
 
 CONTRACT_REVISION: Final = 3
-CONTRACT_DIGEST: Final = '7c093274fdbc4e8ceae2cd3a9974cc91720a64da2b7feb81b3a4607b5c5ff064'
+CONTRACT_DIGEST: Final = '2cbb93445c0792091b896c28949d88b529827ae310bbcdd9c94a6864d6dd2795'
 PROTOCOL_VERSION: Final = 'v1'
 AUTHORITY_EPOCHS: Final[Any] = (
 {'shadow': 0, 'graph': 1}
@@ -118,10 +118,10 @@ BAKE_TASKS: Final[Any] = (
                    'reach': 16.6,
                    'retention': 16.6,
                    'audiences': 450.0},
- 'certified_plan_counts': {'campaigns#1d': 26,
-                           'campaigns#7d': 26,
-                           'campaigns#14d': 26,
-                           'campaigns#30d': 26,
+ 'certified_plan_counts': {'campaigns#1d': 29,
+                           'campaigns#7d': 29,
+                           'campaigns#14d': 29,
+                           'campaigns#30d': 29,
                            'retail-health#1d': 49,
                            'retail-health#7d': 49,
                            'retail-health#14d': 49,
@@ -141,10 +141,10 @@ BAKE_TASKS: Final[Any] = (
  'final_authority_members': 10,
  'final_task_condition_members': 1,
  'final_written_pointer_members': 3,
- 'source_horizon_days': {'campaigns#1d': 123,
-                         'campaigns#7d': 123,
-                         'campaigns#14d': 123,
-                         'campaigns#30d': 123,
+ 'source_horizon_days': {'campaigns#1d': 433,
+                         'campaigns#7d': 433,
+                         'campaigns#14d': 433,
+                         'campaigns#30d': 433,
                          'retail-health#1d': 106,
                          'retail-health#7d': 106,
                          'retail-health#14d': 106,

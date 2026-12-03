@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Level** | L2 — capability overview |
-| **Status** | Campaign spend response v1: built on `feat/saturation-v1` (2026-12-03), not yet deployed. The production bake runs the weekly reads only after owner decision D-5 (bake-source reads storage); until then every Campaigns body carries `spend_response: null` and the page and chat answer `not_baked`. Accepted once live on dev on synthetic data. |
+| **Status** | Campaign spend response v1: built on `feat/saturation-v1` (2026-12-03), not yet deployed. Every Campaigns bake fits the curves; the bake-source reads they add are stored as objects (owner decision D-5). Accepted once live on dev on synthetic data. |
 | **Owns** | The gated per-campaign spend-response curve, its stored records per Campaigns bake revision, the readout and spend-change simulation, and their page route and chat tools. |
 | **Conventions** | [Documentation conventions](../../conventions.md) |
 

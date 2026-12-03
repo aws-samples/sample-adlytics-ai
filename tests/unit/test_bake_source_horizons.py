@@ -42,6 +42,11 @@ from adapters.outbound.bake_sources import (
 )
 from adapters.outbound.commerce_identity import load_commerce_identity_bridge
 from adapters.outbound.dynamodb import semantic_state
+from adapters.outbound.dynamodb.execution_graph_release import (
+    DynamoGraphReleaseStore,
+    bake_reads_object_key,
+)
+from adapters.outbound.dynamodb.graph_transaction_bytes import item_bytes
 from adapters.outbound.dynamodb.semantic_state import (
     EARLIEST_SCOPE_PAGE,
     SCOPE_CURRENT_INDEX,
@@ -362,7 +367,7 @@ def _blob(key: tuple[str, ...], pins: int = 1, *, padding: str = "") -> bytes:
     return encode_reads((read,))
 
 
-def _pin_request(blobs: tuple[bytes, ...]) -> BakeSourcePinRequest:
+def _pin_request(blobs: tuple[bytes, ...], digests: int = 1) -> BakeSourcePinRequest:
     tasks = tuple(
         BakeTaskSource(
             "campaigns",
@@ -373,8 +378,10 @@ def _pin_request(blobs: tuple[bytes, ...]) -> BakeSourcePinRequest:
                     for item in cast("list[object]", json.loads(gzip.decompress(blob)))
                 )
             ),
-            (hashlib.sha256(f"q{index}".encode()).hexdigest(),),
-            1,
+            tuple(
+                sorted(hashlib.sha256(f"q{index}:{n}".encode()).hexdigest() for n in range(digests))
+            ),
+            digests,
         )
         for index, blob in enumerate(blobs)
     )
@@ -394,11 +401,12 @@ def _pin_request(blobs: tuple[bytes, ...]) -> BakeSourcePinRequest:
     )
 
 
-def _refusal(blobs: tuple[bytes, ...]) -> InvariantError:
+def _refusal(blobs: tuple[bytes, ...], digests: int = 1) -> InvariantError:
     tables = FakeDynamo()
     with pytest.raises(InvariantError) as refused:
-        release_store(tables).pin_durable_bake_sources(_pin_request(blobs))
+        release_store(tables).pin_durable_bake_sources(_pin_request(blobs, digests))
     assert tables.transactions == []
+    assert tables.bake_reads == {}  # the guard runs before any reads object is created
     assert refused.value.code == FAN_OUT_FAILED
     return refused.value
 
@@ -435,19 +443,91 @@ def test_a_bounded_pin_passes_the_guard_and_the_guard_is_what_refuses(
 
 
 def test_an_over_envelope_pin_is_refused_with_zero_writes() -> None:
-    """A5.1 Test 8a: an item over 400,000 or an aggregate over 4,000,000 bytes is refused."""
-    # One row: high-entropy pins push its `BAKE_SOURCE#` item over the item ceiling.
-    item = _refusal((_blob(("scope-a", "newest=1"), pins=7_000, padding="x"),))
+    """A5.1 Test 8a: an item over 400,000 or an aggregate over 4,000,000 bytes is refused.
+
+    Reads lists live in objects (D-5), so only what an item itself holds can reach the envelope:
+    here, a row's bind request digests.
+    """
+    bounded = (_blob(("scope-a", "newest=1")),)
+    item = _refusal(bounded, digests=6_000)
     assert item.context["signal"] == "bake_source_pin_over_byte_envelope"
     assert cast("int", item.context["largest_item_bytes"]) > 400_000
     assert item.context["largest_item_sk"] == "BAKE_SOURCE#campaigns#1d"
     # Twelve rows each under the item ceiling but over the aggregate together.
-    rows = tuple(
-        _blob(("scope-a", "newest=1"), pins=6_000, padding=f"r{index}") for index in range(12)
-    )
-    aggregate = _refusal(rows)
+    aggregate = _refusal(bounded * 12, digests=5_400)
     assert cast("int", aggregate.context["largest_item_bytes"]) <= 400_000
     assert cast("int", aggregate.context["aggregate_bytes"]) > 4_000_000
+
+
+def _committed(monkeypatch: pytest.MonkeyPatch, tables: FakeDynamo) -> DynamoGraphReleaseStore:
+    """Return a store whose pin transaction lands its Puts (no claim, grant or head is seeded)."""
+    store = release_store(tables)
+
+    def commit(members: list[Any]) -> None:
+        for member in members:
+            put = cast("dict[str, Any]", member.item).get("Put")
+            if put is not None:
+                tables.items[(put["Item"]["pk"]["S"], put["Item"]["sk"]["S"])] = put["Item"]
+
+    monkeypatch.setattr(store, "_commit", commit)
+    return store
+
+
+def test_a_pin_stores_each_reads_list_as_one_object_and_its_item_only_names_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D-5: reads that once passed the item ceiling now pin, and read back byte-identical."""
+    tables = FakeDynamo()
+    store = _committed(monkeypatch, tables)
+    heavy = _blob(("scope-a", "newest=1"), pins=7_000, padding="x")
+    light = _blob(("scope-b", "from=2026-06-13"))
+    store.pin_durable_bake_sources(_pin_request((heavy, light, heavy)))
+    # One object per distinct reads list, named by its digest only.
+    assert sorted(tables.bake_reads) == sorted(
+        {bake_reads_object_key(heavy), bake_reads_object_key(light)}
+    )
+    assert all(key.startswith("bake-reads/v1/") for key in tables.bake_reads)
+    items = [item for (_pk, sk), item in tables.items.items() if sk.startswith("BAKE_SOURCE#")]
+    assert len(items) == 3
+    for item in items:
+        assert "reads" not in item
+        assert item_bytes(cast("Any", item)) < 4_000
+    pinned = release_store(tables).read_durable_bake_sources(_RUN)
+    assert pinned is not None
+    assert pinned.reads == (heavy, light, heavy)
+
+
+@pytest.mark.parametrize("damage", ["missing", "altered", "inline"])
+def test_a_missing_or_altered_reads_object_is_the_fatal_manifest_refusal(
+    damage: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D-5: a task never replays reads that aren't exactly the pinned ones."""
+    tables = FakeDynamo()
+    blob = _blob(("scope-a", "newest=1"))
+    _committed(monkeypatch, tables).pin_durable_bake_sources(_pin_request((blob,)))
+    key = bake_reads_object_key(blob)
+    if damage == "missing":
+        del tables.bake_reads[key]
+    elif damage == "inline":
+        # A pin written before the deploy that moved the reads to objects (D-5).
+        for (_pk, sk), item in tables.items.items():
+            if sk.startswith("BAKE_SOURCE#"):
+                del item["reads_object"], item["reads_bytes_digest"]
+                item["reads"] = {"B": blob}
+    else:
+        tables.bake_reads[key] = _blob(("scope-a", "newest=2"))
+    with pytest.raises(DurableBakeSourceManifestInvalidError):
+        release_store(tables).read_durable_bake_sources(_RUN)
+
+
+def test_a_store_without_the_reads_objects_refuses_to_pin() -> None:
+    """Only the Baker composes the reads store; any other composition fails before a write."""
+    tables = FakeDynamo()
+    bare = DynamoGraphReleaseStore("execution-graph-probe-fixture", tables)  # type: ignore[arg-type]
+    with pytest.raises(InvariantError) as refused:
+        bare.pin_durable_bake_sources(_pin_request((_blob(("scope-a", "newest=1")),)))
+    assert refused.value.context["signal"] == "bake_reads_store_not_composed"
+    assert tables.transactions == []
 
 
 # --- Retention's first quarterly vintage -----------------------------------------------------

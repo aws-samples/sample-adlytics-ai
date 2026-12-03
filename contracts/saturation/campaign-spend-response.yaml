@@ -102,7 +102,10 @@ simulation:
   max_weekly_amount: "1000000000"
 store:
   entries_target: 24
-  entries_max: 48
+  # A shard of this many published entries at max_weeks, every stored float at its widest
+  # (12 characters), is about 254,300 B: within the 256,000 B artifact cap. `make
+  # check-bakeability` refuses a value whose worst-case shard is over the cap.
+  entries_max: 40
   shard_search_factor: "1.5"
 # Server text, carried verbatim by the page and chat.
 labels:

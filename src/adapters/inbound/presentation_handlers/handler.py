@@ -1430,7 +1430,9 @@ def _granted_generation(
     runtime: PresentationRuntime, pointer: PresetArtifactPointer
 ) -> PageGeneration | None:
     """S6 §2.9 cases 3 and 4, through the gate the spend-response store shares (`serving_gate`)."""
-    return serving_gate(runtime.graph_serving, pointer, runtime.clock)
+    # Read `runtime.clock` only on a refusal, as before the gate moved (slice 5).
+    clock = lambda: runtime.clock()  # noqa: E731, PLW0108 -- deferred attribute read
+    return serving_gate(runtime.graph_serving, pointer, clock)
 
 
 def _readers(runtime: PresentationRuntime) -> PresetArtifactReaders:

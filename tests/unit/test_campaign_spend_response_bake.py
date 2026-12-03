@@ -83,7 +83,7 @@ def _render(
 
 
 def _long_folds(queries: EstateQueries) -> list[str]:
-    return [item for item in queries.statements if item.startswith("fold:")][-3:]
+    return sorted(queries.spend_reads)
 
 
 def _keys(*indices: int) -> tuple[tuple[str, str], ...]:
@@ -302,7 +302,7 @@ def test_a_fit_with_no_record_bakes_an_unavailable_block_and_no_curve_shard() ->
 _POLICY_AT_FORMAT = (
     15,
     # pragma: allowlist nextline secret (A-ENTROPY-IDENTIFIER-001)
-    "657e7267f9d2cc02fec0cec26e596214cb88610712d6463812aa986cadb62c6d",
+    "137fed73b3797d2318edca7ebd7d3d8ee47ba3166c15e61cb41b4180af86e784",
 )
 """The render format and the policy file's SHA-256 it bakes curves with (review finding 15)."""
 

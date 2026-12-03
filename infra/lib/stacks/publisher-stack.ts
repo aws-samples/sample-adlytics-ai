@@ -275,6 +275,16 @@ export class PublisherStack extends cdk.Stack {
         ],
       }),
     );
+    // The bake-source pin's reads lists, content-addressed under bake-reads/v1/<sha256>.json.gz:
+    // the fan-out creates them once before its pin transaction and every task reads them back
+    // (ADR-164, owner decision D-5). No delete or list; the lifecycle rule expires them.
+    baker.addToRolePolicy(
+      new iam.PolicyStatement({
+        sid: 'BakeSourceReadsObjects',
+        actions: ['s3:GetObject', 's3:PutObject'],
+        resources: [`arn:${this.partition}:s3:::${artifactBucket}/bake-reads/*`],
+      }),
+    );
     // Retained measurement mirrors InsightPrecomputeStack's worker: publication reads,
     // canonical CURRENT objects, BAKE-workgroup Athena, current Glue metadata, and its own
     // `v2-results/bake/*` results I/O (SEMANTIC-M1).

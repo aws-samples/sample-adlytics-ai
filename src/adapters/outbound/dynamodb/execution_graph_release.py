@@ -27,6 +27,7 @@ grant and apply transactions can ConditionCheck `r >= H` on a number.
 from __future__ import annotations
 
 import gzip
+import hashlib
 import json
 import re
 from collections.abc import Sequence
@@ -180,16 +181,20 @@ from ports.outbound.execution_graph_release import (
 )
 
 if TYPE_CHECKING:
+    from types_boto3_dynamodb.client import DynamoDBClient
     from types_boto3_dynamodb.type_defs import (
         AttributeValueTypeDef,
         TransactWriteItemTypeDef,
     )
 
     from domain.presentation.preset_artifacts import PresetArtifactPointer
+    from ports.outbound.bake_reads import BakeReadsObjectStorePort
 
 
 _BAKE_FAN_OUT_FAILED: Final = ErrorCode("GRAPH_BAKE_V3", 10)
 """`BAKE_FAN_OUT_FAILED`: the pin guard's refusal is the fan-out's existing fatal outcome."""
+_BAKE_READS_KEY_PREFIX: Final = "bake-reads/v1/"
+"""Where a pin's reads lists live in the preset artifact bucket, by digest (ADR-164, D-5)."""
 _SCOPE_READ: Final = "current_for_scope"
 _HORIZON_TOKEN: Final = re.compile(r"^(newest=[1-9][0-9]*|from=\d{4}-\d{2}-\d{2})$")
 """A whole-scope read's pinned horizon token (`ScopeHorizon.token`, A5.1 I9)."""
@@ -875,8 +880,41 @@ def build_publication_flip_participant(  # noqa: PLR0913 -- exact flip authority
     )
 
 
+def bake_reads_digest(blob: bytes) -> str:
+    """Return a reads list's byte digest: the name of the object that holds it."""
+    return f"sha256:{hashlib.sha256(blob).hexdigest()}"
+
+
+def bake_reads_object_key(blob: bytes) -> str:
+    """Return the content-addressed key of one encoded reads list (no run, page or customer)."""
+    return f"{_BAKE_READS_KEY_PREFIX}{hashlib.sha256(blob).hexdigest()}.json.gz"
+
+
 class DynamoGraphReleaseStore(DynamoGraphDispatchStore):
-    """The release authority; it reads runs and nodes through the dispatch adapter it extends."""
+    """The release authority; it reads runs and nodes through the dispatch adapter it extends.
+
+    `bake_reads` holds the bake-source pin's reads lists (ADR-164, D-5); only the Baker, which
+    pins and replays them, composes it. Every other function never touches a pin.
+    """
+
+    def __init__(
+        self,
+        table: str,
+        client: DynamoDBClient,
+        *,
+        bake_reads: BakeReadsObjectStorePort | None = None,
+    ) -> None:
+        super().__init__(table, client)
+        self._bake_reads = bake_reads
+
+    def _reads_store(self) -> BakeReadsObjectStorePort:
+        if self._bake_reads is None:
+            raise InvariantError(
+                _BAKE_FAN_OUT_FAILED,
+                "a bake source pin needs the bake reads object store.",
+                context={"signal": "bake_reads_store_not_composed"},
+            )
+        return self._bake_reads
 
     # --- reads ----------------------------------------------------------------------------------
 
@@ -2953,7 +2991,8 @@ class DynamoGraphReleaseStore(DynamoGraphDispatchStore):
                 "item_kind": write_text("bake_source"),
                 "page": write_text(task.page),
                 "variant": write_text(task.variant),
-                "reads": {"B": blob},
+                "reads_object": write_text(bake_reads_object_key(blob)),
+                "reads_bytes_digest": write_text(bake_reads_digest(blob)),
                 "reads_digest": write_text(task.reads_digest),
                 "request_digests": {"L": [write_text(item) for item in task.request_digests]},
                 "plan_count": write_int(task.plan_count),
@@ -3063,8 +3102,20 @@ class DynamoGraphReleaseStore(DynamoGraphDispatchStore):
         )
         if manifest.digest != _req_text(pin, "manifest_digest"):
             raise DurableBakeSourceManifestInvalidError("the stored pin does not re-hash")
-        blobs = tuple(bytes(cast("Any", sources[key]["reads"])["B"]) for key in keys)
-        return PinnedBakeSources(manifest, blobs)
+        return PinnedBakeSources(manifest, tuple(self._stored_reads(sources[key]) for key in keys))
+
+    def _stored_reads(self, source: Item) -> bytes:
+        """Read one row's reads object and refuse a missing, renamed or altered one (D-5)."""
+        key, digest = _text(source, "reads_object"), _text(source, "reads_bytes_digest")
+        if key is None or digest is None:
+            # A pin written before the reads moved to objects: never replayable, so fatal.
+            raise DurableBakeSourceManifestInvalidError("a pinned row names no reads object")
+        blob = self._reads_store().get(key)
+        if blob is None:
+            raise DurableBakeSourceManifestInvalidError("a pinned reads object is missing")
+        if bake_reads_object_key(blob) != key or bake_reads_digest(blob) != digest:
+            raise DurableBakeSourceManifestInvalidError("a pinned reads object does not re-hash")
+        return blob
 
     def _bake_pin_image(self, request: BakeSourcePinRequest) -> str:
         """Classify the stored image after an uncertain pin: `post`, `pre` or `mixed`."""
@@ -3091,6 +3142,11 @@ class DynamoGraphReleaseStore(DynamoGraphDispatchStore):
             return BakeSourcePinOutcome.ADOPTED
         members = self._bake_pin_members(request)
         self._guard_bake_pin(request, members)
+        # The objects are created before the transaction that names them, so a lost transaction
+        # leaves only unreferenced objects, which the bucket's lifecycle rule expires (D-5).
+        store = self._reads_store()
+        for blob in dict.fromkeys(request.reads):
+            store.put(bake_reads_object_key(blob), blob)
         for _ in range(2):
             try:
                 self._commit(members)

@@ -1,7 +1,7 @@
 # ADR-164: Ship a gated power-curve spend response before the hierarchical model
 
 Date: 2026-12-03
-Status: Proposed (2026-12-03), owner decisions Q1 to Q6 and D-1 to D-4 on the saturation discovery
+Status: Proposed (2026-12-03), owner decisions Q1 to Q6 and D-1 to D-5 on the saturation discovery
 report. Being built on `feat/saturation-v1`; accepted once live on dev on synthetic data. Defers
 [ADR-088](adr-088-model-budget-pacing-and-pool-state-as-platform-neutral-snapshots.md),
 [ADR-090](adr-090-evaluate-budget-scenarios-at-request-time-over-stored-draws.md),
@@ -53,14 +53,17 @@ as the demand forecast does ([ADR-157](adr-157-show-chronos-2-only-where-it-beat
    or failed read with a span still stores every campaign as `history_unavailable`; only a read
    that can't run, no settled week at all, or no shard count within the search cap makes the
    block `unavailable`, and none of these refuses the Campaigns page.
-8. **Bake-source pin (pending owner decision D-5).** The 52-week reads grow each Campaigns
-   `BAKE_SOURCE#` pin item by about 240 KB per marketplace, so two marketplaces pass DynamoDB's
-   400,000 B item limit and three pass the pin transaction's 4,000,000 B; campaign count doesn't
-   matter. Today's pin bakes up to five marketplaces, so a smaller codec or paging inside the
-   transaction would make larger estates fail closed, and both are rejected. The proposed fix
-   stores each row's reads content-addressed under `bake-reads/` in the existing artifact bucket
-   with only the digest in the item; until it is decided the production bake doesn't run the
-   spend-response reads.
+8. **Bake-source reads as content-addressed objects (owner decision D-5, 2026-12-03).** The
+   52-week reads would grow each Campaigns `BAKE_SOURCE#` pin item by about 240 KB per
+   marketplace, so two marketplaces would pass DynamoDB's 400,000 B item limit and three the pin
+   transaction's 4,000,000 B; campaign count doesn't matter. A smaller codec or paging inside the
+   transaction would make estates that bake today fail closed, so both are rejected. Instead each
+   row's encoded reads list is a create-once object `bake-reads/v1/<sha256>.json.gz` in the
+   existing preset artifact bucket, written before the pin transaction, and the item keeps only
+   its key and byte digest; a task refuses a missing or altered object as the fatal
+   `durable_bake_source_manifest_invalid`. The Baker's role gains `s3:PutObject` and
+   `s3:GetObject` on that prefix only, and the bucket expires it after 30 days. No marketplace
+   ceiling remains for pin storage.
 9. **One read port and one page route.** `POST /api/presentation/campaign-spend-response` takes
    `{session_id, selection_reference}` for a readout, or `{session_id, move}` with exactly one of
    `from_reference` (a cut) or `to_reference` (an add), a `weekly_amount` of at most two decimal
@@ -106,11 +109,17 @@ as the demand forecast does ([ADR-157](adr-157-show-chronos-2-only-where-it-beat
     published curves, withheld counts with each reason once); on campaign detail it opens that
     campaign's readout and a cut, add or move simulator. It shows only when the held body carries
     a block. The browser computes no figure.
-14. **Bake time and memory (with the production reads, pending D-5).** The fit runs once per
-    variant bake, in the Baker's headroom between the 570 s certified budget and its 900 s
-    timeout, in each of the four variants. `make accept-campaign-estate-local` bounds it at 60 s
-    on 10,000 worst-case series. The weekly folds hold `max_weeks` slots per campaign, so they
-    declare `per_key_slots` and are counted in resident memory, not in the longest daily window.
+14. **Bake time and memory.** The three spend-response reads run in the portfolio batch's one
+    execution, so a Campaigns row is 29 plans in one phase and stays at 570 s; its source horizon
+    is 433 days (52 weeks, a partial week and settlement). The fit runs once per variant bake,
+    in the Baker's headroom between the 570 s certified budget and its 900 s timeout, in each of
+    the four variants; `make accept-campaign-estate-local` bounds it at 60 s on 10,000 worst-case
+    series. The weekly folds hold `max_weeks` slots per campaign, so they declare
+    `per_key_slots` and are counted in resident memory (B_slot 12 B per slot, B_curve 7,785 B
+    per fitted campaign, measured with tracemalloc), not in the longest daily window. Campaigns
+    stays below Audiences, the binding row, so `BAKE_MAX_ROWS` stays 44,937. A curve shard holds
+    at most 40 entries: 48 published entries at the widest stored floats are about 305 KB, over
+    the 256,000 B artifact cap, and `make check-bakeability` refuses a value whose worst case is.
     **This amends [ADR-152](adr-152-read-page-sized-answers-in-sql-with-no-arbitrary-row-ceiling.md):**
     a fold with per-key slots is bounded by its slot count, and `BAKE_LONGEST_WINDOW_DAYS` stays 31.
 

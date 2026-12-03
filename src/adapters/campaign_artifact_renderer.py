@@ -234,7 +234,8 @@ class CampaignArtifactRenderer:
 
         The result carries the deduplicated, sorted publication identities bound by evidence
         inspection so a background baker can derive its immutable artifact revision from the
-        exact retained truth it consumed.
+        exact retained truth it consumed. The spend-response reads, when asked for, run in the
+        same bounded execution as the portfolio's, so they add no sequential query phase.
         """
         subsets = filter_subsets(request)
         portfolio_batch = self.measurements.portfolio_batch(
@@ -247,7 +248,46 @@ class CampaignArtifactRenderer:
             )
         )
         prepared = portfolio_batch.prepared
-        inspection = self.evidence.inspect(
+        inspection = self._inspect(prepared)
+        spend = (
+            None
+            if request.spend_response is None
+            else self._spend_reads(request, request.spend_response)
+        )
+        batches: tuple[PreparedMeasurementBatch, ...] = (prepared,)
+        slots = inspection.slots
+        if spend is not None and spend.reads is not None:
+            batches = (prepared, spend.reads.prepared)
+            slots = (*slots, *spend.reads.inspection.slots)
+        groups = _split_executed(
+            execute_presentation_batch(
+                _combined_batch(batches),
+                PresentationEvidenceInspectionResult(slots),
+                MeasurementExecutionTooling(
+                    queries=self.tooling.queries,
+                    query_batch_max_concurrency=self.tooling.query_batch_max_concurrency,
+                ),
+            ),
+            batches,
+        )
+        executed = groups[0]
+        identities = _bound_identities(inspection)
+        if not identities:
+            return CampaignPortfolioRenderResult(None, ())
+        filters = self.reduce_filters(portfolio_batch, executed, request, subsets)
+        if filters is None:
+            return CampaignPortfolioRenderResult(None, identities)
+        if spend is None:
+            return CampaignPortfolioRenderResult(filters[0], identities, filters[1:])
+        fit, read = (
+            (spend.fit, ()) if spend.reads is None else _spend_response_fit(spend.reads, groups[1])
+        )
+        return CampaignPortfolioRenderResult(
+            filters[0], tuple(sorted({*identities, *read})), filters[1:], fit
+        )
+
+    def _inspect(self, prepared: PreparedMeasurementBatch) -> PresentationEvidenceInspectionResult:
+        return self.evidence.inspect(
             PresentationEvidenceInspectionRequest(
                 plans=tuple(
                     PresentationEvidenceInspectionPlan(plan.role, plan.logical)
@@ -257,39 +297,15 @@ class CampaignArtifactRenderer:
                 now=prepared.now,
             )
         )
-        executed = execute_presentation_batch(
-            prepared,
-            inspection,
-            MeasurementExecutionTooling(
-                queries=self.tooling.queries,
-                query_batch_max_concurrency=self.tooling.query_batch_max_concurrency,
-            ),
-        )
-        identities = _bound_identities(inspection)
-        if not identities:
-            return CampaignPortfolioRenderResult(None, ())
-        filters = self.reduce_filters(portfolio_batch, executed, request, subsets)
-        if filters is None:
-            return CampaignPortfolioRenderResult(None, identities)
-        if request.spend_response is None:
-            return CampaignPortfolioRenderResult(filters[0], identities, filters[1:])
-        fit, read = self._spend_response(request, request.spend_response)
-        return CampaignPortfolioRenderResult(
-            filters[0], tuple(sorted({*identities, *read})), filters[1:], fit
-        )
 
-    def _spend_response(
+    def _spend_reads(
         self, request: CampaignArtifactRenderInput, policy: SpendResponsePolicy
-    ) -> tuple[SpendResponseFit, tuple[str, ...]]:
-        """Fit every campaign once over the span from published coverage (ADR-164).
+    ) -> _SpendResponseReads:
+        """Resolve the span and prepare and inspect the spend-response reads (ADR-164).
 
         The span is resolved before any read and read exactly. Too few span weeks reads
-        nothing: every campaign is `too_few_settled_weeks`. A read with no bound publication,
-        or one that fails acceptance, leaves every campaign `history_unavailable`; a read that
-        can't run at all is `read_refused`, and the portfolio is never refused for it. The
-        products read only sets each record's overlap group (D-4): when it fails acceptance no
-        record has one, so every move is unverified, and the curves are unchanged. Returns the
-        fit and the publication identities the reads bound.
+        nothing: every campaign is `too_few_settled_weeks`. A read that can't be prepared or
+        inspected is `read_refused`, and the portfolio is never refused for it.
         """
         population = tuple(
             (item.campaign.value, item.marketplace.value) for item in request.selections
@@ -300,59 +316,24 @@ class CampaignArtifactRenderer:
             self.measurements.spend_response_restatement_days(),
         )
         if span is None:
-            return SpendResponseFit(None, (), unavailable=Unavailable.READ_REFUSED), ()
+            return _SpendResponseReads(
+                SpendResponseFit(None, (), unavailable=Unavailable.READ_REFUSED)
+            )
         if not span.readable(policy):
-            return SpendResponseFit(span, fit_estate(unread_series(population, span), policy)), ()
+            return _SpendResponseReads(
+                SpendResponseFit(span, fit_estate(unread_series(population, span), policy))
+            )
         try:
             prepared = self.measurements.spend_response_batch(
                 span, frozenset(population), policy.weeks.max_weeks
             )
-            inspection = self.evidence.inspect(
-                PresentationEvidenceInspectionRequest(
-                    plans=tuple(
-                        PresentationEvidenceInspectionPlan(plan.role, plan.logical)
-                        for plan in prepared.plans
-                    ),
-                    contracts=prepared.contracts,
-                    now=prepared.now,
-                )
-            )
-            executed = execute_presentation_batch(
-                prepared,
-                inspection,
-                MeasurementExecutionTooling(
-                    queries=self.tooling.queries,
-                    query_batch_max_concurrency=self.tooling.query_batch_max_concurrency,
-                ),
-            )
+            inspection = self._inspect(prepared)
         except ValidationError:
-            return SpendResponseFit(span, (), unavailable=Unavailable.READ_REFUSED), ()
-        spend, sales, products = (slot.folded for slot in executed.slots)
-        if spend is None or sales is None:
-            series = unavailable_series(population, span)
-            return SpendResponseFit(span, fit_estate(series, policy)), _bound_identities(inspection)
-        groups = (
-            None
-            if products is None
-            else overlap_groups(cast("FoldResult[OverlapGroupsValue]", products), span)
-        )
-        joined = join_weekly(
-            WeeklyReads(
-                span,
-                population,
-                cast("FoldResult[WeeklySumsValue]", spend),
-                cast("FoldResult[WeeklySumsValue]", sales),
-            ),
-            policy,
-        )
-        return (
-            SpendResponseFit(
-                span,
-                with_overlap_groups(fit_estate(joined.series, policy), groups),
-                joined.freshness,
-                joined.currency,
-            ),
-            _bound_identities(inspection),
+            return _SpendResponseReads(
+                SpendResponseFit(span, (), unavailable=Unavailable.READ_REFUSED)
+            )
+        return _SpendResponseReads(
+            reads=_PreparedSpendReads(policy, span, population, prepared, inspection)
         )
 
     def render(self, request: CampaignArtifactRenderInput) -> CampaignArtifactRenderResult | None:
@@ -1482,6 +1463,71 @@ def _bound_identities(inspection: PresentationEvidenceInspectionResult) -> tuple
                 for publication in slot.bound.all_publications
             }
         )
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class _PreparedSpendReads:
+    """The spend-response reads one render runs beside its portfolio batch."""
+
+    policy: SpendResponsePolicy
+    span: SpendResponseSpan
+    population: tuple[tuple[str, str], ...]
+    prepared: PreparedMeasurementBatch
+    inspection: PresentationEvidenceInspectionResult
+
+
+@dataclass(frozen=True, slots=True)
+class _SpendResponseReads:
+    """Either a fit settled before any read, or the reads to run."""
+
+    fit: SpendResponseFit | None = None
+    reads: _PreparedSpendReads | None = None
+
+    def __post_init__(self) -> None:
+        if (self.fit is None) == (self.reads is None):
+            raise ValueError("spend-response reads are settled or prepared, not both.")
+
+
+def _spend_response_fit(
+    reads: _PreparedSpendReads, executed: PresentationMeasurementExecutionResult
+) -> tuple[SpendResponseFit, tuple[str, ...]]:
+    """Fit every campaign once over the executed reads (ADR-164).
+
+    A read with no bound publication, or one that fails acceptance, leaves every campaign
+    `history_unavailable`. The products read only sets each record's overlap group (D-4): when
+    it fails acceptance no record has one, so every move is unverified, and the curves are
+    unchanged. Returns the fit and the publication identities the reads bound.
+    """
+    policy, span, population = reads.policy, reads.span, reads.population
+    spend, sales, products = (slot.folded for slot in executed.slots)
+    if spend is None or sales is None:
+        series = unavailable_series(population, span)
+        return SpendResponseFit(span, fit_estate(series, policy)), _bound_identities(
+            reads.inspection
+        )
+    groups = (
+        None
+        if products is None
+        else overlap_groups(cast("FoldResult[OverlapGroupsValue]", products), span)
+    )
+    joined = join_weekly(
+        WeeklyReads(
+            span,
+            population,
+            cast("FoldResult[WeeklySumsValue]", spend),
+            cast("FoldResult[WeeklySumsValue]", sales),
+        ),
+        policy,
+    )
+    return (
+        SpendResponseFit(
+            span,
+            with_overlap_groups(fit_estate(joined.series, policy), groups),
+            joined.freshness,
+            joined.currency,
+        ),
+        _bound_identities(reads.inspection),
     )
 
 

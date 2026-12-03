@@ -466,6 +466,9 @@ def _terms(p1: Mapping[str, Any], measured: str) -> bakeability.BakeMemoryTerms:
         kept=int(-(-terms["B_kept"] // 1)),
         render=int(-(-terms["B_render"] // 1)),
         record=int(-(-terms["B_record"] // 1)),
+        # P1 doesn't measure the spend-response terms; the estate acceptance does (ADR-164).
+        slot=bakeability.BAKE_MEMORY_TERMS.slot,
+        curve=bakeability.BAKE_MEMORY_TERMS.curve,
         measured=measured,
     )
 

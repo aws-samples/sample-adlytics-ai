@@ -359,6 +359,17 @@ null while the bake fits no curve, and the bake writes its stored records as cur
 format-13 body is the page's window absence until the next bake, exactly as the format-14 update
 above describes. A change to `contracts/saturation/campaign-spend-response.yaml` also bumps the
 format, because a policy change alone never re-bakes.
+**Bake-source reads in the artifact bucket (ADR-164, owner decision D-5, 2026-12-03).** The `GRAPH`
+bake's fan-out records each roster row's CURRENT reads once and its tasks replay them. Each row's
+encoded reads list is a create-once object `bake-reads/v1/<sha256>.json.gz` in the preset artifact
+bucket, written before the pin transaction; the row's `BAKE_SOURCE#` item holds only the key and the
+byte digest, so items stay a few KB whatever the history or the marketplaces (4,238 B largest in the
+[pin certificate](../../tests/fixtures/bake-certification/d2-certificate.json)). A task refuses a
+missing or altered object as `durable_bake_source_manifest_invalid`. Only the Baker may create and
+read the prefix; the bucket expires it after 30 days. Deploy it with no `GRAPH` bake in flight: a
+pin written before the deploy has no object, so its tasks fail closed once and the next
+publication bakes again. The Campaigns rows' `source_horizon_days` is 433, the spend-response span's
+52 weeks plus settlement, and their 29 plans run in one phase.
 
 **Updating to Retail health render format 12 (Products and ads part, 2026-10-27).** Each Retail
 health publication also writes one Products and ads part beside its product-detail children
