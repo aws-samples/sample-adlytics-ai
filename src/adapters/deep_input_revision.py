@@ -180,6 +180,10 @@ DEEP_INPUT_REVISIONS: Final[tuple[tuple[str, str], ...]] = (
     # Saturation v1 slice 4a (ADR-164, Campaigns render format 15): each Campaigns body carries
     # its filter's spend response block; deep inputs are unchanged.
     ("2026-12-03.3", "211c0741059a6ad9f73aee4f4c9342f148d6c8f97b5255da26b0796968b95b29"),
+    # Saturation v1 slices 5, 5b, 6 and 4b (ADR-164): the metric dictionary gains the `modelled`
+    # section, the catalog its modelled metric, and the spend-response domain and the slotted
+    # fold enter the closure. Deploys with 2026-12-03.2 and .3, so deep insights regenerate once.
+    ("2026-12-03.4", "7783d5b755a5fdfe47ff6a019ed7dd758ad9f2d75acbc3b522eff92fdec37191"),
 )
 DEEP_INPUT_REVISION: Final[str] = DEEP_INPUT_REVISIONS[-1][0]
 """The revision every deep cache key carries (``#DEEPINPUT#<revision>``)."""
