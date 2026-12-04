@@ -178,7 +178,7 @@ Campaign semantic resolution is implemented under accepted [ADR-053](decisions/a
 
 | Question | Blocked on |
 |---|---|
-| "Am I overspending on this campaign?" | built, not yet deployed: a gated per-campaign spend-response curve answers it as an attributed, non-incremental projection within the fitted spend range, or says why it is withheld ([ADR-164](decisions/adr-164-ship-a-gated-power-curve-spend-response-before-the-hierarchical-model.md)) |
+| "Am I overspending on this campaign?" | live on dev with synthetic data (2026-12-04), not merged: a gated per-campaign spend-response curve answers it as an attributed, non-incremental projection within the fitted spend range, or says why it is withheld ([ADR-164](decisions/adr-164-ship-a-gated-power-curve-spend-response-before-the-hierarchical-model.md)) |
 | "What will next month look like?" | Chronos forecast paths — deferred ML capability |
 | "What was the incremental effect?" | `fct_incremental_effect` — deferred ML capability |
 
@@ -299,7 +299,7 @@ The five families in [Conversational Runtime](capabilities/conversational-runtim
 | `catalog` | Glue catalog + selected `CURRENT` publication state | **n/a — needs no fact** | **built.** Reports capability and exact selected coverage |
 | `measurement` | all four facts | **yes, complete** | **built.** Executes declared metrics against strongly selected V2 publications |
 | `diagnostics` | `fct_ad_exposure` + `fct_attributed_conversion` + `fct_retail_sales` | **yes, complete** | the domain decomposition maths |
-| `saturation` | stored curve records per Campaigns bake revision | **yes** ([policy](../contracts/saturation/campaign-spend-response.yaml)) | **built, not yet deployed** as `measurement_campaign_spend_response` and `measurement_simulate_spend_change` ([ADR-164](decisions/adr-164-ship-a-gated-power-curve-spend-response-before-the-hierarchical-model.md)) |
+| `saturation` | stored curve records per Campaigns bake revision | **yes** ([policy](../contracts/saturation/campaign-spend-response.yaml)) | **live on dev with synthetic data (2026-12-04), not merged** as `measurement_campaign_spend_response` and `measurement_simulate_spend_change` ([ADR-164](decisions/adr-164-ship-a-gated-power-curve-spend-response-before-the-hierarchical-model.md)) |
 | `forecasting` | precomputed paths from DynamoDB | no | deferred ML capability |
 
 > **Three of the five families are fully contracted, and two of those are built.** `diagnostics` decomposes variance across spend, CVR, AOV and traffic — every input is a contracted fact. What it waits on is its own maths, not more source work.

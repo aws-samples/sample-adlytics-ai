@@ -431,7 +431,7 @@ them; partially covered windows chart covered days beside a dated gap region wit
 actions; every unavailable preset states its requirement in plain words.
 
 ### Spend response dialog (ADR-164)
-Built 2026-12-03, not yet deployed. The [Saturation](../../capabilities/saturation/low-level-design.md) package owns the block, route and record; this page owns how they render.
+Live on dev with synthetic data (2026-12-04), not merged. The [Saturation](../../capabilities/saturation/low-level-design.md) package owns the block, route and record; this page owns how they render.
 - **Action.** "Spend response" is a right-aligned row at the top of the Campaigns content and of campaign detail, shown only when the held body carries a `spend_response` block. The shell's page header is shared by every page, so it isn't used.
 - **Campaigns.** The dialog shows the filter's block: fitted span and labels, the coverage line, "Showing {shown} of {published} published curves" when truncated, each withheld reason's text and next step once with its count, and readouts (state chip, next-dollar ROAS with its range beside average ROAS, fitted spend range).
 - **Campaign detail.** The route's readout for the open campaign, then the simulator: cut, add or move, a weekly amount, and 4 or 8 weeks. Result tiles sit in `EvenGrid` (balanced rows), then the weekly table. A move shows moved, not projected and net spend change, and the two campaigns as separate line cards with no sales total. Each card states its campaign's attributed sales change and its modelled ROAS now and after, each with its p10–p90 range. Move targets are the held segment's other rows.

@@ -4,6 +4,26 @@ Publication-safe conclusions from live source probes and deployed development ac
 account, entity, instance, user, resource, execution, workflow, and invalidation identifiers remain
 in ignored `RESULTS.local.md` and `findings/`; neither is publication content. A conclusion appears
 here only after its exact local evidence was read and folded into the owning contract or design doc.
+## Campaign spend response (ADR-164) on dev — 2026-12-04
+Times are UTC. Synthetic data only: four dev campaigns carry a declared saturating spend shape
+(three Amazon DSP, one Sponsored Products), landed through the fixture generator at the unchanged
+2026-11-12 span. Checked in the browser as the synthetic persona and in chat. The feature branch
+is not merged.
+| Check | Verdict | What it showed |
+|---|---|---|
+| Coverage, Campaigns 7 days, All channels | **Measured** | 4 of 60 campaigns publish a curve, 3.9% of fitted-span spend, all four the shaped ones and all flattening. Withheld: 34 too little spend variation, 19 no better than constant ROAS on held-out weeks, 2 no attributed sales, 1 too few settled weeks. Amazon DSP filter: 3 of 30. Fitted span: 52 settled weeks, 13 Oct 2025 to 11 Oct 2026. Customer coverage is pending until a customer lands data |
+| Header dialog, All channels and one channel filter | **PASS** | Coverage line, published curves, each withheld reason in words once with its next step, labels |
+| Detail readout | **PASS** | Next-dollar ROAS with its range beside observed average ROAS under its own caption, recent spend, curve state, fitted-range label |
+| Add, cut, past the fitted range | **PASS** | 4 and 8 weekly rows plus a horizon total; an add past the fitted range is clipped and the unprojected amount stated |
+| Move between campaigns with disjoint products | **PASS** | Page and chat show each campaign on its own line with its attributed sales change and modelled ROAS now and after, each with its range, and the net spend change; no combined sales total. The ROAS ranges on move lines were added by final review finding F2 and rechecked live after the redeploy |
+| Move between overlapping campaigns; withheld campaign | **PASS** | Refused with its reason; a withheld campaign states its reason and next step and offers no simulator |
+| Text and layout | **PASS** | No internal code in dialog text, balanced grids, no sideways scroll at 390 px: 33 of 33 page checks |
+| Chat figures match the page | **PASS** | Every figure in the answers appears in the tool result; the saturation family of the agent regression matched 9 of 9 |
+| Latency | **PASS** | Route calls 0.8 to 1.5 s (p95 about 1.5 s, budget 3 s); tool calls 0.5 to 0.9 s, 2.3 s on one cold start |
+| Bake time | **PASS** | Campaigns tasks 9.9 to 12.6 s per variant against the 570 s budget |
+| Evaluation gate calibration | **PASS** | Every v4 calibration case, the four `spend_*` cases included, graded as expected at each deploy |
+The conclusion is folded into [Saturation](../docs/capabilities/saturation/README.md) and the
+[Campaigns solution](../docs/solutions/campaigns/README.md#spend-response).
 ## Demand forecast slice 1: acceptance on landed history on dev — 2026-11-15
 Times are UTC. Synthetic data only. Dev had the 60-product catalogue landed through the real
 landing (104 weeks of Vendor history, last day 2026-11-12), after the full-history refusal was
