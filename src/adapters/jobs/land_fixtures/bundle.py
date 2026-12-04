@@ -141,12 +141,39 @@ retrieval instant (chunks per run stay far below the stride), so prefixes never 
 provenance order encodes the oldest-first series order."""
 
 DEDUPLICATED_ATTRIBUTION_FIXTURE: Final = "generated/amc-deduplicated-temporal-attribution.csv"
-"""The one cadence fixture with its own retrieval generation (catalog
-`deduplicated_retrieval_generation`)."""
+"""The first feed given its own retrieval generation (catalog `retrieval_generations`)."""
 _GENERATION_SECONDS: Final = 16
 """Retrieval seconds per generation inside a run's stride: generation g's chunk i of a run sits at
 second `g x 16 + i` of the run's stride, so it stays on the run's slot (the historical predicate
-reads only the slot) and above generation g - 1's same chunk. A run then holds at most 16 chunks."""
+reads only the slot) and above generation g - 1's same chunk. A run then holds at most 16 chunks.
+A periodic or one-day delivery that is not historical moves the same `g x 16` seconds: it is its
+window's only delivery, and a slot past the cut stays non-historical up to the backfill slots."""
+_GENERATION_BAND_SLOTS: Final = 128
+"""Slots above the first backfill slot where generation 1's band starts: room for 64 backfill
+slots and the 64 probe slots (`PROBE_SLOT_COUNT`), checked in `historical_policy_for`."""
+
+
+def _generation_band_seconds(shape: CatalogShape) -> int:
+    """Return one generation band: every generation-0 retrieval of the plan sits below it.
+
+    A historical delivery of generation g >= 1 (a phase-B chunk, or a periodic or one-day delivery
+    whose run day is on or before the cut) lands g bands above its generation-0 offset. That is
+    above every probe slot, where the predicate classifies by `period_end <= cut`, so it stays
+    historical, and it is newer than every earlier generation of its window.
+    """
+    return (
+        shape.fixture_span.span_days + _BACKFILL_SLOT_BASE + _GENERATION_BAND_SLOTS
+    ) * _RUN_RETRIEVAL_STRIDE_SECONDS
+
+
+def _generation_step(shape: CatalogShape, *, banded: bool) -> int:
+    """Return the retrieval seconds one generation adds to a generation-0 offset.
+
+    One band when `banded` (a historical periodic, one-day or phase-B delivery), else 16 seconds.
+    """
+    return _generation_band_seconds(shape) if banded else _GENERATION_SECONDS
+
+
 AMC_DAILY_DATE_COLUMNS: dict[str, str] = {
     "generated/amc-campaign-dsp.csv": "source_observed_on",
     "generated/amc-campaign-sponsored.csv": "source_observed_on",
@@ -706,6 +733,7 @@ def _amc_backfill(context: _PlanContext, fixture: str, cut: date) -> list[Landed
     last_day = context.shape.fixture_span.last_day
     retrieved = datetime.fromisoformat(str(declaration["retrieved_at"]).replace("Z", "+00:00"))
     span_days = context.shape.fixture_span.span_days
+    generation = context.shape.retrieval_generation(fixture)
     days = sorted({day for row in rows if (day := date.fromisoformat(row[column])) <= cut})
     runs: list[tuple[str, str, dict[str, object], date | None]] = []
     for index, start in enumerate(range(0, len(days), MAX_POPULATED_BUCKETS_PER_DELIVERY)):
@@ -725,9 +753,12 @@ def _amc_backfill(context: _PlanContext, fixture: str, cut: date) -> list[Landed
             if date.fromisoformat(row[column]) in chunk_days
         ]
         body = write_rows(fieldnames, _windowed(chunk_rows, chunk[0], chunk[-1]))
-        offset = (span_days + _BACKFILL_SLOT_BASE + index // _RUN_RETRIEVAL_STRIDE_SECONDS) * (
-            _RUN_RETRIEVAL_STRIDE_SECONDS
-        ) + index % _RUN_RETRIEVAL_STRIDE_SECONDS
+        offset = (
+            (span_days + _BACKFILL_SLOT_BASE + index // _RUN_RETRIEVAL_STRIDE_SECONDS)
+            * _RUN_RETRIEVAL_STRIDE_SECONDS
+            + index % _RUN_RETRIEVAL_STRIDE_SECONDS
+            + generation * _generation_step(context.shape, banded=True)
+        )
         runs.append(
             (
                 f"{fixture}#backfill#chunk={chunk[0].isoformat()}..{chunk[-1].isoformat()}",
@@ -768,6 +799,14 @@ class _PlanContext:
 
 def _plan_context(root: pathlib.Path, shape: CatalogShape) -> _PlanContext:
     fixtures = root / "tests" / "fixtures"
+    unknown = sorted(
+        set(shape.retrieval_generations)
+        - set(AMC_DAILY_DATE_COLUMNS)
+        - AMC_PERIODIC_FIXTURES
+        - AMC_DAY_DELIVERY_FIXTURES
+    )
+    if unknown:
+        raise LandingError(f"retrieval_generations names no AMC feed: {', '.join(unknown)}.")
     return _PlanContext(
         fixtures=fixtures,
         shape=shape,
@@ -1194,11 +1233,7 @@ def _source_runs(
         retrieved = datetime.fromisoformat(str(declaration["retrieved_at"]).replace("Z", "+00:00"))
     except KeyError, ValueError:
         raise LandingError(f"{fixture}: cadence dates or retrieval instant are invalid.") from None
-    generation = (
-        request.shape.deduplicated_retrieval_generation
-        if fixture == DEDUPLICATED_ATTRIBUTION_FIXTURE
-        else 0
-    )
+    generation = request.shape.retrieval_generation(fixture)
     runs: list[tuple[str, str, dict[str, object], date | None]] = []
     for run_index, run_day in enumerate(days):
         first_day = max(days[0], run_day - timedelta(days=restatement_window_days - 1))
@@ -1405,8 +1440,11 @@ def _periodic_runs(
             and row[end_column][:10] == (end + timedelta(days=1)).isoformat()
         ]
         body = write_rows(fieldnames, selected)
-        offset = (run_day - first_day).days * _RUN_RETRIEVAL_STRIDE_SECONDS + index % (
-            _RUN_RETRIEVAL_STRIDE_SECONDS
+        offset = (
+            (run_day - first_day).days * _RUN_RETRIEVAL_STRIDE_SECONDS
+            + index % _RUN_RETRIEVAL_STRIDE_SECONDS
+            + request.shape.retrieval_generation(fixture)
+            * _generation_step(request.shape, banded=run_day <= cut)
         )
         declared = request.declaration.get("option_set")
         declared_options = cast("dict[str, object]", declared) if isinstance(declared, dict) else {}
@@ -1467,13 +1505,17 @@ def _day_delivery_runs(
         raise LandingError(f"{fixture}: daily windows or retrieval instant are invalid.") from None
     first_day = request.shape.fixture_span.first_day
     last_day = request.shape.fixture_span.last_day
+    cut = backfill_last_day(request.shape)
+    generation = request.shape.retrieval_generation(fixture)
     runs: list[tuple[str, str, dict[str, object], date | None]] = []
     for day, selected in sorted(by_day.items()):
         if any(row["rows_suppressed"] != "false" for row in selected):
             continue
         run_day = min(day + timedelta(days=lag_days), last_day)
-        offset = (run_day - first_day).days * _RUN_RETRIEVAL_STRIDE_SECONDS + (
-            day.toordinal() % _RUN_RETRIEVAL_STRIDE_SECONDS
+        offset = (
+            (run_day - first_day).days * _RUN_RETRIEVAL_STRIDE_SECONDS
+            + day.toordinal() % _RUN_RETRIEVAL_STRIDE_SECONDS
+            + generation * _generation_step(request.shape, banded=run_day <= cut)
         )
         runs.append(
             (
@@ -1795,7 +1837,8 @@ def historical_policy_for(
     def offset(item: LandedDelivery) -> int:
         return int((item.manifest.retrieved_at - base) // timedelta(seconds=1))
 
-    probe_base = max(offset(item) for item in backfill) // stride + 1
+    band = _generation_band_seconds(shape)
+    probe_base = max(offset(item) for item in backfill if offset(item) < band) // stride + 1
     policy = HistoricalPolicy(
         replay_base=base,
         first_day=shape.fixture_span.first_day,
@@ -1808,8 +1851,12 @@ def historical_policy_for(
         encodings=_encodings(fixtures),
         paired_first_day=paired_origin(fixtures, shape),
     )
-    if any(offset(item) >= policy.probe_first_offset for item in planned):
+    if policy.probe_end_offset > band:
+        raise LandingError("the reserved probe slots reach the first retrieval generation band.")
+    if any(policy.probe_first_offset <= offset(item) < band for item in planned):
         raise LandingError("a planned retrieval reaches the reserved probe slots.")
+    if any(offset(item) >= band and item.manifest.period_end > policy.cut for item in planned):
+        raise LandingError("a generation-band retrieval would not be historical.")
     return policy
 
 

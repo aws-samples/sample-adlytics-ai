@@ -1469,14 +1469,29 @@ _LOADER_RULES: tuple[tuple[str, Callable[[_Raw], None], str], ...] = (
     ),
     ("seal generation", _set("seal_generation", -1), "seal_generation: must be an integer >= 0"),
     (
-        "deduplicated retrieval generation past the stride",
-        _set("deduplicated_retrieval_generation", 4),
-        "deduplicated_retrieval_generation: must be an integer from 0 to 3",
+        "retrieval generation past the stride",
+        _set("retrieval_generations", {"generated/amc-dsp-reach.csv": 4}),
+        "retrieval_generations.generated/amc-dsp-reach.csv: must be an integer from 0 to 3",
     ),
     (
-        "deduplicated retrieval generation negative",
-        _set("deduplicated_retrieval_generation", -1),
-        "deduplicated_retrieval_generation: must be an integer from 0 to 3",
+        "retrieval generation negative",
+        _set("retrieval_generations", {"generated/amc-dsp-reach.csv": -1}),
+        "retrieval_generations.generated/amc-dsp-reach.csv: must be an integer from 0 to 3",
+    ),
+    (
+        "retrieval generation not an integer",
+        _set("retrieval_generations", {"generated/amc-dsp-reach.csv": True}),
+        "retrieval_generations.generated/amc-dsp-reach.csv: must be an integer",
+    ),
+    (
+        "retrieval generations not a mapping",
+        _set("retrieval_generations", [1]),
+        "retrieval_generations: must be a mapping",
+    ),
+    (
+        "retrieval generation of a fixture that is not generated",
+        _set("retrieval_generations", {"traps/amc-x.csv": 1}),
+        "retrieval_generations.traps/amc-x.csv: must name a generated fixture",
     ),
     (
         "deduplicated shared share not below 1",

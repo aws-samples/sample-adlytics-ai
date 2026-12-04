@@ -165,14 +165,23 @@ def test_v8_every_probe_slot_is_non_historical_for_every_phase_a_dataset() -> No
 
 
 def test_v8_the_probe_slot_base_sits_above_every_planned_retrieval() -> None:
-    """R4-14: above every cadence, seal and backfill offset the planner emits."""
+    """R4-14: above every generation-0 cadence, seal and backfill offset the planner emits.
+
+    A historical delivery of retrieval generation >= 1 sits a generation band up, above every
+    probe slot, and is historical by its period end (dev-seeding §1, ADR-164 reload).
+    """
     planned, policy = _plan()
     first_probe = policy.replay_base + timedelta(seconds=policy.probe_first_offset)
-    assert all(item.manifest.retrieved_at < first_probe for item in planned)
+    probe_end = policy.replay_base + timedelta(seconds=policy.probe_end_offset)
+    below = [item for item in planned if item.manifest.retrieved_at < first_probe]
+    above = [item for item in planned if item.manifest.retrieved_at >= first_probe]
+    assert above
+    assert all(item.manifest.retrieved_at >= probe_end for item in above)
+    assert all(is_historical(manifest_facts(item.manifest), policy) for item in above)
     backfill_slots = [
         int((item.manifest.retrieved_at - policy.replay_base) // timedelta(seconds=1))
         // policy.stride_seconds
-        for item in planned
+        for item in below
         if "#backfill#" in item.fixture
     ]
     assert max(backfill_slots) + 1 == policy.probe_slot_base

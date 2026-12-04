@@ -599,10 +599,15 @@ class CatalogShape:
     retail: RetailShape
     events: tuple[ShapeEvent, ...]
     seal_generation: int
-    deduplicated_retrieval_generation: int
-    """The deduplicated-attribution feed's own retrieval generation, 0..3 (dev-seeding §1): a
-    corrected corpus at an unchanged span lands at fresh keys one generation up."""
+    retrieval_generations: dict[str, int]
+    """Each AMC feed's retrieval generation, 0..3, keyed by its enumerated fixture; an absent feed
+    is generation 0 (dev-seeding §1): a corrected corpus at an unchanged span lands at fresh keys
+    one generation up. `land_fixtures.bundle` refuses a key that is not an AMC feed."""
     forecast: ForecastShape
+
+    def retrieval_generation(self, fixture: str) -> int:
+        """Return `fixture`'s retrieval generation, 0 when the catalog lists none."""
+        return self.retrieval_generations.get(fixture, 0)
 
 
 @dataclass(frozen=True, slots=True)
@@ -748,7 +753,7 @@ _TOP_KEYS = frozenset(
         "retail",
         "events",
         "seal_generation",
-        "deduplicated_retrieval_generation",
+        "retrieval_generations",
         "forecast",
     }
 )
@@ -1194,9 +1199,7 @@ def load_catalog_shape(value: object, context: ShapeContext) -> CatalogShape:
         retail=_retail(raw["retail"], frozenset(context.product_scenarios.values())),
         events=events,
         seal_generation=seal_generation,
-        deduplicated_retrieval_generation=_retrieval_generation(
-            raw["deduplicated_retrieval_generation"]
-        ),
+        retrieval_generations=_retrieval_generations(raw["retrieval_generations"]),
         forecast=_forecast(raw["forecast"], (span, shape_anchor)),
     )
 
@@ -1275,13 +1278,20 @@ def _forecast(value: object, scope: tuple[FixtureSpan, date]) -> ForecastShape:
     return shape
 
 
-def _retrieval_generation(value: object) -> int:
-    """Narrow `deduplicated_retrieval_generation` to the four generations a stride holds."""
-    path = "deduplicated_retrieval_generation"
-    generation = _integer(value, path)
-    if not 0 <= generation <= _MAX_RETRIEVAL_GENERATION:
-        raise _fail(path, f"must be an integer from 0 to {_MAX_RETRIEVAL_GENERATION}.")
-    return generation
+def _retrieval_generations(value: object) -> dict[str, int]:
+    """Narrow `retrieval_generations`: fixture -> one of the four generations a stride holds."""
+    if not isinstance(value, dict):
+        raise _fail("retrieval_generations", "must be a mapping.")
+    generations: dict[str, int] = {}
+    for fixture, raw in cast("RawMapping", value).items():
+        path = f"retrieval_generations.{fixture}"
+        if not isinstance(fixture, str) or not fixture.startswith("generated/"):
+            raise _fail(path, "must name a generated fixture.")
+        generation = _integer(raw, path)
+        if not 0 <= generation <= _MAX_RETRIEVAL_GENERATION:
+            raise _fail(path, f"must be an integer from 0 to {_MAX_RETRIEVAL_GENERATION}.")
+        generations[fixture] = generation
+    return generations
 
 
 def _new_to_brand_buyers(
