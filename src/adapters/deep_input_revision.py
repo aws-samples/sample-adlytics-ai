@@ -191,6 +191,9 @@ DEEP_INPUT_REVISIONS: Final[tuple[tuple[str, str], ...]] = (
     # "lines aren't added" is mandatory; deep inputs are unchanged. Deploys with 2026-12-03.2 to
     # 2026-12-04.1.
     ("2026-12-04.2", "a7b9c9d68abbf747a137db1fa0c3fa75759ff25970d13653a5f204639edafd51"),
+    # Saturation v1 final review pass 2 (ADR-164, F1): a curve shard count leaves no shard empty;
+    # deep inputs are unchanged. Deploys with 2026-12-03.2 to 2026-12-04.2.
+    ("2026-12-04.3", "bc8905d84e3cba4514b0825677e2b3b1f28ee266df1c7f5a0d9e6bfbd20aabcf"),
 )
 DEEP_INPUT_REVISION: Final[str] = DEEP_INPUT_REVISIONS[-1][0]
 """The revision every deep cache key carries (``#DEEPINPUT#<revision>``)."""
