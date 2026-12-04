@@ -699,7 +699,11 @@ describe('the IAM boundary between the two functions', () => {
     expect(JSON.stringify(pointers?.Resource).toLowerCase()).toContain(
       'publisherartifactpointertablearn',
     );
-    expect(statementActions(pointers ?? {})).toEqual(['dynamodb:TransactGetItems']);
+    // DynamoDB authorizes each TransactGetItems item as GetItem (D-1 correction, 2026-12-04).
+    expect(statementActions(pointers ?? {})).toEqual(['dynamodb:GetItem']);
+    expect(pointers?.Condition).toEqual({
+      StringEquals: { 'dynamodb:EnclosingOperation': 'TransactGetItems' },
+    });
     const objects = unprovisioned.find((statement) =>
       hasExactActions(statement, ['s3:GetObject']),
     );
@@ -715,7 +719,9 @@ describe('the IAM boundary between the two functions', () => {
     const template = synth(config);
     const provisioned = stored(template);
     expect(provisioned).toHaveLength(3);
-    const serving = provisioned.find((statement) => statement.Condition !== undefined);
+    const serving = provisioned.find((statement) =>
+      JSON.stringify(statement).includes('"Sid":"ReadStoredCurveServingBindings"'),
+    );
     expect(statementActions(serving ?? {})).toEqual(['dynamodb:GetItem']);
     expect(serving?.Condition).toEqual({
       'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['SERVING#*', MODE_KEY.pk] },
@@ -725,7 +731,7 @@ describe('the IAM boundary between the two functions', () => {
     );
     for (const statement of provisioned) {
       for (const action of statementActions(statement)) {
-        expect(action).toMatch(/^(dynamodb:(GetItem|TransactGetItems)|s3:GetObject)$/);
+        expect(action).toMatch(/^(dynamodb:GetItem|s3:GetObject)$/);
       }
     }
   });

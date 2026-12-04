@@ -338,7 +338,9 @@ export class AgentStack extends cdk.Stack {
   /**
    * ADR-164 (D-1): read the Campaigns bake's stored spend-response curves, and nothing else.
    *
-   * The pointer table by `TransactGetItems`, the one action its adapter calls; the Campaigns
+   * The pointer table inside `TransactGetItems`, the one call its adapter makes: DynamoDB
+   * authorizes each item of that call as `dynamodb:GetItem`, so the grant is `GetItem` with
+   * `dynamodb:EnclosingOperation = TransactGetItems` (D-1 correction, 2026-12-04); the Campaigns
    * page's bodies and custody manifests only; and, where the graph authority is provisioned, the
    * serving gate's strong reads of the mode item and `SERVING#<grant>` (S6 §2.9), as presentation
    * holds them. No write anywhere.
@@ -350,8 +352,9 @@ export class AgentStack extends cdk.Stack {
   ): void {
     this.measurementFunction.addToRolePolicy(new iam.PolicyStatement({
       sid: 'ReadStoredCurvePointers',
-      actions: ['dynamodb:TransactGetItems'],
+      actions: ['dynamodb:GetItem'],
       resources: [pointerTableArn],
+      conditions: { StringEquals: { 'dynamodb:EnclosingOperation': 'TransactGetItems' } },
     }));
     this.measurementFunction.addToRolePolicy(new iam.PolicyStatement({
       sid: 'ReadStoredCurveArtifacts',
