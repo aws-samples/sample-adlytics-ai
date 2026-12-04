@@ -52,7 +52,7 @@ test('the Campaigns header opens the filter block: coverage, published curves an
   render(<CampaignPortfolioV2View child={null} onClear={() => undefined} onSelect={() => undefined} parent={artifact} selection={{ choice: null, kind: 'idle' }} />);
   fireEvent.click(screen.getByRole('button', { name: 'Spend response' }));
   const dialog = screen.getByRole('dialog', { name: 'Spend response' });
-  assert.ok(within(dialog).getByText('All channels · Fitted on settled weeks Jul 21, 2025–Jul 19, 2026'));
+  assert.ok(within(dialog).getByText('All channels · Fitted on settled weeks 21 Jul 2025–19 Jul 2026'));
   assert.ok(within(dialog).getByText('Attributed, not incremental'));
   assert.ok(within(dialog).getByText('Projection'));
   assert.ok(within(dialog).getByText("80% range of the fitted curve's uncertainty"));

@@ -78,6 +78,8 @@ class QualifierKind(StrEnum):
     """A spend-change projection (ADR-164) models no carryover between weeks."""
     FITTED_RANGE = "fitted_range"
     """A spend-response figure (ADR-164) holds only within the weekly spend it was fitted on."""
+    SEPARATE_LINES = "separate_lines"
+    """A move's campaign lines (ADR-164, Q2) are never added or netted into one sales figure."""
 
 
 @dataclass(frozen=True, slots=True)

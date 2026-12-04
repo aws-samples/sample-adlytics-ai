@@ -16,7 +16,8 @@ Callers may rely on:
   lines and no figure is stated beyond the readout. An unavailable store is a typed refusal
   with the policy's text and next step and no figure (review finding 3);
 - a move between two campaigns states each campaign's change on its own line plus the net
-  spend change, never an attributed-sales total across them (Q2).
+  spend change, never an attributed-sales total across them (Q2). That the lines aren't added
+  is a mandatory qualifier, so the answer must say it beside the figures.
 """
 
 from __future__ import annotations
@@ -135,6 +136,7 @@ _QUALIFIER_LABELS: Final = {
     "readout_range": QualifierKind.RANGE,
     "simulation_range": QualifierKind.RANGE,
     "no_carryover": QualifierKind.NO_CARRYOVER,
+    "separate_lines": QualifierKind.SEPARATE_LINES,
 }
 """Answer labels that are mandatory qualifiers; every other label is a claim line."""
 _CAPTION_LABELS: Final = frozenset(CAPTION_LABELS)

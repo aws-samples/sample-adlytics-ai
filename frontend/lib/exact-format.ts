@@ -196,6 +196,19 @@ export function formatIsoDateRange(start: string, end: string): string {
   }
   return `${formatIsoDate(first.source)}–${formatIsoDate(last.source)}`;
 }
+/**
+ * An inclusive ISO date range in the server's day-label style ("13 Oct 2025–11 Oct 2026", the
+ * domain's `day_label`), for text that sits beside a served label using that style.
+ */
+export function formatServedDayRange(start: string, end: string): string {
+  const first = dateParts(start);
+  const last = dateParts(end);
+  if (first.source > last.source) {
+    throw new RangeError('The start of an ISO date range must not follow its end.');
+  }
+  const day = (parts: typeof first) => `${parts.displayDay} ${parts.monthLabel} ${parts.year}`;
+  return first.source === last.source ? day(first) : `${day(first)}–${day(last)}`;
+}
 /** A served window without its year ("Sep 9–15", "Aug 17–Sep 15"), for a date-control button. */
 export function formatIsoDateRangeShort(start: string, end: string): string {
   const first = dateParts(start);

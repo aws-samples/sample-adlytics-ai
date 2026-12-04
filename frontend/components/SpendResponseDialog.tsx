@@ -20,7 +20,7 @@ import type {
   SpendResponseValue,
 } from '@/lib/campaign-attribution';
 import { SPEND_RESPONSE_CAPTIONS, spendResponseCaption } from '@/lib/campaign-attribution';
-import { formatCount, formatCurrency, formatIsoDateRange, formatMultiplier, formatRatePercent } from '@/lib/exact-format';
+import { formatCount, formatCurrency, formatMultiplier, formatRatePercent, formatServedDayRange } from '@/lib/exact-format';
 import {
   curveStateText,
   fetchSpendResponse,
@@ -74,8 +74,9 @@ function weeksText(horizon: number): string {
 function campaignsText(count: number): string {
   return `${formatCount(String(count))} ${count === 1 ? 'campaign' : 'campaigns'}`;
 }
+// The served fitted-range labels state their dates as the server does, so the header matches them.
 function spanText(span: { readonly end: string; readonly start: string } | null): string | null {
-  return span === null ? null : `Fitted on settled weeks ${formatIsoDateRange(span.start, span.end)}`;
+  return span === null ? null : `Fitted on settled weeks ${formatServedDayRange(span.start, span.end)}`;
 }
 
 function LabelPills({ labels, stale }: { readonly labels: readonly SpendResponseLabel[]; readonly stale: boolean }) {
