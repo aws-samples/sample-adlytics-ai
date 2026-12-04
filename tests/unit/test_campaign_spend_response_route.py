@@ -213,6 +213,7 @@ def test_a_channel_filters_segment_row_reads_the_same_figures_as_its_block(
         "attributed",
         "projection",
         "readout_range",
+        "average_roas_observed",
     ]
     assert answer["labels"][0]["text"] == "Attributed, not incremental"
 
@@ -552,3 +553,20 @@ def test_the_browser_fixture_is_the_servers_own_page_and_answers(
     served = json.loads(json.dumps(browser_fixture_responses(presentation_module)))
     committed = json.loads((_FIXTURES / SPEND_RESPONSE_FIXTURE).read_text())
     assert committed == served, f"regenerate frontend/test/fixtures/{SPEND_RESPONSE_FIXTURE}"
+
+
+@pytest.mark.covers("ADR-164")
+def test_the_observed_and_the_modelled_roas_are_served_under_different_captions(
+    presentation_module: _PresentationModule,  # noqa: F811
+) -> None:
+    """A readout's ROAS is observed and a change's is modelled; one caption would conflate them."""
+    served = browser_fixture_responses(presentation_module)
+    caption = {
+        kind: {label["name"]: label["text"] for label in served[kind]["labels"]}
+        for kind in ("readout", "add", "move")
+    }
+    observed = caption["readout"]["average_roas_observed"]
+    assert "roas_modelled" not in caption["readout"]
+    for kind in ("add", "move"):
+        assert caption[kind]["roas_modelled"] != observed
+        assert "average_roas_observed" not in caption[kind]

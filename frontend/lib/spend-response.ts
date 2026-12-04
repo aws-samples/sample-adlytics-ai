@@ -239,7 +239,11 @@ export function parseSpendResponseAnswer(value: unknown, session: string): Spend
     (answer.change !== null && answer.readout === null) ||
     (answer.move !== null && answer.readout !== null) ||
     // An answer with no span states no figure and no label (an unavailable store).
-    (answer.fitted_span === null && (answer.readout !== null || answer.labels.length > 0))
+    (answer.fitted_span === null && (answer.readout !== null || answer.labels.length > 0)) ||
+    // Each ROAS figure is stated under its own caption (ADR-164): observed and modelled differ.
+    // A change's readout only names its fitted range; a readout states the observed average.
+    (answer.readout !== null && answer.change === null && !answer.labels.some((label) => label.name === 'average_roas_observed')) ||
+    ((answer.change !== null || answer.move !== null) && !answer.labels.some((label) => label.name === 'roas_modelled'))
   ) return fail();
   return answer;
 }

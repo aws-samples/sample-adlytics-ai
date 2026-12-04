@@ -19,6 +19,7 @@ import type {
   SpendResponseReadout,
   SpendResponseValue,
 } from '@/lib/campaign-attribution';
+import { SPEND_RESPONSE_CAPTIONS, spendResponseCaption } from '@/lib/campaign-attribution';
 import { formatCount, formatCurrency, formatIsoDateRange, formatMultiplier, formatRatePercent } from '@/lib/exact-format';
 import {
   curveStateText,
@@ -55,6 +56,8 @@ export type SpendResponseSource =
 
 /** Labels shown as pills beside the title; the rest read as notes under the figures. */
 const PILL_LABELS = new Set(['attributed', 'projection']);
+/** Figure captions name a tile or column; they are never a pill or a note. */
+const CAPTIONS: ReadonlySet<string> = new Set(SPEND_RESPONSE_CAPTIONS);
 
 function money(value: SpendResponseValue, currency: string): string {
   return formatCurrency(value.display ?? value.value, currency);
@@ -82,7 +85,7 @@ function LabelPills({ labels, stale }: { readonly labels: readonly SpendResponse
   </p>;
 }
 function LabelNotes({ labels }: { readonly labels: readonly SpendResponseLabel[] }) {
-  const notes = labels.filter((label) => !PILL_LABELS.has(label.name));
+  const notes = labels.filter((label) => !PILL_LABELS.has(label.name) && !CAPTIONS.has(label.name));
   if (notes.length === 0) return null;
   return <ul className="sr-notes">{notes.map((label) => <li key={label.name}>{label.text}</li>)}</ul>;
 }
@@ -101,6 +104,7 @@ function EstateBody({ block }: { readonly block: SpendResponseBlock }) {
   }
   const currency = block.currency;
   const share = block.spend_share_with_curve;
+  const observed = block.readouts.length === 0 ? null : spendResponseCaption(block.labels, 'average_roas_observed');
   return <>
     <EvenGrid kind="tiles">
       <StatTile label="Campaigns with a curve" value={formatCount(String(block.published_count))} slot="sr-published" />
@@ -118,7 +122,7 @@ function EstateBody({ block }: { readonly block: SpendResponseBlock }) {
       <DtHead><DtRow>
         <DtColumn>Campaign</DtColumn>
         <DtColumn>Next-dollar ROAS</DtColumn>
-        <DtColumn>Average ROAS</DtColumn>
+        <DtColumn>{observed}</DtColumn>
         <DtColumn>Recent weekly spend</DtColumn>
       </DtRow></DtHead>
       <DtBody>{block.readouts.map((readout, index) => <DtRow key={index}>
@@ -128,7 +132,7 @@ function EstateBody({ block }: { readonly block: SpendResponseBlock }) {
           <span className="sr-sub">{readout.fitted_range_label}</span>
         </DtRowHeader>
         <DtCell label="Next-dollar ROAS">{ratio(readout.next_dollar_roas.p50)}<span className="sr-sub">{bandText(readout.next_dollar_roas, ratio)}</span></DtCell>
-        <DtCell label="Average ROAS">{ratio(readout.average_roas)}</DtCell>
+        <DtCell label={observed ?? ''}>{ratio(readout.average_roas)}</DtCell>
         <DtCell label="Recent weekly spend">{money(readout.reference_spend, currency)}</DtCell>
       </DtRow>)}</DtBody>
     </DataTable>}
@@ -146,11 +150,11 @@ function EstateBody({ block }: { readonly block: SpendResponseBlock }) {
 
 type Load<T> = { readonly kind: 'loading' } | { readonly kind: 'failed' } | { readonly kind: 'ready'; readonly value: T };
 
-function ReadoutTiles({ currency, readout }: { readonly currency: string; readonly readout: SpendResponseReadout }) {
+function ReadoutTiles({ currency, labels, readout }: { readonly currency: string; readonly labels: readonly SpendResponseLabel[]; readonly readout: SpendResponseReadout }) {
   return <>
     <EvenGrid kind="tiles">
       <StatTile label="Next-dollar ROAS" value={ratio(readout.next_dollar_roas.p50)} basis={bandText(readout.next_dollar_roas, ratio)} slot="sr-next-dollar" />
-      <StatTile label="Average ROAS" value={ratio(readout.average_roas)} slot="sr-average" />
+      <StatTile label={spendResponseCaption(labels, 'average_roas_observed')} value={ratio(readout.average_roas)} slot="sr-average" />
       <StatTile label="Recent weekly spend" value={money(readout.reference_spend, currency)} slot="sr-reference" />
       <StatTile label="Curve" value={curveStateText(readout.state)} slot="sr-state" />
     </EvenGrid>
@@ -163,7 +167,7 @@ function TilesSkeleton() {
   </EvenGrid></div>;
 }
 
-function ChangeResult({ change }: { readonly change: SpendChange }) {
+function ChangeResult({ change, labels }: { readonly change: SpendChange; readonly labels: readonly SpendResponseLabel[] }) {
   const currency = change.currency;
   const sales = change.horizon_total.sales_change;
   const asMoney = (value: SpendResponseValue) => money(value, currency);
@@ -172,7 +176,7 @@ function ChangeResult({ change }: { readonly change: SpendChange }) {
       <StatTile label="Weekly spend change" value={asMoney(change.spend_change)} basis={`From ${asMoney(change.reference_spend)} to ${asMoney(change.new_spend)} a week`} slot="sr-spend-change" />
       <StatTile label="Not projected, weekly" value={asMoney(change.not_projected)} basis="Outside the fitted spend range" slot="sr-not-projected" />
       <StatTile label={`Attributed sales change over ${weeksText(change.horizon_weeks)}`} value={asMoney(sales.p50)} basis={bandText(sales, asMoney)} slot="sr-sales-change" />
-      <StatTile label="Average ROAS" value={`${ratio(change.roas_current.p50)} to ${ratio(change.roas_new.p50)}`} basis={`Now ${bandText(change.roas_current, ratio)}; after ${bandText(change.roas_new, ratio)}`} slot="sr-roas" />
+      <StatTile label={spendResponseCaption(labels, 'roas_modelled')} value={`${ratio(change.roas_current.p50)} to ${ratio(change.roas_new.p50)}`} basis={`Now ${bandText(change.roas_current, ratio)}; after ${bandText(change.roas_new, ratio)}`} slot="sr-roas" />
     </EvenGrid>
     <DataTable title="Week by week">
       <DtHead><DtRow>
@@ -199,8 +203,9 @@ function ChangeResult({ change }: { readonly change: SpendChange }) {
   </>;
 }
 
-function MoveResult({ move }: { readonly move: SpendMove }) {
+function MoveResult({ labels, move }: { readonly labels: readonly SpendResponseLabel[]; readonly move: SpendMove }) {
   const currency = move.currency;
+  const modelled = spendResponseCaption(labels, 'roas_modelled');
   const asMoney = (value: SpendResponseValue) => money(value, currency);
   const horizon = weeksText(move.horizon_weeks);
   return <>
@@ -219,7 +224,7 @@ function MoveResult({ move }: { readonly move: SpendMove }) {
           <dl>
             <dt>Weekly spend change</dt><dd>{asMoney(line.change.spend_change)}</dd>
             <dt>Attributed sales change over {horizon}</dt><dd>{asMoney(sales.p50)} <span className="sr-sub">{bandText(sales, asMoney)}</span></dd>
-            <dt>Average ROAS</dt><dd>{ratio(line.change.roas_current.p50)} to {ratio(line.change.roas_new.p50)}</dd>
+            <dt>{modelled}</dt><dd>{ratio(line.change.roas_current.p50)} to {ratio(line.change.roas_new.p50)}</dd>
           </dl>
           <p className="footnote">{line.readout.fitted_range_label}</p>
         </section>;
@@ -320,8 +325,8 @@ function Simulator({ currency, name, reference, sessionId, targets }: {
 function AnswerResult({ answer, lead }: { readonly answer: SpendResponseAnswer; readonly lead: (refusal: SpendResponseRefusal) => string | null }) {
   return <>
     {answer.refusal === null ? null : <Refusal lead={lead(answer.refusal)} refusal={answer.refusal} />}
-    {answer.change === null ? null : <ChangeResult change={answer.change} />}
-    {answer.move === null ? null : <MoveResult move={answer.move} />}
+    {answer.change === null ? null : <ChangeResult change={answer.change} labels={answer.labels} />}
+    {answer.move === null ? null : <MoveResult labels={answer.labels} move={answer.move} />}
     {answer.outcome === 'simulated' ? <LabelNotes labels={answer.labels} /> : null}
   </>;
 }
@@ -356,7 +361,7 @@ function CampaignBody({ source }: { readonly source: Extract<SpendResponseSource
     <LabelPills labels={answer.labels} stale={answer.freshness === 'stale'} />
     {answer.refusal === null ? null : <Refusal refusal={answer.refusal} />}
     {answer.readout === null || currency === null ? null : <>
-      <ReadoutTiles currency={currency} readout={answer.readout} />
+      <ReadoutTiles currency={currency} labels={answer.labels} readout={answer.readout} />
       <LabelNotes labels={answer.labels} />
       <Simulator currency={currency} name={source.name} reference={reference} sessionId={sessionId} targets={source.targets} />
     </>}

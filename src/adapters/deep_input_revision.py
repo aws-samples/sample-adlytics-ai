@@ -184,6 +184,9 @@ DEEP_INPUT_REVISIONS: Final[tuple[tuple[str, str], ...]] = (
     # section, the catalog its modelled metric, and the spend-response domain and the slotted
     # fold enter the closure. Deploys with 2026-12-03.2 and .3, so deep insights regenerate once.
     ("2026-12-03.4", "7783d5b755a5fdfe47ff6a019ed7dd758ad9f2d75acbc3b522eff92fdec37191"),
+    # Saturation v1 (ADR-164): the policy gains the two ROAS captions, observed and modelled;
+    # deep inputs are unchanged. Deploys with 2026-12-03.2 to .4.
+    ("2026-12-04.1", "7981cb853ec0ed04995c5d5b047cbdff5666694197ff8be15f4de45f689b2dfa"),
 )
 DEEP_INPUT_REVISION: Final[str] = DEEP_INPUT_REVISIONS[-1][0]
 """The revision every deep cache key carries (``#DEEPINPUT#<revision>``)."""

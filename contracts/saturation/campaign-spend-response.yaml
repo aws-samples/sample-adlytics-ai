@@ -119,6 +119,10 @@ labels:
   below_range_cut: "Cuts below the lowest fitted week aren't projected"
   disjoint_products: "These two campaigns had no attributed products in common in the fitted weeks, directly or through other campaigns"
   separate_lines: "Each campaign's change is on its own line; attributed sales aren't added across the two campaigns"
+  # Captions of the two ROAS figures. They have different bases and never share a label: the
+  # observed average over the fitted weeks, and the curve's modelled ROAS at a weekly spend.
+  average_roas_observed: "Average ROAS, fitted weeks (observed)"
+  roas_modelled: "Modelled ROAS at weekly spend (projection)"
 serving:
   list_max: 20
   chat_variant: 30d

@@ -94,7 +94,11 @@ as the demand forecast does ([ADR-157](adr-157-show-chronos-2-only-where-it-beat
 11. **Readout.** A published curve shows its average ROAS over usable weeks, its next-dollar ROAS
     (`b·a·s₀^(b−1)`, p10/p50/p90 over the stored draws), its fitted spend range and weeks, and a
     state: flattening when the refit's `b` p90 is below 0.85, else still rising. A withheld
-    campaign shows its reason text and next step, never a code.
+    campaign shows its reason text and next step, never a code. The readout's average ROAS is
+    observed over the fitted weeks; a change's ROAS at the old and new spend is the curve's,
+    modelled. Their bases differ, so the policy owns two captions, "Average ROAS, fitted weeks
+    (observed)" and "Modelled ROAS at weekly spend (projection)", refuses them equal, and page and
+    chat carry them verbatim (2026-12-04).
 12. **A modelled metric and two measurement tools.** `saturation_marginal_return` moves from
     `deferred` to a new `modelled` section of the metric dictionary, labelled "Next-dollar ROAS",
     with `served_by` naming the two tools; a generic measurement request for it is refused

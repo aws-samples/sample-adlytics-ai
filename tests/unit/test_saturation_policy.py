@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import copy
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 from typing import cast
@@ -13,7 +14,12 @@ import yaml
 
 from adapters.jobs.contract_validation.saturation_policy import validate_saturation_policy
 from adapters.outbound.saturation_policy import POLICY_PATH, PolicyError, load_policy, parse_policy
-from domain.saturation.policy import SimulationRefusal, Unavailable, WithheldReason
+from domain.saturation.policy import (
+    CAPTION_LABELS,
+    SimulationRefusal,
+    Unavailable,
+    WithheldReason,
+)
 
 pytestmark = [pytest.mark.unit, pytest.mark.covers("ADR-164")]
 
@@ -107,3 +113,18 @@ def test_validation_reports_a_broken_policy_file_as_a_finding(
     (finding,) = validate_saturation_policy(tmp_path)
     assert finding.rule == "saturation_policy_value"
     assert "serving.list_max" in finding.message
+
+
+@pytest.mark.covers("ADR-164")
+def test_the_observed_and_the_modelled_roas_never_share_a_caption() -> None:
+    # The readout's average ROAS is observed over the fitted weeks; a change's ROAS is the
+    # curve's at a spend. Two bases, so the policy owns two captions and refuses them equal.
+    policy = load_policy(ROOT / POLICY_PATH).policy
+    observed, modelled = (policy.label(name) for name in CAPTION_LABELS)
+    assert observed != modelled
+    assert "observed" in observed.casefold() and "modelled" in modelled.casefold()
+    labels = tuple(
+        (name, observed if name == "roas_modelled" else text) for name, text in policy.labels
+    )
+    with pytest.raises(ValueError, match="captions must differ"):
+        replace(policy, labels=labels)

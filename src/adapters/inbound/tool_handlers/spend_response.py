@@ -58,7 +58,7 @@ from domain.presentation.campaign_spend_response import (
     stored_answer,
 )
 from domain.presentation.currency_display import currency_display_text
-from domain.saturation.policy import Unavailable
+from domain.saturation.policy import CAPTION_LABELS, Unavailable
 from domain.saturation.simulate import (
     ChangeDirection,
     MoveRecords,
@@ -137,6 +137,8 @@ _QUALIFIER_LABELS: Final = {
     "no_carryover": QualifierKind.NO_CARRYOVER,
 }
 """Answer labels that are mandatory qualifiers; every other label is a claim line."""
+_CAPTION_LABELS: Final = frozenset(CAPTION_LABELS)
+"""Figure captions: they name a field or a claim's figure, so they are never a line of their own."""
 _STATE_LINES: Final = {
     CurveState.FLATTENING: (
         "{name}'s fitted curve is flattening: within its fitted spend, each added dollar "
@@ -407,6 +409,8 @@ class _Draft:
 def _labels(draft: _Draft, answer: SpendResponseAnswer) -> None:
     """Each qualifier label becomes its typed qualifier; every other label a claim line."""
     for name, text in answer.labels:
+        if name in _CAPTION_LABELS:
+            continue
         kind = _QUALIFIER_LABELS.get(name)
         if kind is None:
             draft.claim(text)
@@ -432,14 +436,14 @@ def _readout_row(
     }
 
 
-def _readout_fields(currency: str) -> tuple[ClaimField, ...]:
+def _readout_fields(currency: str, average_caption: str) -> tuple[ClaimField, ...]:
     ratio, money, count = (
         Units(UnitKind.RATIO),
         Units(UnitKind.CURRENCY, currency),
         Units(UnitKind.COUNT),
     )
     return (
-        ClaimField("average_roas", ratio, "Average ROAS over the usable weeks"),
+        ClaimField("average_roas", ratio, average_caption),
         ClaimField("next_dollar_roas_p10", ratio, "Next-dollar ROAS, low (p10)"),
         ClaimField("next_dollar_roas_p50", ratio, "Next-dollar ROAS (p50)"),
         ClaimField("next_dollar_roas_p90", ratio, "Next-dollar ROAS, high (p90)"),
@@ -496,9 +500,16 @@ def _change_claims(draft: _Draft, name: str, change: SpendChangeView) -> None:
         f"from {_money_text(change.reference_spend, currency)} to "
         f"{_money_text(change.new_spend, currency)} for {change.horizon_weeks} weeks."
     )
+
+
+def _modelled_roas_claim(draft: _Draft, name: str, answer: SpendResponseAnswer) -> None:
+    """State the curve's ROAS at the old and new spend under its own caption, never "average"."""
+    change = answer.change
+    if change is None:  # pragma: no cover -- called only for a projected change
+        raise ValueError("a modelled ROAS claim needs a projected change.")
     draft.claim(
-        f"{name}: average ROAS at current weekly spend {_band_text(change.roas_current)}; "
-        f"after the change {_band_text(change.roas_new)}."
+        f"{name}: {dict(answer.labels)['roas_modelled']}, at current weekly spend "
+        f"{_band_text(change.roas_current)}; after the change {_band_text(change.roas_new)}."
     )
 
 
@@ -576,6 +587,7 @@ def _shape(answered: _Answered, draft: _Draft) -> _Shape:
     if change is not None and readout is not None:
         draft.values.extend(_change_rows(names[None], change))
         _change_claims(draft, names[None], change)
+        _modelled_roas_claim(draft, names[None], answer)
         _labels(draft, answer)
         _fitted_range(draft, readout, names[None])
         return _Shape(
@@ -593,7 +605,10 @@ def _shape(answered: _Answered, draft: _Draft) -> _Shape:
     _fitted_range(draft, readout, names[None])
     if currency is None:  # pragma: no cover -- a published curve's history has its currency
         raise ValueError("a readout states its currency.")
-    return _Shape(Grain(("campaign",)), _readout_fields(currency), ("campaign", "state"), None)
+    caption = dict(answer.labels)["average_roas_observed"]
+    return _Shape(
+        Grain(("campaign",)), _readout_fields(currency, caption), ("campaign", "state"), None
+    )
 
 
 def handle(request: SpendResponseToolRequest, tooling: SpendResponseTooling) -> ShapedResponse:

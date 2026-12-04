@@ -33,7 +33,7 @@ test('the served page carries its filter block, and every served answer decodes'
   assert.equal(decoded.status, 'available');
   assert.equal(decoded.published_count, 2);
   assert.deepEqual(decoded.reasons.map((reason) => [reason.code, reason.count]), [['too_few_settled_weeks', 2]]);
-  assert.deepEqual(decoded.labels.map((label) => label.name), ['attributed', 'projection', 'readout_range']);
+  assert.deepEqual(decoded.labels.map((label) => label.name), ['attributed', 'projection', 'readout_range', 'average_roas_observed']);
   const readout = parseSpendResponseAnswer(served.readout, SESSION);
   assert.equal(readout.outcome, 'readout');
   // The route's readout is the block's own, figure for figure.

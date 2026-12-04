@@ -57,7 +57,11 @@ LABEL_NAMES: Final = (
     "below_range_cut",
     "disjoint_products",
     "separate_lines",
+    "average_roas_observed",
+    "roas_modelled",
 )
+CAPTION_LABELS: Final = ("average_roas_observed", "roas_modelled")
+"""Figure captions, not qualifiers: the observed and the modelled ROAS, never one label."""
 FITTED_RANGE_FIELDS: Final = ("{min}", "{max}", "{n}", "{m}", "{start}", "{end}")
 QUANTILE_RULE: Final = "nearest_rank"
 
@@ -263,6 +267,9 @@ class SpendResponsePolicy:
     def _check_labels(self) -> None:
         if tuple(name for name, _ in self.labels) != LABEL_NAMES:
             raise ValueError(f"labels must be exactly {list(LABEL_NAMES)} in order")
+        captions = [dict(self.labels)[name].casefold() for name in CAPTION_LABELS]
+        if len(set(captions)) != len(captions):
+            raise ValueError("the observed and the modelled ROAS captions must differ")
         for name, text in self.labels:
             _text(f"labels.{name}", text)
         fitted = self.label("fitted_range")

@@ -54,7 +54,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from domain.saturation.weekly import CampaignKey
 
 SPEND_RESPONSE_KEY: Final = "spend_response"
-BLOCK_LABELS: Final = ("attributed", "projection", "readout_range")
+BLOCK_LABELS: Final = ("attributed", "projection", "readout_range", "average_roas_observed")
 """The labels every block states: attributed, a projection, and what its ranges mean."""
 
 
@@ -532,8 +532,10 @@ SIMULATION_LABELS: Final = (
     "no_carryover",
     "non_additive",
     "below_range_cut",
+    "roas_modelled",
 )
-"""A change's labels: its ranges are predictive, weeks carry nothing over and don't add up."""
+"""A change's labels: its ranges are predictive, weeks carry nothing over and don't add up; the
+modelled ROAS caption names the curve's ROAS at a spend apart from the observed average."""
 MOVE_LABELS: Final = (*SIMULATION_LABELS, "disjoint_products", "separate_lines")
 """A move's labels add why it may run, and that sales stay on each campaign's own line (Q2)."""
 

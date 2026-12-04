@@ -98,6 +98,19 @@ test('campaign detail reads the readout, then projects an add week by week with 
   ]);
 });
 
+test('the observed and the modelled ROAS carry their own served captions, never one "Average ROAS"', async () => {
+  answers(served.readout, served.add);
+  render(<SpendResponseDialog onClose={() => undefined} source={campaignSource()} />);
+  const dialog = screen.getByRole('dialog', { name: 'Spend response' });
+  await waitFor(() => assert.ok(within(dialog).getByText('Average ROAS, fitted weeks (observed)')));
+  fireEvent.change(within(dialog).getByLabelText('Weekly amount (USD)'), { target: { value: '50.00' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Project' }));
+  await waitFor(() => assert.ok(within(dialog).getByText('Modelled ROAS at weekly spend (projection)')));
+  assert.equal(within(dialog).queryByText('Average ROAS'), null);
+  // Captions name tiles; they are never repeated as a note.
+  assert.equal(dialog.querySelectorAll('.sr-notes li').length > 0, true);
+  for (const note of dialog.querySelectorAll('.sr-notes li')) assert.doesNotMatch(note.textContent ?? '', /ROAS/);
+});
 test('a move shows each campaign on its own line and the net spend, never a sales total across them', async () => {
   const bodies = answers(served.readout, served.move);
   render(<SpendResponseDialog onClose={() => undefined} source={campaignSource()} />);

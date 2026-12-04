@@ -205,6 +205,10 @@
       {
         "name": "below_range_cut",
         "text": "Cuts below the lowest fitted week aren't projected"
+      },
+      {
+        "name": "roas_modelled",
+        "text": "Modelled ROAS at weekly spend (projection)"
       }
     ],
     "move": null,
@@ -565,6 +569,10 @@
       {
         "name": "below_range_cut",
         "text": "Cuts below the lowest fitted week aren't projected"
+      },
+      {
+        "name": "roas_modelled",
+        "text": "Modelled ROAS at weekly spend (projection)"
       }
     ],
     "move": null,
@@ -651,6 +659,10 @@
       {
         "name": "below_range_cut",
         "text": "Cuts below the lowest fitted week aren't projected"
+      },
+      {
+        "name": "roas_modelled",
+        "text": "Modelled ROAS at weekly spend (projection)"
       },
       {
         "name": "disjoint_products",
@@ -2540,7 +2552,7 @@
           {
             "absence_class": "generation-pending",
             "absence_reason": "This insight could not be generated just now; it retries automatically and appears on a later view.",
-            "artifact_revision": "sha256:5499c283b48df4c48a906c8855ac2b680f32a9c33b9e652f03f22110c43ebf9b",
+            "artifact_revision": "sha256:9443d4c646bb9f04c9bfa50b1d0f58760a8747a7ef219f3578f5aa9d685ec7dc",
             "evidence_line": null,
             "id": "contribution",
             "output_class": "perspective",
@@ -2551,7 +2563,7 @@
           {
             "absence_class": "ineligible",
             "absence_reason": "This insight requires a portfolio-level direction, which is not available for this view and window.",
-            "artifact_revision": "sha256:5499c283b48df4c48a906c8855ac2b680f32a9c33b9e652f03f22110c43ebf9b",
+            "artifact_revision": "sha256:9443d4c646bb9f04c9bfa50b1d0f58760a8747a7ef219f3578f5aa9d685ec7dc",
             "evidence_line": null,
             "id": "divergence",
             "output_class": "perspective",
@@ -2562,7 +2574,7 @@
           {
             "absence_class": "generation-pending",
             "absence_reason": "This insight could not be generated just now; it retries automatically and appears on a later view.",
-            "artifact_revision": "sha256:5499c283b48df4c48a906c8855ac2b680f32a9c33b9e652f03f22110c43ebf9b",
+            "artifact_revision": "sha256:9443d4c646bb9f04c9bfa50b1d0f58760a8747a7ef219f3578f5aa9d685ec7dc",
             "evidence_line": null,
             "id": "exposure",
             "output_class": "perspective",
@@ -2571,7 +2583,7 @@
             "text": null
           },
           {
-            "artifact_revision": "sha256:5499c283b48df4c48a906c8855ac2b680f32a9c33b9e652f03f22110c43ebf9b",
+            "artifact_revision": "sha256:9443d4c646bb9f04c9bfa50b1d0f58760a8747a7ef219f3578f5aa9d685ec7dc",
             "evidence_line": "Server-ranked absolute changes.",
             "id": "movers",
             "output_class": "observed",
@@ -3828,6 +3840,10 @@
             {
               "name": "readout_range",
               "text": "80% range of the fitted curve's uncertainty"
+            },
+            {
+              "name": "average_roas_observed",
+              "text": "Average ROAS, fitted weeks (observed)"
             }
           ],
           "omitted_published_count": 0,
@@ -4190,6 +4206,10 @@
       {
         "name": "readout_range",
         "text": "80% range of the fitted curve's uncertainty"
+      },
+      {
+        "name": "average_roas_observed",
+        "text": "Average ROAS, fitted weeks (observed)"
       }
     ],
     "move": null,

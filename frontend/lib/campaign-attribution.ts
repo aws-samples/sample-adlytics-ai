@@ -2294,6 +2294,17 @@ export function spendResponseBand(value: unknown, read: (raw: unknown) => SpendR
   if (Number(band.p10.value) > Number(band.p50.value) || Number(band.p50.value) > Number(band.p90.value)) return fail();
   return band;
 }
+/**
+ * The two ROAS captions (ADR-164): the observed average over the fitted weeks and the curve's
+ * modelled ROAS at a spend. Their bases differ, so each figure carries its own served caption.
+ */
+export const SPEND_RESPONSE_CAPTIONS = ['average_roas_observed', 'roas_modelled'] as const;
+export type SpendResponseCaption = typeof SPEND_RESPONSE_CAPTIONS[number];
+/** The served text of one caption; an answer that states its figure always carries it. */
+export function spendResponseCaption(labels: readonly SpendResponseLabel[], name: SpendResponseCaption): string {
+  const found = labels.find((label) => label.name === name);
+  return found === undefined ? fail() : found.text;
+}
 /** The served labels: named once each, text carried verbatim. */
 export function spendResponseLabels(value: unknown): readonly SpendResponseLabel[] {
   if (!Array.isArray(value)) return fail();
@@ -2383,6 +2394,7 @@ export function parseSpendResponseBlock(value: unknown): SpendResponseBlock | nu
   if (
     available === (unavailable !== null) ||
     (available && (block.span === null || block.shards < 1)) ||
+    (block.readouts.length > 0 && !block.labels.some((label) => label.name === 'average_roas_observed')) ||
     (!available && (block.span !== null || block.shards !== 0 || reasons.length > 0 || block.readouts.length > 0)) ||
     block.shown_count !== block.readouts.length ||
     block.published_count !== block.shown_count + block.omitted_published_count ||
