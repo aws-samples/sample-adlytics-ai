@@ -199,10 +199,11 @@ def shard_of(key: CampaignKey, shards: int) -> int:
 
 
 def shard_count(keys: tuple[CampaignKey, ...], policy: SpendResponsePolicy) -> int | None:
-    """Return the smallest shard count whose fullest shard holds at most `entries_max`.
+    """Return the smallest shard count whose shards each hold 1 to `entries_max` records.
 
     Searched from `ceil(N / entries_target)` to `floor(shard_search_factor x that)`; None when no
-    count in that range fits, and 0 for an empty population.
+    count in that range fits, and 0 for an empty population. A count that leaves a shard empty
+    is passed over: every shard of a revision is written, and a shard holds at least one record.
     """
     if len(set(keys)) != len(keys):
         raise ValueError("curve shard keys are distinct.")
@@ -215,7 +216,7 @@ def shard_count(keys: tuple[CampaignKey, ...], policy: SpendResponsePolicy) -> i
         counts = [0] * shards
         for key in keys:
             counts[shard_of(key, shards)] += 1
-        if max(counts) <= store.entries_max:
+        if min(counts) > 0 and max(counts) <= store.entries_max:
             return shards
     return None
 

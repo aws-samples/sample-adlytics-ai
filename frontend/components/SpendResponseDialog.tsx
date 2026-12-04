@@ -225,7 +225,7 @@ function MoveResult({ labels, move }: { readonly labels: readonly SpendResponseL
           <dl>
             <dt>Weekly spend change</dt><dd>{asMoney(line.change.spend_change)}</dd>
             <dt>Attributed sales change over {horizon}</dt><dd>{asMoney(sales.p50)} <span className="sr-sub">{bandText(sales, asMoney)}</span></dd>
-            <dt>{modelled}</dt><dd>{ratio(line.change.roas_current.p50)} to {ratio(line.change.roas_new.p50)}</dd>
+            <dt>{modelled}</dt><dd>{ratio(line.change.roas_current.p50)} to {ratio(line.change.roas_new.p50)} <span className="sr-sub">Now {bandText(line.change.roas_current, ratio)}; after {bandText(line.change.roas_new, ratio)}</span></dd>
           </dl>
           <p className="footnote">{line.readout.fitted_range_label}</p>
         </section>;

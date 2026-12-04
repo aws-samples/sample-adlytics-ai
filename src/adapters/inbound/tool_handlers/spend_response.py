@@ -504,12 +504,9 @@ def _change_claims(draft: _Draft, name: str, change: SpendChangeView) -> None:
     )
 
 
-def _modelled_roas_claim(draft: _Draft, name: str, answer: SpendResponseAnswer) -> None:
+def _modelled_roas_line(name: str, change: SpendChangeView, answer: SpendResponseAnswer) -> str:
     """State the curve's ROAS at the old and new spend under its own caption, never "average"."""
-    change = answer.change
-    if change is None:  # pragma: no cover -- called only for a projected change
-        raise ValueError("a modelled ROAS claim needs a projected change.")
-    draft.claim(
+    return (
         f"{name}: {dict(answer.labels)['roas_modelled']}, at current weekly spend "
         f"{_band_text(change.roas_current)}; after the change {_band_text(change.roas_new)}."
     )
@@ -577,6 +574,9 @@ def _shape(answered: _Answered, draft: _Draft) -> _Shape:
             f"{_money_text(move.horizon_net_spend_change, currency)} over "
             f"{move.horizon_weeks} weeks."
         )
+        # Each campaign's modelled ROAS on its own line, as a one-campaign change states it.
+        for line in move.lines:
+            draft.claim(_modelled_roas_line(names[line.side], line.change, answer))
         _labels(draft, answer)
         for line in move.lines:
             _fitted_range(draft, line.readout, names[line.side])
@@ -589,7 +589,7 @@ def _shape(answered: _Answered, draft: _Draft) -> _Shape:
     if change is not None and readout is not None:
         draft.values.extend(_change_rows(names[None], change))
         _change_claims(draft, names[None], change)
-        _modelled_roas_claim(draft, names[None], answer)
+        draft.claim(_modelled_roas_line(names[None], change, answer))
         _labels(draft, answer)
         _fitted_range(draft, readout, names[None])
         return _Shape(

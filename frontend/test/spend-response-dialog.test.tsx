@@ -123,6 +123,10 @@ test('a move shows each campaign on its own line and the net spend, never a sale
   fireEvent.click(within(dialog).getByRole('button', { name: 'Project' }));
   await waitFor(() => assert.ok(within(dialog).getByRole('region', { name: 'Fictional SP Exact' })));
   assert.ok(within(dialog).getByRole('region', { name: 'Fictional DSP Retargeting' }));
+  // Review finding F2: each line's modelled ROAS, now and after, carries its range.
+  for (const name of ['Fictional SP Exact', 'Fictional DSP Retargeting']) {
+    assert.match(within(dialog).getByRole('region', { name }).textContent ?? '', /Now \S+ to \S+; after \S+ to \S+/);
+  }
   assert.ok(within(dialog).getByText('Net spend change, weekly'));
   // Three tiles and two line cards: balanced rows.
   assert.equal(dialog.querySelectorAll('.eg-grid.tiles > .tile').length, 7);

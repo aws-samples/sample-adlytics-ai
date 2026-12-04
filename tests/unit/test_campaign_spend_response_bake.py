@@ -42,7 +42,7 @@ from domain.presentation.preset_artifacts import (
     PresetArtifactSiblingIdentity,
 )
 from domain.saturation.fit import fit_estate
-from domain.saturation.policy import Unavailable, WithheldReason
+from domain.saturation.policy import SpendResponsePolicy, Unavailable, WithheldReason
 from domain.saturation.readout import BlockStatus
 from domain.saturation.store import (
     CurveShardRequest,
@@ -247,9 +247,11 @@ def _is_curve_shard(identity: object) -> bool:
     )
 
 
-def _publication(compiler: _FittingCompiler) -> PresetArtifactPublicationRequest:
+def _publication(
+    compiler: _FittingCompiler, spend_policy: SpendResponsePolicy = POLICY
+) -> PresetArtifactPublicationRequest:
     source, _, _, _ = _source(population=3, compiler=compiler)
-    request = replace(source, spend_response=POLICY).publication_for(VARIANT)
+    request = replace(source, spend_response=spend_policy).publication_for(VARIANT)
     assert isinstance(request, PresetArtifactPublicationRequest)
     return request
 
@@ -297,6 +299,23 @@ def test_a_fit_with_no_record_bakes_an_unavailable_block_and_no_curve_shard() ->
         None,
     )
     assert not any(_is_curve_shard(pair[0].identity) for pair in request.siblings)
+
+
+def test_a_population_whose_shard_counts_leave_a_shard_empty_still_bakes_the_page() -> None:
+    """An empty curve shard must never fail the Campaigns bake (review finding F1).
+
+    Three shards would hold these campaigns 2, 1 and 0: the old search wrote the empty shard and
+    failed the whole bake. Now no count fits, the block says the store is unavailable and the
+    page still publishes.
+    """
+    sparse = replace(POLICY, store=replace(POLICY.store, entries_target=1, entries_max=2))
+    request = _publication(_FittingCompiler(), sparse)
+    artifact = campaign_portfolio_artifact_from_payload(json.loads(request.body.payload_json))
+    block = artifact.spend_response
+    assert block is not None and block.status is BlockStatus.UNAVAILABLE
+    assert (block.unavailable_reason, block.shards) == (Unavailable.STORE_UNAVAILABLE, 0)
+    assert not any(_is_curve_shard(pair[0].identity) for pair in request.siblings)
+    assert request.siblings.count == len(tuple(request.siblings))
 
 
 _POLICY_AT_FORMAT = (

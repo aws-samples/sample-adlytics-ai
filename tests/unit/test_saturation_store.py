@@ -285,7 +285,23 @@ def test_ten_thousand_campaigns_find_a_shard_count_within_the_search_cap() -> No
     counts = [0] * shards
     for key in keys:
         counts[shard_of(key, shards)] += 1
-    assert max(counts) <= POLICY.store.entries_max
+    assert min(counts) > 0 and max(counts) <= POLICY.store.entries_max
+
+
+def test_a_shard_count_that_leaves_a_shard_empty_is_passed_over() -> None:
+    """Every shard of a revision is written and holds a record, so no count may leave one empty.
+
+    Review finding F1: these 25 campaigns all hash to shard 0 of 2, so the old search returned
+    2 with buckets of 25 and 0, and encoding the empty shard failed the whole Campaigns bake.
+    """
+    indices = (0, 3, 14, 15, 16, 19, 21, 27, 28, 30, 39, 40, 42, 43, 45, 46, 52, 53, 54, 55)
+    keys = tuple((f"campaign:{index}", "US") for index in (*indices, 56, 57, 58, 60, 61))
+    assert {shard_of(key, 2) for key in keys} == {0}
+    assert shard_count(keys, POLICY) == 3
+    counts = [0, 0, 0]
+    for key in keys:
+        counts[shard_of(key, 3)] += 1
+    assert counts == [7, 6, 12]
 
 
 def test_no_shard_count_within_the_cap_is_none_and_an_empty_population_needs_none() -> None:

@@ -501,6 +501,10 @@ def test_a_move_states_each_campaign_on_its_own_line_and_never_a_sales_total() -
     assert _kinds(response).count(QualifierKind.FITTED_RANGE) == 2
     assert any(line.startswith("Net spend change:") for line in response.narrative)
     assert any(POLICY.label("separate_lines") in line for line in response.narrative)
+    # Review finding F2: each campaign's modelled ROAS, now and after, with its range.
+    roas = [line for line in response.narrative if POLICY.label("roas_modelled") in line]
+    assert [line.split(":")[0] for line in roas] == ["Fictional Flight A", "Fictional Flight C"]
+    assert all(line.count("(80% range ") == 2 and "after the change" in line for line in roas)
     # A mandatory qualifier, not a claim line: the answer must say it (dev, Q2 "net loss").
     assert QualifierKind.SEPARATE_LINES in _kinds(response)
 

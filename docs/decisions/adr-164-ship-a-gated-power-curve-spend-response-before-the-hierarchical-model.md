@@ -51,8 +51,8 @@ as the demand forecast does ([ADR-157](adr-157-show-chronos-2-only-where-it-beat
    `spend_response` block naming campaigns by display signature only; a curve shard body carries
    no canonical selector, and its custody rows name its entries' campaigns in order. A refused
    or failed read with a span still stores every campaign as `history_unavailable`; only a read
-   that can't run, no settled week at all, or no shard count within the search cap makes the
-   block `unavailable`, and none of these refuses the Campaigns page.
+   that can't run, no settled week at all, or no shard count within the search cap that leaves
+   every shard holding at least one record makes the block `unavailable`, and none of these refuses the Campaigns page.
 8. **Bake-source reads as content-addressed objects (owner decision D-5, 2026-12-03).** The
    52-week reads would grow each Campaigns `BAKE_SOURCE#` pin item by about 240 KB per
    marketplace, so two marketplaces would pass DynamoDB's 400,000 B item limit and three the pin
