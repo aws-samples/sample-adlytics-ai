@@ -1283,7 +1283,8 @@ def _retrieval_generations(value: object) -> dict[str, int]:
     if not isinstance(value, dict):
         raise _fail("retrieval_generations", "must be a mapping.")
     generations: dict[str, int] = {}
-    for fixture, raw in cast("RawMapping", value).items():
+    # YAML keys aren't necessarily text, so the key's type is checked, not assumed.
+    for fixture, raw in cast("dict[object, object]", value).items():
         path = f"retrieval_generations.{fixture}"
         if not isinstance(fixture, str) or not fixture.startswith("generated/"):
             raise _fail(path, "must name a generated fixture.")
