@@ -9,7 +9,7 @@
       "members": [
         {
           "path": "docs/ui/campaign-portfolio/README.md",
-          "sha256_prefix": "f569e3fe"
+          "sha256_prefix": "2d478e4c"
         },
         {
           "path": "docs/ui/campaign-portfolio/high-level-design.md",
@@ -21,7 +21,7 @@
         },
         {
           "path": "docs/ui/campaign-portfolio/low-level-design.md",
-          "sha256_prefix": "8a8b99f2"
+          "sha256_prefix": "39887ec7"
         },
         {
           "path": "docs/ui/campaign-portfolio/mockup.html",
