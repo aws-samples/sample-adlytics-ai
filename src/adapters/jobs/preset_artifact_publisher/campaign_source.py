@@ -194,7 +194,9 @@ SUPERSEDED_HISTORY_RETENTION = timedelta(days=30)
 # body is the page's not-yet-published absence until the next bake. A change to any value in
 # contracts/saturation/campaign-spend-response.yaml changes stored curves, so it bumps this
 # format too (`test_the_render_format_pins_the_spend_response_policy`).
-CAMPAIGN_PRESET_RENDER_FORMAT = 15
+# Format 16 carries the policy's two ROAS captions in the block's labels (2026-12-04): a policy
+# change alone leaves the source unchanged and would never re-bake. Format 15 reached dev only.
+CAMPAIGN_PRESET_RENDER_FORMAT = 16
 
 
 _COUNTER_INSTANT = datetime(2026, 3, 2, tzinfo=UTC)

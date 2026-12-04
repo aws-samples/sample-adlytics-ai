@@ -47,7 +47,7 @@ as the demand forecast does ([ADR-157](adr-157-show-chronos-2-only-where-it-beat
    own line with a net spend total, never a combined sales total (Q2).
 6. **Labels.** Every figure is labelled attributed, not incremental; a projection; its range; and
    the spend range and weeks it was fitted on.
-7. **Served block and curve shards (render format 15).** Each Campaigns filter body carries a
+7. **Served block and curve shards (render format 15; 16 adds the ROAS captions, item 11).** Each Campaigns filter body carries a
    `spend_response` block naming campaigns by display signature only; a curve shard body carries
    no canonical selector, and its custody rows name its entries' campaigns in order. A refused
    or failed read with a span still stores every campaign as `history_unavailable`; only a read

@@ -827,7 +827,7 @@ def test_change_blocks_start_campaign_render_format_seven() -> None:
     roster (ADR-145); format 14 bakes the return lists; format 15 the spend response block
     (ADR-164); each keeps them.
     """
-    assert CAMPAIGN_PRESET_RENDER_FORMAT == 15
+    assert CAMPAIGN_PRESET_RENDER_FORMAT == 16
     assert PresetArtifactRevision.from_publication_identities(
         ("publication-a",), render_format=CAMPAIGN_PRESET_RENDER_FORMAT
     ) != PresetArtifactRevision.from_publication_identities(("publication-a",), render_format=6)

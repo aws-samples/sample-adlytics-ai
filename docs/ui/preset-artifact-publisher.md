@@ -352,7 +352,8 @@ changes only code, so the backfill above doesn't fire: the next Campaigns public
 every preset. Deploy it shortly before a Campaigns delivery lands, and check the page after that bake.
 A browser tab loaded before the deploy holds the format-13 decoder and refuses the new body until it
 reloads.
-**Updating to Campaigns render format 15 (spend response block, 2026-12-03).** Each Campaigns body
+**Updating to Campaigns render format 16 (spend response block, 2026-12-03; 16 adds the two ROAS
+captions to its labels, 2026-12-04, and format 15 reached dev only).** Each Campaigns body
 carries its filter's `spend_response` block ([ADR-164](../decisions/adr-164-ship-a-gated-power-curve-spend-response-before-the-hierarchical-model.md)),
 null while the bake fits no curve, and the bake writes its stored records as curve-shard siblings
 (`all/spend-response/segment-N`) whose custody rows name each entry's campaign. A format-14 or

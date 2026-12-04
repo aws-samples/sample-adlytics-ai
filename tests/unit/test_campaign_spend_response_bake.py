@@ -300,7 +300,7 @@ def test_a_fit_with_no_record_bakes_an_unavailable_block_and_no_curve_shard() ->
 
 
 _POLICY_AT_FORMAT = (
-    15,
+    16,
     # pragma: allowlist nextline secret (A-ENTROPY-IDENTIFIER-001)
     "d19e29ac8cbec9f3b3fc64b877f794e8648cf00a6225f293b8726d384e82c370",
 )

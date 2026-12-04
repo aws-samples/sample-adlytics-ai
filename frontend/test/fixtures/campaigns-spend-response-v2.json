@@ -2552,7 +2552,7 @@
           {
             "absence_class": "generation-pending",
             "absence_reason": "This insight could not be generated just now; it retries automatically and appears on a later view.",
-            "artifact_revision": "sha256:9443d4c646bb9f04c9bfa50b1d0f58760a8747a7ef219f3578f5aa9d685ec7dc",
+            "artifact_revision": "sha256:9c66aaa1f987ad5dfd0ddb1519636deb4e637b82850e60ec16da9e2ab40d3308",
             "evidence_line": null,
             "id": "contribution",
             "output_class": "perspective",
@@ -2563,7 +2563,7 @@
           {
             "absence_class": "ineligible",
             "absence_reason": "This insight requires a portfolio-level direction, which is not available for this view and window.",
-            "artifact_revision": "sha256:9443d4c646bb9f04c9bfa50b1d0f58760a8747a7ef219f3578f5aa9d685ec7dc",
+            "artifact_revision": "sha256:9c66aaa1f987ad5dfd0ddb1519636deb4e637b82850e60ec16da9e2ab40d3308",
             "evidence_line": null,
             "id": "divergence",
             "output_class": "perspective",
@@ -2574,7 +2574,7 @@
           {
             "absence_class": "generation-pending",
             "absence_reason": "This insight could not be generated just now; it retries automatically and appears on a later view.",
-            "artifact_revision": "sha256:9443d4c646bb9f04c9bfa50b1d0f58760a8747a7ef219f3578f5aa9d685ec7dc",
+            "artifact_revision": "sha256:9c66aaa1f987ad5dfd0ddb1519636deb4e637b82850e60ec16da9e2ab40d3308",
             "evidence_line": null,
             "id": "exposure",
             "output_class": "perspective",
@@ -2583,7 +2583,7 @@
             "text": null
           },
           {
-            "artifact_revision": "sha256:9443d4c646bb9f04c9bfa50b1d0f58760a8747a7ef219f3578f5aa9d685ec7dc",
+            "artifact_revision": "sha256:9c66aaa1f987ad5dfd0ddb1519636deb4e637b82850e60ec16da9e2ab40d3308",
             "evidence_line": "Server-ranked absolute changes.",
             "id": "movers",
             "output_class": "observed",
@@ -2992,7 +2992,7 @@
           ]
         },
         "roster": {
-          "revision": "8ffbb32ced2105ff13664bd585420c10be629ecabf078b6e5441543009a7276c",
+          "revision": "a9d7341bf0ce29e2f03acac84f25fd06caf51211f0e013f559540f1aeeec6abc",
           "shards": 1
         },
         "rows": [
@@ -3952,7 +3952,7 @@
               "text": "There aren't enough settled weeks with both spend and attributed sales to fit a curve."
             }
           ],
-          "revision": "8ffbb32ced2105ff13664bd585420c10be629ecabf078b6e5441543009a7276c",
+          "revision": "a9d7341bf0ce29e2f03acac84f25fd06caf51211f0e013f559540f1aeeec6abc",
           "shards": 1,
           "shown_count": 2,
           "span": {
