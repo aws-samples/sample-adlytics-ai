@@ -1035,7 +1035,12 @@ Each reads one cohort vintage (`time_grain` `custom`, `as_of_month` exact select
 | `roas_incremental` | `fct_incremental_effect` — deferred ML capability |
 | `incremental_revenue` | same |
 | `forecast_revenue` | deferred Chronos forecast paths ([ADR-001](decisions/adr-001-chronos-deployment.md)) |
-| `saturation_marginal_return` | deferred fitted Hill parameters |
+
+**Modelled projections** — fitted from stored weekly history and served by their own tools, never planned over a fact ([ADR-164](decisions/adr-164-ship-a-gated-power-curve-spend-response-before-the-hierarchical-model.md)).
+
+| Metric | Served by |
+|---|---|
+| `saturation_marginal_return` | `measurement_campaign_spend_response`, `measurement_simulate_spend_change`, from the Campaigns bake's stored curves |
 
 > **A ratio is valid only where BOTH operands are, and that set is smaller than it looks.** This is the correction `make check-lineage` produced, and it changed three metrics.
 >

@@ -1632,7 +1632,7 @@ Optional inputs for a smaller run:
 
 | Input | Effect |
 |---|---|
-| `ADL_CAPTURE_ONLY` | Runs only the named captures, comma-separated, in the script's own order: `growth-check`, `portfolio`, `campaign-detail`, `retail-health`, `retail-product`, `products-and-ads`, `scorecard`, `new-customers`, `reach`, `retention`, `audiences`, `prompt-administration`, `chat`, `demand-forecast`. An unknown name fails the run. The two-place ad spend check runs only with `portfolio` |
+| `ADL_CAPTURE_ONLY` | Runs only the named captures, comma-separated, in the script's own order: `growth-check`, `portfolio`, `campaign-detail`, `spend-response`, `retail-health`, `retail-product`, `products-and-ads`, `scorecard`, `new-customers`, `reach`, `retention`, `audiences`, `prompt-administration`, `chat`, `demand-forecast`. An unknown name fails the run. The whole-unit ad spend check runs only with `portfolio` |
 | `ADL_CAPTURE_OUT` | Writes to this folder, created if missing, in place of `docs/images/`. The folder is not held to the gallery's size budget |
 
 `demand-forecast` writes the forecast list (`demand-forecast.png`) and one product's stored

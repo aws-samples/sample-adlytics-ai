@@ -17,8 +17,8 @@ logic rather than data.
 encoded here.** Those eleven items are prose with reasons and alternatives, that document
 owns them, and copying them into an enum would make a second home that drifts. What this
 module refuses is what the dictionary itself states: a name it does not contain, a name
-under `deferred`, a grain outside `valid_grains`, and a metric whose source options are not
-met.
+under `deferred`, a name under `modelled` (served by its own tools, never planned here), a
+grain outside `valid_grains`, and a metric whose source options are not met.
 """
 
 from __future__ import annotations
@@ -55,6 +55,7 @@ __all__ = [
     "Metric",
     "MetricCompatibilityMode",
     "MetricKind",
+    "ModelledMetric",
     "Refusal",
     "RefusalReason",
     "composite_operand_names",
@@ -214,7 +215,8 @@ class RefusalReason(StrEnum):
     Five reasons, and they are not interchangeable. The first two are about the metric, the
     third about the grain, the fourth about the customer's own source configuration, the fifth
     about what this deployment has received — and a caller has to be able to tell "nobody can
-    ask this" from "you cannot ask this here".
+    ask this" from "you cannot ask this here". A sixth, `served_by_tool`, says another tool
+    answers it.
     """
 
     UNKNOWN_METRIC = "unknown_metric"
@@ -241,6 +243,12 @@ class RefusalReason(StrEnum):
     refusal, which is why it is not folded into the others.
     """
 
+    SERVED_BY_TOOL = "served_by_tool"
+    """Declared under `modelled`: a projection its own tools serve from stored fitted curves.
+
+    Distinct from not-yet-computable on purpose: the figure exists, so the refusal names the
+    tools that answer it rather than reading as a roadmap item (ADR-164).
+    """
     NOT_OBSERVED_IN_DEPLOYMENT = "not_observed_in_deployment"
     """The metric needs an AMC paid feature that has delivered nothing here lately (ADR-107).
 
@@ -258,6 +266,7 @@ NOT_COMPUTABLE_CODE = ErrorCode(area="CATALOG", number=2)
 GRAIN_NOT_SUPPORTED_CODE = ErrorCode(area="CATALOG", number=3)
 REQUIRES_OPTION_CODE = ErrorCode(area="CATALOG", number=4)
 NOT_OBSERVED_IN_DEPLOYMENT_CODE = ErrorCode(area="CATALOG", number=5)
+SERVED_BY_TOOL_CODE = ErrorCode(area="CATALOG", number=6)
 
 _CODES: dict[RefusalReason, ErrorCode] = {
     RefusalReason.UNKNOWN_METRIC: UNKNOWN_METRIC_CODE,
@@ -265,6 +274,7 @@ _CODES: dict[RefusalReason, ErrorCode] = {
     RefusalReason.GRAIN_NOT_SUPPORTED: GRAIN_NOT_SUPPORTED_CODE,
     RefusalReason.REQUIRES_SOURCE_OPTION: REQUIRES_OPTION_CODE,
     RefusalReason.NOT_OBSERVED_IN_DEPLOYMENT: NOT_OBSERVED_IN_DEPLOYMENT_CODE,
+    RefusalReason.SERVED_BY_TOOL: SERVED_BY_TOOL_CODE,
 }
 
 
@@ -757,6 +767,48 @@ class DeferredMetric:
 
 
 @dataclass(frozen=True, slots=True)
+class ModelledMetric:
+    """One projection a dedicated tool serves from stored fitted curves (ADR-164).
+
+    Never planned over the lake: `served_by` names the tools that answer it, `policy` the
+    contract that governs its fit, and `qualifiers` the caveats every figure carries.
+    """
+
+    name: str
+    label: str
+    kind: MetricKind
+    unit_kind: UnitKind
+    grain: str
+    basis: MeasurementBasis
+    qualifiers: tuple[str, ...]
+    policy: str
+    served_by: tuple[str, ...]
+    aliases: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if not self.name or not self.label.strip():
+            raise CatalogError("a modelled metric requires a name and a label.")
+        for label, values in (
+            ("aliases", self.aliases),
+            ("qualifiers", self.qualifiers),
+            ("served_by", self.served_by),
+        ):
+            if not isinstance(cast("object", values), tuple) or any(
+                not value.strip() for value in values
+            ):
+                raise CatalogError(f"{self.name}: modelled metric {label} must be nonblank text.")
+        if not self.served_by or not self.grain.strip() or not self.policy.strip():
+            raise CatalogError(f"{self.name}: a modelled metric names its grain, policy and tools.")
+
+    @property
+    def surfaces(self) -> frozenset[str]:
+        """Its exact-normalized name, label and aliases."""
+        return frozenset(
+            normalize_exact_text(surface) for surface in (self.name, self.label, *self.aliases)
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class Catalog:
     """Every declared metric, its governed inventory categories, and what is deferred.
 
@@ -768,6 +820,8 @@ class Catalog:
     metrics: tuple[Metric, ...]
     deferred: tuple[DeferredMetric, ...]
     inventory_categories: tuple[InventoryCategory, ...]
+    modelled: tuple[ModelledMetric, ...] = ()
+    """Projections served by their own tools (ADR-164); never computable through planning."""
 
     def __post_init__(  # noqa: PLR0912 -- validates independent catalog registry invariants
         self,
@@ -816,6 +870,7 @@ class Catalog:
                 "lookup, so the collision would silently turn a computable metric into a "
                 "not-yet-computable one."
             )
+        self._check_modelled(set(names), set(deferred_names), computable_surfaces)
         if not self.inventory_categories:
             raise CatalogError("inventory_categories must not be empty.")
         category_ids = [category.category_id for category in self.inventory_categories]
@@ -858,6 +913,36 @@ class Catalog:
                     )
         _reject_metric_cycles(by_name)
         _check_composite_ecosystem_aggregation(by_name)
+
+    def _check_modelled(
+        self, names: set[str], deferred_names: set[str], computable_surfaces: set[str]
+    ) -> None:
+        """Refuse a modelled name declared twice or shared with another metric's surface."""
+        modelled_names = [metric.name for metric in self.modelled]
+        if len(set(modelled_names)) != len(modelled_names):
+            raise CatalogError("a modelled metric is declared twice.")
+        deferred_surfaces = {
+            normalize_exact_text(surface)
+            for metric in self.deferred
+            for surface in (metric.name, metric.label, *metric.aliases)
+        }
+        seen: set[str] = set()
+        for metric in self.modelled:
+            if metric.name in names or metric.name in deferred_names:
+                raise CatalogError(f"{metric.name} is modelled and also computable or deferred.")
+            if metric.surfaces & (computable_surfaces | deferred_surfaces | seen):
+                raise CatalogError(
+                    f"{metric.name}: a modelled name, label, or alias normalizes onto another "
+                    "metric's surface, so a reference to it would resolve two ways."
+                )
+            seen |= metric.surfaces
+
+    def modelled_candidates(self, reference: str) -> tuple[ModelledMetric, ...]:
+        """Find modelled metrics by exact-normalized name, label or alias."""
+        expected = normalize_exact_text(reference)
+        if not expected:
+            return ()
+        return tuple(metric for metric in self.modelled if expected in metric.surfaces)
 
     def ordered_inventory_categories(self) -> tuple[InventoryCategory, ...]:
         """Return categories in their unique declared public display order."""
@@ -1073,6 +1158,17 @@ class Catalog:
         Whether this deployment has received a paid feature is a separate question, answered by
         `refusal_in_deployment`, which runs these checks first.
         """
+        modelled = self.modelled_candidates(name)
+        if modelled:
+            return Refusal(
+                requested=name,
+                reason=RefusalReason.SERVED_BY_TOOL,
+                explanation=(
+                    f"{modelled[0].label} is a modelled projection from stored fitted curves, "
+                    "served by its own tools rather than measured."
+                ),
+                offer_instead=modelled[0].served_by,
+            )
         if self.is_deferred(name):
             return Refusal(
                 requested=name,

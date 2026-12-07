@@ -28,6 +28,8 @@ _ALLOWED_TOOLS = frozenset(
         "measurement_metric_by_grain",
         "measurement_compare_windows",
         "measurement_top_n",
+        "measurement_campaign_spend_response",
+        "measurement_simulate_spend_change",
         "forecast_list_asins",
         "forecast_query_asins",
         "forecast_summarize_asin",

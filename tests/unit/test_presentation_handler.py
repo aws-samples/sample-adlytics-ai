@@ -48,6 +48,7 @@ from adapters.inbound.tool_handlers.measurement import (
 from adapters.insight_requests import InsightRequestContext
 from adapters.jobs.contract_validation.loader import load_contracts
 from adapters.jobs.presentation_validation.loader import load_page_schemas
+from adapters.outbound import preset_artifact_reads
 from adapters.outbound.catalog import (
     PageDefaultWindowCompleteness,
     PageDefaultWindowRequest,
@@ -1532,10 +1533,10 @@ def test_v2_campaign_preset_serve_mints_row_capabilities_from_the_custody_manife
 
 
 @pytest.mark.covers("ADR-070")
-def test_a_row_from_a_page_served_before_render_format_14_is_unavailable_never_a_500(
+def test_a_row_from_a_page_served_before_render_format_15_is_unavailable_never_a_500(
     presentation_module: _PresentationModule,
 ) -> None:
-    """A page record minted before the deploy has no return lists; its rows don't redeem.
+    """A page record minted before the deploy has no spend response block; its rows don't redeem.
 
     The refusal is the parent check's: it reads no catalog, where a current record's row passes
     that check and goes on to the campaign lookup.
@@ -1571,7 +1572,7 @@ def test_a_row_from_a_page_served_before_render_format_14_is_unavailable_never_a
     assert len(catalog.lookup_calls) == 1
     parent = pages.artifact_records[0]
     earlier = parent.artifact.payload
-    del earlier["return_lists"]
+    del earlier["spend_response"]
     pages.artifact_records[0] = replace(
         parent,
         artifact=PageArtifact(
@@ -7983,7 +7984,7 @@ def test_a_refusal_is_counted_with_its_settle_class_and_logs_its_age(  # noqa: P
     def count(reason: str, *, past_settle: bool) -> None:
         counted.append((reason, past_settle))
 
-    monkeypatch.setattr(presentation_module.module, "report_serving_refusal", count)
+    monkeypatch.setattr(preset_artifact_reads, "report_serving_refusal", count)
     preset, body = _campaign_preset_artifact()
     pointer = _granted(preset, GRANT_G1, G1_WRITTEN_AT)
     failed = _direct(
@@ -8037,7 +8038,7 @@ def test_a_binding_less_refusal_ages_from_the_pointer_written_at(  # noqa: PLR09
     def count(reason: str, *, past_settle: bool) -> None:
         counted.append((reason, past_settle))
 
-    monkeypatch.setattr(presentation_module.module, "report_serving_refusal", count)
+    monkeypatch.setattr(preset_artifact_reads, "report_serving_refusal", count)
     preset, body = _campaign_preset_artifact()
     pointer = replace(_granted(preset, GRANT_G1, G1_WRITTEN_AT), written_at=written_at)
     graph = RecordingGraphServing()

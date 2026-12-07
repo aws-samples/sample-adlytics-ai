@@ -413,6 +413,12 @@ _FORECAST_VIEW = Argument(
     required=False,
 )
 
+_SPEND_RESPONSE_CAMPAIGN = Argument(
+    name="campaign",
+    type=ArgumentType.STRING,
+    description="One campaign's name, as the customer sees it on the Campaigns page.",
+)
+
 TOOL_CONTRACTS: tuple[ToolContract, ...] = (
     ToolContract(
         name="catalog_list_metrics",
@@ -512,6 +518,53 @@ TOOL_CONTRACTS: tuple[ToolContract, ...] = (
             _PRIOR_PERIOD_START_CANDIDATE,
             _PRIOR_PERIOD_END_CANDIDATE,
             *_SEMANTIC_QUALIFIERS,
+        ),
+    ),
+    ToolContract(
+        name="measurement_campaign_spend_response",
+        description=(
+            "One campaign's stored spend-response curve from the Campaigns page: next-dollar "
+            "ROAS with its 80% range, average ROAS, the weekly spend range the curve was fitted "
+            "on and whether it is flattening, or why no curve is published and the next step. "
+            "Figures are attributed, not incremental, and are projections."
+        ),
+        arguments=(_SPEND_RESPONSE_CAMPAIGN,),
+    ),
+    ToolContract(
+        name="measurement_simulate_spend_change",
+        description=(
+            "Project the attributed-sales change of a change in delivered weekly spend from one "
+            "campaign's stored curve, within the weekly spend it was fitted on: from_campaign "
+            "alone is a cut, to_campaign alone an add, both a move between two campaigns, each "
+            "campaign on its own line with the net spend change. Returns each week and the "
+            "horizon total with 80% ranges, or the reason nothing is projected."
+        ),
+        arguments=(
+            Argument(
+                name="from_campaign",
+                type=ArgumentType.STRING,
+                description="The campaign's name, as the customer sees it, that spend comes from.",
+                required=False,
+            ),
+            Argument(
+                name="to_campaign",
+                type=ArgumentType.STRING,
+                description="The campaign's name, as the customer sees it, that spend goes to.",
+                required=False,
+            ),
+            Argument(
+                name="weekly_amount",
+                type=ArgumentType.STRING,
+                description=(
+                    "The change in delivered spend per week, a positive amount in the "
+                    "campaign's currency with at most two decimals, such as '250' or '99.50'."
+                ),
+            ),
+            Argument(
+                name="horizon_weeks",
+                type=ArgumentType.INTEGER,
+                description="How many weeks to project: 4 or 8.",
+            ),
         ),
     ),
     ToolContract(

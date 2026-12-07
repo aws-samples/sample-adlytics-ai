@@ -28,6 +28,7 @@ from domain.presentation.insights import validate_insight_contracts
 from .forecast_policy import validate_forecast_policy
 from .insight_loader import load_insight_contracts
 from .loader import load_contracts, load_registry
+from .saturation_policy import validate_saturation_policy
 
 
 def _repo_root() -> Path:
@@ -45,6 +46,16 @@ def _forecast_policy_valid(root: Path) -> bool:
         print(f"  {finding}", file=sys.stderr)
     if not findings:
         print("  demand-forecast policy: OK")
+    return not findings
+
+
+def _saturation_policy_valid(root: Path) -> bool:
+    """Report the spend-response policy's findings; True when it has none."""
+    findings = validate_saturation_policy(root)
+    for finding in findings:
+        print(f"  {finding}", file=sys.stderr)
+    if not findings:
+        print("  spend-response policy: OK")
     return not findings
 
 
@@ -74,7 +85,9 @@ def main() -> int:
     if insight_errors:
         for error in insight_errors:
             print(f"  {error}", file=sys.stderr)
-    if insight_errors or not _forecast_policy_valid(root):
+    forecast_ok = _forecast_policy_valid(root)
+    saturation_ok = _saturation_policy_valid(root)
+    if insight_errors or not forecast_ok or not saturation_ok:
         return 1
 
     if not contracts:

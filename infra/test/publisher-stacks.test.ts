@@ -86,6 +86,18 @@ describe('retained preset artifact store', () => {
     expect(JSON.stringify(table)).toContain('SSEEnabled');
   });
 
+  it('expires bake-source reads objects after 30 days and keeps the noncurrent-version rule (D-5)', () => {
+    const bucket = only(resourcesOfType(store, 'AWS::S3::Bucket'), 'artifact bucket');
+    const rules = ((bucket.LifecycleConfiguration as Props).Rules ?? []) as Props[];
+    expect(rules.find((rule) => rule.Id === 'expire-bake-source-reads')).toEqual({
+      Id: 'expire-bake-source-reads',
+      Status: 'Enabled',
+      Prefix: 'bake-reads/',
+      ExpirationInDays: 30,
+    });
+    expect(rules.map((rule) => rule.Id)).toContain('expire-noncurrent-artifact-versions');
+  });
+
   it('publishes only the retained store seams through typed SSM paths', () => {
     const names = resourcesOfType(store, 'AWS::SSM::Parameter').map((item) => item.Name);
     expect(names).toEqual(
@@ -237,6 +249,21 @@ describe('disposable preset artifact publisher', () => {
     expect(rendered).toContain('/custody/*');
     expect(rendered).toContain('canonical/current/*');
     expect(rendered).toContain('immutable/canonical/successful/*');
+    // D-5: the pin's reads objects are one create-and-read statement on one prefix.
+    const reads = statements.filter((statement) => JSON.stringify(statement.Resource).includes('/bake-reads/'));
+    expect(reads).toHaveLength(1);
+    expect(reads[0]?.Sid).toBe('BakeSourceReadsObjects');
+    expect([...actions(reads[0]?.Action)].sort()).toEqual(['s3:GetObject', 's3:PutObject']);
+    // One resource: the artifact bucket's bake-reads/* prefix, joined from the bucket parameter.
+    const readsResource = JSON.stringify(reads[0]?.Resource);
+    expect(readsResource).toContain('":s3:::"');
+    expect(readsResource.toLowerCase()).toContain('publisherartifactbucketname');
+    expect(readsResource).toMatch(/"\/bake-reads\/\*"\]\]\}$/);
+    // Only the Baker touches the prefix: Enqueue and Backfill get nothing.
+    const everyStatement = resourcesOfType(publisher, 'AWS::IAM::Policy').flatMap(
+      (policy) => (((policy.PolicyDocument as Props).Statement ?? []) as Props[]),
+    );
+    expect(everyStatement.filter((statement) => JSON.stringify(statement).includes('bake-reads'))).toHaveLength(1);
     expect(granted).not.toContain('s3:DeleteObject');
     expect(granted).not.toContain('dynamodb:DeleteItem');
     expect(granted).not.toContain('dynamodb:Scan');

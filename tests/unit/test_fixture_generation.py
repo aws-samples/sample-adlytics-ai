@@ -44,6 +44,7 @@ from adapters.jobs.fixture_generation.catalog import (
 from adapters.jobs.fixture_generation.checks import check_ties
 from adapters.jobs.fixture_generation.deduplicated import credit, deduplicated_total, split
 from adapters.jobs.fixture_generation.shape import (
+    SATURATING,
     BudgetShift,
     CampaignDay,
     OrderedShippedDivergence,
@@ -51,6 +52,7 @@ from adapters.jobs.fixture_generation.shape import (
     PriceShift,
     Promotion,
     ReturnRateShift,
+    SaturationShape,
     ShapeError,
     ShapeEvent,
 )
@@ -60,9 +62,14 @@ from adapters.jobs.fixture_generation.shapes import (
     build,
 )
 from adapters.jobs.fixture_generation.values import band, unit
+from adapters.outbound.saturation_policy import POLICY_PATH, load_policy
 from domain.data_contracts.contract import DataContract, FieldMapping, NullMeaning, SourceFormat
 from domain.data_contracts.schema import CanonicalType, ColumnRegistry, RegisteredColumn
+from domain.saturation.fit import fit_campaign
+from domain.saturation.store import StoredCurve
+from domain.saturation.weekly import CampaignWeeklySeries, resolve_span
 from domain.shared_kernel.provenance import MeasurementBasis
+from domain.shared_kernel.values import DateRange
 
 pytestmark = [pytest.mark.unit, pytest.mark.covers("ADR-053")]
 
@@ -976,6 +983,8 @@ class TestDeclaredCampaignScenarios:
                 centre = catalog.values.spike_centre(campaign.key)
                 peak = week(traffic, centre + timedelta(days=3))
                 assert peak > start and peak > anchor, campaign.key
+            elif campaign.scenario == "saturating":
+                continue  # stepped weekly spend: test_saturating_campaigns_step_spend_on_iso_weeks
             else:
                 assert campaign.scenario == "flat_traffic_rising_conversion"
                 rate_start = week(purchases, story_start + timedelta(days=6)) / max(1, start)
@@ -1460,14 +1469,29 @@ _LOADER_RULES: tuple[tuple[str, Callable[[_Raw], None], str], ...] = (
     ),
     ("seal generation", _set("seal_generation", -1), "seal_generation: must be an integer >= 0"),
     (
-        "deduplicated retrieval generation past the stride",
-        _set("deduplicated_retrieval_generation", 4),
-        "deduplicated_retrieval_generation: must be an integer from 0 to 3",
+        "retrieval generation past the stride",
+        _set("retrieval_generations", {"generated/amc-dsp-reach.csv": 4}),
+        "retrieval_generations.generated/amc-dsp-reach.csv: must be an integer from 0 to 3",
     ),
     (
-        "deduplicated retrieval generation negative",
-        _set("deduplicated_retrieval_generation", -1),
-        "deduplicated_retrieval_generation: must be an integer from 0 to 3",
+        "retrieval generation negative",
+        _set("retrieval_generations", {"generated/amc-dsp-reach.csv": -1}),
+        "retrieval_generations.generated/amc-dsp-reach.csv: must be an integer from 0 to 3",
+    ),
+    (
+        "retrieval generation not an integer",
+        _set("retrieval_generations", {"generated/amc-dsp-reach.csv": True}),
+        "retrieval_generations.generated/amc-dsp-reach.csv: must be an integer",
+    ),
+    (
+        "retrieval generations not a mapping",
+        _set("retrieval_generations", [1]),
+        "retrieval_generations: must be a mapping",
+    ),
+    (
+        "retrieval generation of a fixture that is not generated",
+        _set("retrieval_generations", {"traps/amc-x.csv": 1}),
+        "retrieval_generations.traps/amc-x.csv: must name a generated fixture",
     ),
     (
         "deduplicated shared share not below 1",
@@ -1488,6 +1512,32 @@ _LOADER_RULES: tuple[tuple[str, Callable[[_Raw], None], str], ...] = (
         "deduplicated models weigh different ad products",
         _drop("amc.deduplicated_attribution.channel_weights.last_touch_v1.sponsored_brands"),
         "every model must weigh the same ad products",
+    ),
+    ("saturation block missing", _drop("saturation"), "shape.(root): missing saturation"),
+    (
+        "saturation step not positive",
+        _set("saturation.spend_steps", ["0.6", "0"]),
+        "saturation.spend_steps[1]: must be a positive decimal",
+    ),
+    (
+        "saturation steps empty",
+        _set("saturation.spend_steps", []),
+        "saturation.spend_steps: must list at least one step",
+    ),
+    (
+        "saturation elasticity not below 1",
+        _set("saturation.elasticity.campaign:northstar-dsp-21", "1"),
+        "saturation.elasticity.campaign:northstar-dsp-21: must lie in (0, 1)",
+    ),
+    (
+        "saturating campaign without an elasticity",
+        _drop("saturation.elasticity.campaign:northstar-dsp-21"),
+        "saturation.elasticity: missing campaign:northstar-dsp-21",
+    ),
+    (
+        "elasticity for a campaign that isn't saturating",
+        _set("saturation.elasticity.campaign:northstar-dsp-05", "0.5"),
+        "saturation.elasticity: unknown key campaign:northstar-dsp-05",
     ),
     (
         "deduplicated whole credit names an unweighted model",
@@ -2421,3 +2471,97 @@ def test_the_vendor_history_start_must_be_266_days_before_the_first_day(
         SyntheticCatalogError, match=r"vendor_history_start: must be fixture_span\.first_day - 266"
     ):
         load_synthetic_entity_catalog(tmp_path)
+
+
+_SATURATING = {
+    "campaign:northstar-dsp-04": 0.55,
+    "campaign:northstar-dsp-18": 0.60,
+    "campaign:northstar-dsp-21": 0.70,
+    "campaign:northstar-sponsored-10": 0.65,
+}
+
+
+def _weekly(
+    catalog: SyntheticEntityCatalog, campaign: SyntheticCampaign, monday: date
+) -> tuple[int, float, float]:
+    days = [
+        catalog.values.campaign_day(campaign.key, campaign.scenario, monday + timedelta(days=i))
+        for i in range(7)
+    ]
+    return (
+        sum(day.traffic for day in days),
+        float(sum(day.spend for day in days)),
+        float(sum(day.revenue for day in days)),
+    )
+
+
+@pytest.mark.covers("ADR-164")
+def test_saturating_campaigns_step_spend_on_iso_weeks() -> None:
+    # The dev bake publishes a curve only if spend really moves between declared levels: the
+    # step must change on ISO-week boundaries from the Monday of shape_anchor (2026-11-09), and
+    # a campaign the shape doesn't list must keep its values.
+    catalog = _catalog()
+    values = catalog.values
+    assert {c.key for c in catalog.campaigns if c.scenario == SATURATING} == set(_SATURATING)
+    for day, step in (
+        ("2026-11-09", "0.6"),  # block 0, Monday
+        ("2026-11-22", "0.6"),  # block 0, second week's Sunday
+        ("2026-11-23", "1.0"),  # block 1
+        ("2026-12-07", "1.5"),  # block 2
+        ("2026-11-08", "0.8"),  # block -1 wraps to the last step
+        ("2026-10-26", "0.8"),  # block -1, its first Monday
+        ("2026-10-19", "1.5"),  # block -2
+    ):
+        assert values.saturation_step("campaign:northstar-dsp-21", date.fromisoformat(day)) == (
+            Decimal(step)
+        ), day
+    assert values.saturation_step("campaign:northstar-dsp-05", date(2026, 11, 9)) == 1
+    unstepped = _with_shape(saturation=SaturationShape(catalog.shape.saturation.spend_steps, 2, {}))
+    campaigns = {c.key: c for c in catalog.campaigns}
+    for key in _SATURATING:
+        for monday in (
+            date(2026, 10, 12),
+            date(2026, 10, 19),
+            date(2026, 10, 26),
+            date(2026, 11, 2),
+        ):
+            step = float(values.saturation_step(key, monday))
+            traffic, spend, _ = _weekly(catalog, campaigns[key], monday)
+            base_traffic, base_spend, _ = _weekly(unstepped, campaigns[key], monday)
+            assert traffic / base_traffic == pytest.approx(step, rel=0.005), (key, monday)
+            assert spend / base_spend == pytest.approx(step, rel=0.02), (key, monday)
+
+
+@pytest.mark.covers("ADR-164")
+def test_the_spend_response_fit_recovers_each_declared_elasticity_and_only_those() -> None:
+    # The dev data exists to give the spend-response gate curves to publish: each saturating
+    # campaign must publish with b within 0.05 of its declared elasticity, and no linear
+    # campaign may publish, over the span the bake reads at the committed last_day.
+    catalog = _catalog()
+    policy = load_policy(ROOT / POLICY_PATH).policy
+    span = resolve_span(
+        (DateRange(catalog.shape.fixture_span.first_day, catalog.shape.fixture_span.last_day),),
+        policy,
+        30,
+    )
+    assert span is not None
+    assert (span.start, span.end, span.weeks) == (date(2025, 10, 13), date(2026, 10, 11), 52)
+    published: dict[str, float] = {}
+    for campaign in catalog.campaigns:
+        weeks = [_weekly(catalog, campaign, span.week_start(w)) for w in range(span.weeks)]
+        record = fit_campaign(
+            CampaignWeeklySeries(
+                campaign.key,
+                catalog.marketplace_key,
+                span,
+                tuple(spend for _, spend, _ in weeks),
+                tuple(sales for _, _, sales in weeks),
+                "USD",
+            ),
+            policy,
+        )
+        if isinstance(record, StoredCurve):
+            published[campaign.key] = record.b
+    assert set(published) == set(_SATURATING)
+    for key, b in published.items():
+        assert b == pytest.approx(_SATURATING[key], abs=0.05), key

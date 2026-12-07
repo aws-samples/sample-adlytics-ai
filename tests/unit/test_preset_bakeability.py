@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
@@ -133,7 +134,8 @@ def test_todays_declared_presets_and_real_bake_batches_pass_the_gate() -> None:
     assert reach_bake_plan_count(ROOT) == 14
     # 11 compares, each one breakdown per window, and one daily read per trend operand: 26 at
     # every preset (ADR-152). Delivery per channel adds clicks and the DSP viewability operands.
-    assert campaign_portfolio_bake_plan_count(ROOT, 30) == 26
+    # The spend response adds its weekly spend and sales reads and its products read (ADR-164).
+    assert campaign_portfolio_bake_plan_count(ROOT, 30) == 29
     # Up to seven filter siblings per preset, each with its own segments (ADR-127).
     assert CAMPAIGN_MAX_FILTER_SIBLINGS == 7
 
@@ -282,7 +284,7 @@ def test_the_object_count_follows_each_filters_segments_and_roster_shards() -> N
 
 
 @pytest.mark.covers("ADR-152")
-def test_campaigns_is_certified_at_26_plans_and_the_whole_write_allowance() -> None:
+def test_campaigns_is_certified_at_29_plans_and_the_whole_write_allowance() -> None:
     """Campaigns' segments grow with its campaigns, as Audiences' parts do (ADR-152).
 
     So its write term is the whole allowance and the stage's runtime deadline its one write
@@ -290,19 +292,44 @@ def test_campaigns_is_certified_at_26_plans_and_the_whole_write_allowance() -> N
     """
     write = bakeability.page_write_seconds("campaigns")
     assert (write.seconds, write.marker) == (450.0, "derived")
-    # 3 waves of 10 at 30 s, the 30 s tail and the 450 s write term.
-    assert bakeability.task_seconds(26, CERTIFIED_QUERY_CAP, 450.0) == 570
+    # 3 waves of 10 at 30 s, the 30 s tail and the 450 s write term: the spend-response reads
+    # run in the portfolio's one phase, so they add no wave (ADR-164).
+    assert bakeability.task_seconds(29, CERTIFIED_QUERY_CAP, 450.0) == 570
+    certificate = dict(bakeability.roster_certificates(ROOT))["campaigns#30d"]
+    assert certificate.phases == (29,)
     for variant in ("1d", "7d", "14d", "30d"):
-        assert BAKE_TASKS["certified_plan_counts"][f"campaigns#{variant}"] == 26
+        assert BAKE_TASKS["certified_plan_counts"][f"campaigns#{variant}"] == 29
         assert BAKE_TASKS["budget_seconds"][f"campaigns#{variant}"] == 570
     # Every other page writes a fixed set of bodies and keeps its own 16.6 s.
     assert bakeability.page_write_seconds("retail-health").seconds == 16.6
     # Its memory: one record store at the ceiling, and seven filters' sums for each of 30 days
-    # per trend operand; nothing is held (ADR-152).
-    certificate = dict(bakeability.roster_certificates(ROOT))["campaigns#30d"]
+    # per trend operand; nothing is held (ADR-152). The spend response keeps 52 week sums per
+    # campaign in each of two folds, up to the ceiling's products in its overlap fold, and one
+    # fitted record per campaign (ADR-164).
     assert certificate.records == (bakeability.BAKE_MAX_ROWS,)
-    assert certificate.kept == (7 * 30,) * 4
+    assert certificate.kept == (*((7 * 30,) * 4), bakeability.BAKE_MAX_ROWS)
+    assert certificate.slotted == (52, 52)
+    assert certificate.curves == (bakeability.BAKE_MAX_ROWS,)
     assert certificate.widths == ()
+
+
+@pytest.mark.covers("ADR-164")
+def test_the_spend_response_reads_count_their_week_slots_not_their_days() -> None:
+    """ADR-164 amends ADR-152: a 364-day weekly read keeps 52 slots per key, never a row a day."""
+    certificate = dict(bakeability.roster_certificates(ROOT))["campaigns#30d"]
+    slotted = [
+        plan.window.days
+        for plan, slots in zip(certificate.plans, certificate.per_key_slots, strict=True)
+        if slots is not None
+    ]
+    assert slotted == [364, 364]
+    assert bakeability.longest_daily_window_days((("campaigns#30d", certificate),)) == 30
+    # Control: the same plans without their slots would set the longest daily window.
+    bare = replace(certificate, per_key_slots=())
+    assert bakeability.longest_daily_window_days((("campaigns#30d", bare),)) == 364
+    model = bakeability.resident(certificate, "campaigns#30d", axes=bakeability.fixed_axes(ROOT))
+    assert model.slots == 2 * 52 * BAKE_MAX_ROWS_FOR_TEST * 12  # B_slot 12 B
+    assert model.curves == BAKE_MAX_ROWS_FOR_TEST * 7_785  # B_curve 7,785 B
 
 
 def test_the_baker_constants_match_the_publisher_stack() -> None:
@@ -329,10 +356,10 @@ def test_each_roster_task_is_counted_at_its_own_window_never_a_page_total() -> N
     counts = roster_plan_counts(ROOT)
 
     assert counts == {
-        "campaigns#1d": 26,
-        "campaigns#7d": 26,
-        "campaigns#14d": 26,
-        "campaigns#30d": 26,
+        "campaigns#1d": 29,
+        "campaigns#7d": 29,
+        "campaigns#14d": 29,
+        "campaigns#30d": 29,
         "retail-health#1d": 49,
         "retail-health#7d": 49,
         "retail-health#14d": 49,
@@ -481,8 +508,17 @@ def test_every_roster_rows_resident_bytes_are_derived_term_by_term() -> None:
             terms.record * (BAKE_MAX_ROWS_FOR_TEST if item == BAKE_MAX_ROWS_FOR_TEST else item)
             for item in certificate.records
         )
+        assert model.slots == sum(certificate.slotted) * BAKE_MAX_ROWS_FOR_TEST * terms.slot
+        assert model.curves == terms.curve * sum(certificate.curves)
         assert model.total == (
-            model.writes + model.raw + model.shaped + model.kept + model.render + model.records
+            model.writes
+            + model.raw
+            + model.shaped
+            + model.kept
+            + model.render
+            + model.records
+            + model.slots
+            + model.curves
         )
         assert f"= {model.total} B <= {model.limit} B" in model.terms()
         assert model.certified
@@ -703,7 +739,9 @@ def test_the_width_covers_its_objects_exactly_at_the_allowance_boundary() -> Non
 
 
 def test_only_the_pages_whose_objects_grow_with_campaigns_count_toward_the_width() -> None:
-    assert bakeability.ceiling_objects("campaigns", 10_000) == 12_128  # objects per variant
+    # 12,128 segment and roster objects, the curve shard search's cap of 625 shard pairs
+    # (floor(1.5 x ceil(10,000 / 24))) and one more index shard (ADR-164).
+    assert bakeability.ceiling_objects("campaigns", 10_000) == 13_379  # objects per variant
     # 449 index parts + 3 paths x 1,797 profile parts (89,874 items each) + 44,937 campaign
     # pages = 50,777 sibling pairs, their 64 index shards and the parent pair.
     assert bakeability.ceiling_objects("audiences", 44_937) == 101_620  # objects per bake

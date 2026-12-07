@@ -635,7 +635,8 @@ def _resolve_metric(candidate: CandidateAnalyticalRequest) -> FieldResolution[Me
         refusal = candidate.catalog.refusal_for(candidate.metric_reference)
         outcome = (
             ResolutionOutcome.UNSUPPORTED_CAPABILITY
-            if refusal is not None and refusal.reason is RefusalReason.NOT_YET_COMPUTABLE
+            if refusal is not None
+            and refusal.reason in {RefusalReason.NOT_YET_COMPUTABLE, RefusalReason.SERVED_BY_TOOL}
             else ResolutionOutcome.NOT_FOUND
         )
         return FieldResolution("metric", FieldOrigin.EXPLICIT_CUSTOMER_TEXT, outcome)

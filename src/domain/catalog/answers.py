@@ -199,6 +199,19 @@ def _inventory_collections(
         )
         for category in catalog.ordered_inventory_categories()
     )
+    if catalog.modelled:
+        available = (
+            *available,
+            GroundedCollectionV1(
+                collection_id="catalog:modelled",
+                heading="Modelled projections",
+                items=tuple(metric.label for metric in catalog.modelled),
+                completeness=CollectionCompletenessV1.COMPLETE,
+                source_paths=("catalog.modelled",),
+                required=True,
+                count_label="metrics",
+            ),
+        )
     if not deferred:
         return available
     pending = GroundedCollectionV1(
@@ -217,6 +230,7 @@ def list_metrics(request: ListMetricsRequest) -> ShapedResponse:
     """Answer "what can you tell me" from the declared metrics."""
     catalog = request.catalog
     available = catalog.metrics
+    modelled = catalog.modelled
     deferred = tuple(sorted(catalog.deferred, key=lambda metric: metric.name))
 
     collections = _inventory_collections(catalog, deferred)
@@ -243,13 +257,20 @@ def list_metrics(request: ListMetricsRequest) -> ShapedResponse:
 
     narrative = [
         (
-            f"The platform declares {len(available) + len(deferred)} metrics: "
-            f"{len(available)} are currently computable and {len(deferred)} are declared "
-            "but not yet computable."
+            f"The platform declares {len(available) + len(modelled) + len(deferred)} metrics: "
+            f"{len(available)} are currently computable, {len(modelled)} are modelled "
+            f"projections served by their own tools, and {len(deferred)} are declared but not "
+            "yet computable."
         ),
         "Each metric's supported breakdowns are available through the metric description "
         "operation. A request outside them is refused with a reason rather than approximated.",
     ]
+    if modelled:
+        narrative.append(
+            f"Modelled projections, available from their own tools: "
+            f"{', '.join(metric.label for metric in modelled)}. Each is fitted from stored "
+            "weekly history and labelled a projection, attributed and not incremental."
+        )
     if deferred:
         narrative.append(
             f"{len(deferred)} further metrics are declared but not yet computable: "

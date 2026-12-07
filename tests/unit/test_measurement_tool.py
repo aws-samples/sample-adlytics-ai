@@ -655,6 +655,25 @@ class TestABreakdownSuppliesItsOwnTotal:
         assert prompt.count(rule) == 1
         assert "additivity" in {field.name for field in dataclasses.fields(ResponseData)}
 
+    def test_the_agent_prompt_carries_the_separate_lines_precision_and_advice_rules(self) -> None:
+        """Pin the narration rules two dev answers broke (saturation v1, 2026-12-04).
+
+        A two-campaign move was called "a projected net loss", a cut "would help you manage CPM",
+        and a fitted range was rounded. Owner rule: prompts and evaluation, never a text filter.
+        """
+        prompt = (ROOT / "contracts/prompts/v1/managed-conversation.md").read_text()
+        rules = (
+            "Figures a tool result states on separate lines or marks non-additive have no "
+            "combined direction either: never state or imply a net, overall or combined gain or "
+            "loss across them.",
+            "State a range or bound at the precision the tool returned it, because a rounded "
+            "bound can include a value the tool excluded.",
+            "Advice, recommendations and next steps about the customer's own campaigns, budgets "
+            "or spend are claims about the customer's data: give only those a governed tool "
+            "returned this turn, and never add your own.",
+        )
+        assert [prompt.count(rule) for rule in rules] == [1, 1, 1]
+
     def test_an_empty_answer_states_no_total_at_all(self, contracts: Contracts) -> None:
         """Not even a refusal to state one.
 

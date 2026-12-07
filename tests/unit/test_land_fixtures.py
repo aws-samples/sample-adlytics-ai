@@ -404,7 +404,11 @@ def test_campaign_and_fact_outputs_over_one_dataset_have_distinct_raw_identities
         assert fact.source_dataset == campaign.source_dataset
         assert fact.period_start == campaign.period_start
         assert fact.option_set_hash == campaign.option_set_hash
-        assert fact.retrieved_at == campaign.retrieved_at
+        # The fact feed may sit a retrieval generation up (dev-seeding §1); compare the identities
+        # at the campaign feed's instant, so only the query pack can tell them apart.
+        generation = load_synthetic_entity_catalog(ROOT).shape.retrieval_generation(fact_name)
+        assert fact.retrieved_at == campaign.retrieved_at + timedelta(seconds=16 * generation)
+        fact = replace(fact, retrieved_at=campaign.retrieved_at)
         assert fact.governance is not None
         assert campaign.governance is not None
         assert fact.governance.query_pack_id != campaign.governance.query_pack_id
@@ -885,33 +889,54 @@ def test_generated_amc_results_expand_into_chunked_daily_lookback_runs() -> None
 
 
 _DEDUPLICATED = bundle_module.DEDUPLICATED_ATTRIBUTION_FIXTURE
+_SATURATING_FEEDS = frozenset(
+    {
+        "generated/amc-attributed-conversion.csv",
+        "generated/amc-audience-performance.csv",
+        "generated/amc-dsp-clicks.csv",
+        "generated/amc-dsp-impressions.csv",
+        "generated/amc-dsp-reach.csv",
+        "generated/amc-dsp-views.csv",
+        "generated/amc-exposure-frequency-channel.csv",
+        "generated/amc-exposure-frequency-platform.csv",
+        "generated/amc-exposure-groups.csv",
+        "generated/amc-new-to-brand-buyers-campaign.csv",
+        "generated/amc-new-to-brand-buyers-channel.csv",
+        "generated/amc-new-to-brand-buyers-platform.csv",
+        "generated/amc-reach-frequency.csv",
+    }
+)
+"""The 13 AMC feeds besides deduplicated attribution that the saturating scenario changed."""
+
+
+def _generation_context(fixture: str, generation: int) -> Any:
+    shape = load_synthetic_entity_catalog(ROOT).shape
+    shape = replace(
+        shape, retrieval_generations={**shape.retrieval_generations, fixture: generation}
+    )
+    return bundle_module._plan_context(ROOT, shape)  # pyright: ignore[reportPrivateUsage]
 
 
 @functools.cache
-def _generation_plan(fixture: str, generation: int) -> tuple[LandedDelivery, ...]:
-    shape = replace(
-        load_synthetic_entity_catalog(ROOT).shape, deduplicated_retrieval_generation=generation
+def _generation_plan(
+    fixture: str, generation: int, planned: str | None = None
+) -> tuple[LandedDelivery, ...]:
+    """Plan `planned` (default `fixture`) with `fixture` at `generation`, phase B included."""
+    context = _generation_context(fixture, generation)
+    target = planned or fixture
+    runs = tuple(bundle_module._plan_fixture(context, target))  # pyright: ignore[reportPrivateUsage]
+    if target not in bundle_module.AMC_DAILY_DATE_COLUMNS:
+        return runs
+    cut = bundle_module.backfill_last_day(context.shape)
+    return runs + tuple(
+        bundle_module._amc_backfill(context, target, cut)  # pyright: ignore[reportPrivateUsage]
     )
-    context = bundle_module._plan_context(ROOT, shape)  # pyright: ignore[reportPrivateUsage]
-    return tuple(bundle_module._plan_fixture(context, fixture))  # pyright: ignore[reportPrivateUsage]
 
 
-@pytest.mark.covers("ADR-086")
-def test_the_deduplicated_feed_lands_one_generation_up_at_fresh_keys_on_its_run_slots() -> None:
-    # 2026-10-22: dev holds generation 0's keys with the rotating one-row-per-day rows, and a
-    # landed key is immutable, so the corrected corpus lands under generation 1 (dev-seeding §1):
-    # the same rows, windows and watermarks, each retrieval 16 s higher on its run's stride slot,
-    # so the replay band classifies every delivery as before and no key equals a generation-0 key.
-    assert load_synthetic_entity_catalog(ROOT).shape.deduplicated_retrieval_generation == 1
-    committed = tuple(item for item in _plan() if item.fixture.startswith(f"{_DEDUPLICATED}#"))
-    old, new = _generation_plan(_DEDUPLICATED, 0), _generation_plan(_DEDUPLICATED, 1)
-    assert new == committed
-    assert len(old) == len(new) == _AMC_DAILY_DELIVERIES
-    _, policy = plan_with_backfill(ROOT)
-
-    def slot(item: LandedDelivery) -> int:
-        return (item.manifest.retrieved_at - policy.replay_base) // timedelta(seconds=64)
-
+def _assert_same_deliveries_at_fresh_newer_keys(
+    old: tuple[LandedDelivery, ...], new: tuple[LandedDelivery, ...], policy: HistoricalPolicy
+) -> None:
+    assert len(old) == len(new)
     for before, after in zip(old, new, strict=True):
         assert (after.fixture, after.run_day, after.delivery_class) == (
             before.fixture,
@@ -919,8 +944,7 @@ def test_the_deduplicated_feed_lands_one_generation_up_at_fresh_keys_on_its_run_
             before.delivery_class,
         )
         assert after.data[0].body == before.data[0].body
-        assert after.manifest.retrieved_at == before.manifest.retrieved_at + timedelta(seconds=16)
-        assert slot(after) == slot(before)
+        assert after.manifest.retrieved_at > before.manifest.retrieved_at
         assert replace(after.manifest, retrieved_at=before.manifest.retrieved_at).prefix == (
             before.manifest.prefix
         )
@@ -940,12 +964,98 @@ def test_the_deduplicated_feed_lands_one_generation_up_at_fresh_keys_on_its_run_
 
 
 @pytest.mark.covers("ADR-086")
-def test_the_deduplicated_generation_moves_no_other_landable_fixture() -> None:
+def test_the_catalog_declares_the_retrieval_generation_of_each_reloaded_feed() -> None:
+    # Deduplicated attribution: 1 for the 2026-10-22 corrected corpus, 2 for the 2026-12-03
+    # saturating scenario (ADR-164); the 13 other feeds that scenario changed: 1.
+    assert load_synthetic_entity_catalog(ROOT).shape.retrieval_generations == {
+        _DEDUPLICATED: 2,
+        **dict.fromkeys(_SATURATING_FEEDS, 1),
+    }
+
+
+@pytest.mark.covers("ADR-086")
+def test_the_deduplicated_feed_lands_one_generation_up_at_fresh_keys_on_its_run_slots() -> None:
+    # 2026-10-22: dev holds generation 0's keys with the rotating one-row-per-day rows, and a
+    # landed key is immutable, so the corrected corpus lands one generation up (dev-seeding §1):
+    # the same rows, windows and watermarks, each retrieval 16 s higher on its run's stride slot,
+    # so the replay band classifies every delivery as before and no key equals a generation-0 key.
+    committed = tuple(item for item in _plan() if item.fixture.startswith(f"{_DEDUPLICATED}#"))
+    old, new = _generation_plan(_DEDUPLICATED, 0), _generation_plan(_DEDUPLICATED, 1)
+    cadence = len(committed)
+    assert committed == _generation_plan(_DEDUPLICATED, 2)[:cadence]
+    assert cadence == _AMC_DAILY_DELIVERIES
+    _, policy = plan_with_backfill(ROOT)
+    _assert_same_deliveries_at_fresh_newer_keys(old[:cadence], new[:cadence], policy)
+
+    def slot(item: LandedDelivery) -> int:
+        return (item.manifest.retrieved_at - policy.replay_base) // timedelta(seconds=64)
+
+    for before, after in zip(old[:cadence], new[:cadence], strict=True):
+        assert after.manifest.retrieved_at == before.manifest.retrieved_at + timedelta(seconds=16)
+        assert slot(after) == slot(before)
+
+
+@pytest.mark.covers("ADR-086", "ADR-164")
+@pytest.mark.parametrize("fixture", sorted(_SATURATING_FEEDS | {_DEDUPLICATED}))
+def test_each_generation_lands_every_path_at_fresh_newer_keys_in_its_class(fixture: str) -> None:
+    # 2026-12-03: the saturating scenario changed 14 AMC feeds at the unchanged 2026-11-12 span.
+    # Each generation step lands the same deliveries (rows, windows, watermarks, historical
+    # class) at keys no earlier generation holds and newer than each one, on every path: the
+    # daily cadence, the phase-B chunks, and the periodic and one-day deliveries.
+    _, policy = plan_with_backfill(ROOT)
+    committed = load_synthetic_entity_catalog(ROOT).shape.retrieval_generation(fixture)
+    for previous in sorted({0, committed - 1}):
+        _assert_same_deliveries_at_fresh_newer_keys(
+            _generation_plan(fixture, previous), _generation_plan(fixture, committed), policy
+        )
+
+
+@pytest.mark.covers("ADR-086")
+def test_a_historical_generation_sits_above_the_probe_slots_and_leaves_the_band_unchanged() -> None:
+    # Phase-B chunks and historical periodic deliveries can't move 16 s inside a full backfill
+    # slot, so generation g >= 1 lands them g bands up, above every probe slot, where the
+    # predicate classifies by period end. The replay band is computed from generation 0's
+    # retrievals, so the pinned contract (execution-graphs.yaml) doesn't move.
+    planned, policy = plan_with_backfill(ROOT)
+    band = bundle_module._generation_band_seconds(  # pyright: ignore[reportPrivateUsage]
+        load_synthetic_entity_catalog(ROOT).shape
+    )
+    assert policy.probe_end_offset <= band
+    offsets = [
+        int((item.manifest.retrieved_at - policy.replay_base) // timedelta(seconds=1))
+        for item in planned
+    ]
+    banded = [item for item, offset in zip(planned, offsets, strict=True) if offset >= band]
+    assert banded
+    assert all(item.manifest.period_end <= policy.cut for item in banded)
+    assert not any(policy.probe_first_offset <= offset < band for offset in offsets)
+    zero = load_synthetic_entity_catalog(ROOT).shape
+    context = bundle_module._plan_context(  # pyright: ignore[reportPrivateUsage]
+        ROOT, replace(zero, retrieval_generations={})
+    )
+    runs = [
+        delivery
+        for fixture in LANDABLE
+        for delivery in bundle_module._plan_fixture(context, fixture)  # pyright: ignore[reportPrivateUsage]
+    ]
+    base = [*runs, *bundle_module._backfill(context, runs)]  # pyright: ignore[reportPrivateUsage]
+    assert bundle_module.historical_policy_for(ROOT, tuple(base)) == policy
+
+
+@pytest.mark.covers("ADR-086")
+def test_a_feed_generation_moves_no_other_landable_fixture() -> None:
     # Every other path (AMC daily, Vendor, periodic, whole, trap, seal) plans identically.
     others = [fixture for fixture in LANDABLE if fixture != _DEDUPLICATED]
     assert len(others) == len(LANDABLE) - 1
     for fixture in others:
-        assert _generation_plan(fixture, 0) == _generation_plan(fixture, 1), fixture
+        assert _generation_plan(_DEDUPLICATED, 0, fixture) == _generation_plan(
+            _DEDUPLICATED, 3, fixture
+        ), fixture
+
+
+def test_a_generation_for_a_feed_that_is_not_amc_is_refused() -> None:
+    with pytest.raises(LandingError, match="names no AMC feed: generated/vendor-sales-by-asin"):
+        _generation_context("generated/vendor-sales-by-asin.json", 1)
 
 
 def test_four_generations_span_exactly_one_run_stride() -> None:

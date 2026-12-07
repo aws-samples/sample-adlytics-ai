@@ -174,6 +174,26 @@ DEEP_INPUT_REVISIONS: Final[tuple[tuple[str, str], ...]] = (
     # bake cap gains its derivation; deep inputs are unchanged. Deploys with 2026-11-17.1 and
     # .2, so deep insights regenerate once.
     ("2026-11-17.3", "6953230c482b6931442c4131a101fedf0fe725f612aa65d873488c134f679203"),
+    # Saturation v1 slice 2 (ADR-164): QualifierKind gains the five spend-response qualifiers;
+    # deep inputs are unchanged. Named .12-03.2 because .1 may name a dev integration closure.
+    ("2026-12-03.2", "fdf462144a57e450d8f222b9279423d5043c1f91f7e0c99f345b74240dbdf747"),
+    # Saturation v1 slice 4a (ADR-164, Campaigns render format 15): each Campaigns body carries
+    # its filter's spend response block; deep inputs are unchanged.
+    ("2026-12-03.3", "211c0741059a6ad9f73aee4f4c9342f148d6c8f97b5255da26b0796968b95b29"),
+    # Saturation v1 slices 5, 5b, 6 and 4b (ADR-164): the metric dictionary gains the `modelled`
+    # section, the catalog its modelled metric, and the spend-response domain and the slotted
+    # fold enter the closure. Deploys with 2026-12-03.2 and .3, so deep insights regenerate once.
+    ("2026-12-03.4", "7783d5b755a5fdfe47ff6a019ed7dd758ad9f2d75acbc3b522eff92fdec37191"),
+    # Saturation v1 (ADR-164): the policy gains the two ROAS captions, observed and modelled;
+    # deep inputs are unchanged. Deploys with 2026-12-03.2 to .4.
+    ("2026-12-04.1", "7981cb853ec0ed04995c5d5b047cbdff5666694197ff8be15f4de45f689b2dfa"),
+    # Saturation v1 final review (ADR-164, Q2): QualifierKind gains SEPARATE_LINES, so a move's
+    # "lines aren't added" is mandatory; deep inputs are unchanged. Deploys with 2026-12-03.2 to
+    # 2026-12-04.1.
+    ("2026-12-04.2", "a7b9c9d68abbf747a137db1fa0c3fa75759ff25970d13653a5f204639edafd51"),
+    # Saturation v1 final review pass 2 (ADR-164, F1): a curve shard count leaves no shard empty;
+    # deep inputs are unchanged. Deploys with 2026-12-03.2 to 2026-12-04.2.
+    ("2026-12-04.3", "bc8905d84e3cba4514b0825677e2b3b1f28ee266df1c7f5a0d9e6bfbd20aabcf"),
 )
 DEEP_INPUT_REVISION: Final[str] = DEEP_INPUT_REVISIONS[-1][0]
 """The revision every deep cache key carries (``#DEEPINPUT#<revision>``)."""

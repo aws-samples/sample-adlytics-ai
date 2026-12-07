@@ -1,0 +1,128 @@
+# The campaign spend-response policy (ADR-164): every gate value, reason, refusal, numeric rule,
+# store size, horizon and label the gated power curve sales = a x spend^b uses.
+# Loaded strictly by src/adapters/outbound/saturation_policy.py into
+# src/domain/saturation/policy.py, and checked by `make validate-contracts`. A change to any value
+# here changes stored curves, so it bumps CAMPAIGN_PRESET_RENDER_FORMAT (ADR-164).
+schema_version: 1
+weeks:
+  # The latest complete settled ISO weeks (Monday to Sunday) a curve is fitted on.
+  max_weeks: 52
+  # The reference spend is the mean of the latest this-many span weeks, paused weeks included,
+  # clipped to the fitted spend range.
+  reference_weeks: 4
+eligibility:
+  # 16 fit weeks plus gate.held_out_weeks held out.
+  min_usable_weeks: 24
+  # One spend level is a 10% step in weekly spend.
+  level_step: "0.10"
+  min_weeks_per_level: 2
+  min_spend_levels: 4
+  # Held-out weeks whose spend moved at least one level from the usable week before.
+  min_moved_held_out_weeks: 2
+fit:
+  draws: 200
+  attempts_max: 800
+  # One shake_256 call per attempt over
+  # "{seed}|{campaign}|{span_start}|{span_end}|{stream}|{attempt}"; streams gate, publish and
+  # simulate. Bytes 8p..8p+8 (big-endian) give position p.
+  seed: adlytics-spend-response-v1
+  # Stored precision of every non-money float; spend is stored to cents.
+  significant_digits: 5
+  quantile_rule: nearest_rank
+gate:
+  held_out_weeks: 8
+  mae_ratio_max: "0.90"
+  b_p10_min: "0"
+  b_p90_max: "1"
+  range_quantiles: ["0.1", "0.9"]
+  min_range_hit_share: "0.5"
+# Checked in this order; the first failure is the campaign's reason.
+withheld_precedence:
+  - code: history_unavailable
+    text: "Adlytics couldn't read this campaign's settled weekly history in full, so no curve is shown."
+    next_step: "Check back after the next data refresh."
+  - code: no_attributed_sales
+    text: "This campaign had spend in its settled weeks but no attributed sales."
+    next_step: "Check back once the campaign records attributed sales."
+  - code: too_few_settled_weeks
+    text: "There aren't enough settled weeks with both spend and attributed sales to fit a curve."
+    next_step: "Check back as more weeks settle."
+  - code: weeks_without_sales
+    text: "Some weeks with spend had no attributed sales, and this curve can't fit those weeks."
+    next_step: "Check back when conversions are steadier; a later version models zero-sales weeks."
+  - code: too_little_spend_variation
+    text: "Weekly spend hasn't varied enough to show how attributed sales respond to it."
+    next_step: "Check back after the campaign has run at several spend levels."
+  - code: not_delivering_recently
+    text: "This campaign had no spend in the latest settled week."
+    next_step: "Check back after it has delivered through a settled week."
+  - code: no_better_than_straight_line
+    text: "A curve didn't predict held-out weeks better than the campaign's average ROAS does."
+    next_step: "Use average ROAS for this campaign, and check back as more weeks settle."
+  - code: range_not_reliable
+    text: "The curve's range didn't hold up on held-out weeks, so it isn't shown."
+    next_step: "Check back as more weeks settle."
+# A simulation that runs on a published curve but can't project the change asked for. A move
+# between two campaigns runs only when they are in different attributed-product overlap groups
+# (ADR-164, D-4); its refusals say why projecting each campaign alone isn't a stand-in.
+refusals:
+  outside_fitted_range:
+    text: "This change is outside the weekly spend this campaign's curve was fitted on, so it isn't projected."
+  products_overlap:
+    text: "These two campaigns share attributed products in the fitted weeks, directly or through other campaigns, so a move between them isn't projected. A change in one moves the other's attributed sales, so projections for each campaign on its own can't stand in for it."
+  overlap_unverified:
+    text: "Adlytics can't confirm from published data that these two campaigns share no attributed products, so a move between them isn't projected. Projections for each campaign on its own can't stand in for it."
+  different_marketplace:
+    text: "These two campaigns are in different marketplaces, so a move between them isn't projected."
+# Why no stored curve can be served; every page and chat path maps to exactly one of these.
+unavailable:
+  read_refused:
+    text: "Adlytics couldn't read the settled weekly history for this view, so no curves are shown."
+    next_step: "Check back after the next data refresh."
+  store_unavailable:
+    text: "Spend response isn't available for this view right now."
+    next_step: "Check back after the next data refresh."
+  not_baked:
+    text: "Spend response hasn't been prepared for this view yet."
+    next_step: "Check back after the next data refresh."
+  revision_changed:
+    text: "Campaigns has newer data. Reopen the campaign to use it."
+    next_step: "Reopen the campaign."
+  not_in_bake:
+    text: "This campaign isn't in the latest spend response data."
+    next_step: "Check back after the next data refresh."
+  malformed:
+    text: "Spend response for this campaign couldn't be read safely, so nothing is shown."
+    next_step: "Check back after the next data refresh."
+readout:
+  # flattening when the refit's 90th percentile of b is below this; else still_rising.
+  flattening_b_p90_max: "0.85"
+simulation:
+  horizons_weeks: [4, 8]
+  max_weekly_amount: "1000000000"
+store:
+  entries_target: 24
+  # A shard of this many published entries at max_weeks, every stored float at its widest
+  # (12 characters), is about 254,300 B: within the 256,000 B artifact cap. `make
+  # check-bakeability` refuses a value whose worst-case shard is over the cap.
+  entries_max: 40
+  shard_search_factor: "1.5"
+# Server text, carried verbatim by the page and chat.
+labels:
+  attributed: "Attributed, not incremental"
+  projection: "Projection"
+  readout_range: "80% range of the fitted curve's uncertainty"
+  simulation_range: "80% range for the change against weeks at current spend, including normal week-to-week swings; checked on held-out weeks"
+  fitted_range: "Fitted on weekly spend of {min}–{max}, {n} usable weeks of {m} settled weeks, {start}–{end}"
+  no_carryover: "No carryover between weeks is modelled, so each week shows the same projection"
+  non_additive: "Weekly ranges don't add up to the horizon total's range"
+  below_range_cut: "Cuts below the lowest fitted week aren't projected"
+  disjoint_products: "These two campaigns had no attributed products in common in the fitted weeks, directly or through other campaigns"
+  separate_lines: "Each campaign's change is on its own line; attributed sales aren't added across the two campaigns"
+  # Captions of the two ROAS figures. They have different bases and never share a label: the
+  # observed average over the fitted weeks, and the curve's modelled ROAS at a weekly spend.
+  average_roas_observed: "Average ROAS, fitted weeks (observed)"
+  roas_modelled: "Modelled ROAS at weekly spend (projection)"
+serving:
+  list_max: 20
+  chat_variant: 30d

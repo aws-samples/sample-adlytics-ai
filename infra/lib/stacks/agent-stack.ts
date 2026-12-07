@@ -36,6 +36,8 @@ import { staffedAlarmAction } from '../constructs/observability/async-failure';
 import { applyFunctionErrorAlarms } from '../mixins/function-error-alarms';
 import { applyStandardTags } from '../mixins/tagging';
 import { grantSpanExport, tracingEnvironment } from '../telemetry';
+import { MODE_KEY } from '../generated/execution-graph-protocol';
+import { ExecutionGraphAuthority, executionGraphAuthority } from './execution-graph-authority';
 
 /** `ApplyGuardrail` accepts `DRAFT`; see `routeGuardrail` for why no version resource exists. */
 const GUARDRAIL_VERSION = 'DRAFT';
@@ -191,12 +193,34 @@ export class AgentStack extends cdk.Stack {
       ...callerEnvironment,
     };
 
+    // ADR-164 (D-1): the spend-response tools read the Campaigns bake's stored curves the way the
+    // page does, so this function alone gets the preset artifact store's names and, where the
+    // graph authority is provisioned, the serving gate's table.
+    const presetArtifactBucket = ssm.StringParameter.valueForStringParameter(
+      this,
+      paramPath(config.envName, 'publisherArtifactBucketName'),
+    );
+    const presetArtifactPointerTableArn = ssm.StringParameter.valueForStringParameter(
+      this,
+      paramPath(config.envName, 'publisherArtifactPointerTableArn'),
+    );
+    const servingGraph = executionGraphAuthority(config, this);
     this.measurementFunction = this.pythonFunction('MeasurementTool', {
       config,
       dependencies,
       sourceAssetPath: props.sourceAssetPath,
       handler: 'adapters.inbound.tool_handlers.measurement_entrypoint.handler',
-      environment,
+      environment: {
+        ...environment,
+        ADL_PRESET_ARTIFACT_BUCKET: presetArtifactBucket,
+        ADL_PRESET_ARTIFACT_POINTER_TABLE: ssm.StringParameter.valueForStringParameter(
+          this,
+          paramPath(config.envName, 'publisherArtifactPointerTableName'),
+        ),
+        ...(servingGraph === undefined
+          ? {}
+          : { ADL_EXECUTION_GRAPH_TABLE: servingGraph.tableName }),
+      },
       // 1024 MB. Not a memory requirement — a latency one. At init this resolves configuration,
       // parses the metric dictionary and every data contract, and builds two adapters; per request
       // it maps rows into `Decimal`. CPU scales with memory, and a user is waiting on both.
@@ -285,6 +309,7 @@ export class AgentStack extends cdk.Stack {
         resources: [this.pageContextTable.tableArn],
       }),
     );
+    this.grantStoredCurveRead(presetArtifactBucket, presetArtifactPointerTableArn, servingGraph);
 
     // The one route guardrail; Runtime and inbound routes apply it through SSM (ADR-042).
     this.guardrail = routeGuardrail(this, {
@@ -308,6 +333,47 @@ export class AgentStack extends cdk.Stack {
     this.publishParameters(config);
     this.publishOutputs();
     applyFunctionErrorAlarms(this, config, staffedAlarmAction(this, config));
+  }
+
+  /**
+   * ADR-164 (D-1): read the Campaigns bake's stored spend-response curves, and nothing else.
+   *
+   * The pointer table inside `TransactGetItems`, the one call its adapter makes: DynamoDB
+   * authorizes each item of that call as `dynamodb:GetItem`, so the grant is `GetItem` with
+   * `dynamodb:EnclosingOperation = TransactGetItems` (D-1 correction, 2026-12-04); the Campaigns
+   * page's bodies and custody manifests only; and, where the graph authority is provisioned, the
+   * serving gate's strong reads of the mode item and `SERVING#<grant>` (S6 §2.9), as presentation
+   * holds them. No write anywhere.
+   */
+  private grantStoredCurveRead(
+    bucket: string,
+    pointerTableArn: string,
+    graph: ExecutionGraphAuthority | undefined,
+  ): void {
+    this.measurementFunction.addToRolePolicy(new iam.PolicyStatement({
+      sid: 'ReadStoredCurvePointers',
+      actions: ['dynamodb:GetItem'],
+      resources: [pointerTableArn],
+      conditions: { StringEquals: { 'dynamodb:EnclosingOperation': 'TransactGetItems' } },
+    }));
+    this.measurementFunction.addToRolePolicy(new iam.PolicyStatement({
+      sid: 'ReadStoredCurveArtifacts',
+      actions: ['s3:GetObject'],
+      resources: [
+        `arn:${this.partition}:s3:::${bucket}/pages/campaigns/*`,
+        `arn:${this.partition}:s3:::${bucket}/custody/campaigns/*`,
+      ],
+    }));
+    if (graph !== undefined) {
+      this.measurementFunction.addToRolePolicy(new iam.PolicyStatement({
+        sid: 'ReadStoredCurveServingBindings',
+        actions: ['dynamodb:GetItem'],
+        resources: [graph.tableArn],
+        conditions: {
+          'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['SERVING#*', MODE_KEY.pk] },
+        },
+      }));
+    }
   }
 
   /**

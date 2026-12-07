@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from adapters.inbound.tool_handlers.measurement import (
@@ -31,6 +31,8 @@ from domain.presentation.campaign_attribution import (
     SafeCampaignDisplaySignature,
 )
 from domain.presentation.campaign_portfolio import DSP_CHANNEL_KEY, CampaignPortfolioSort
+from domain.saturation.overlap import AttributedProductOverlap
+from domain.saturation.weekly import SpendResponseSpan, WeeklySums
 from domain.semantics.analytical_resolution import AuthorizedAnalyticalScope
 from domain.semantics.identity import CampaignKey, ChannelKey, MarketplaceKey
 from domain.shared_kernel.errors import ErrorCode, InvariantError
@@ -53,6 +55,20 @@ DSP_QUALITY_NOT_MEASURED_FOR_CHANNEL = "dsp_quality_not_measured_for_channel"
 """The typed absence a campaign outside Amazon DSP carries for its DSP media quality."""
 CAMPAIGN_IDENTITY_COLUMNS = ("campaign_key", "marketplace_key")
 """The columns a campaign-grain figure is keyed by: one campaign in one marketplace."""
+SPEND_RESPONSE_METRICS = ("ad_spend", "attributed_revenue_14d")
+SPEND_RESPONSE_PRODUCT_METRIC = "attributed_revenue_14d"
+"""Read at `(campaign, product, marketplace)` for the overlap groups a move needs (D-4)."""
+PRODUCT_COLUMN = "amazon_asin"
+"""The two daily reads a spend-response fit folds into week sums: spend, then sales (ADR-164)."""
+_RESTATEMENT_PROBE_DAYS = 7
+
+
+_RESTATEMENT_PROBE_START = date(2026, 1, 5)
+"""Any fixed week: the plans' restatement windows don't depend on their window."""
+
+
+def _no_fold() -> Fold[Any]:  # pragma: no cover -- the restatement probe never executes
+    raise AssertionError("the restatement probe is planned, never read.")
 
 
 def measures_dsp_quality(channel: ChannelKey) -> bool:
@@ -255,6 +271,74 @@ class CampaignArtifactMeasurementService:
             slots.append(("trend", metric, "current", request.period))
         prepared = self._prepare(tuple(measurements), "Campaign Portfolio")
         return CampaignPortfolioMeasurementBatch(prepared, tuple(slots), figures)
+
+    def spend_response_batch(
+        self, span: SpendResponseSpan, among: frozenset[tuple[str, str]], per_key_slots: int
+    ) -> PreparedMeasurementBatch:
+        """Prepare the bake's three spend-response reads over exactly the span (ADR-164).
+
+        The first two read their metric daily at `(date, campaign, marketplace)` with no row
+        limit and fold every day into its campaign's week sum (`WeeklySums`). The third reads
+        attributed sales at `(campaign, product, marketplace)` and folds it into overlap groups
+        (`AttributedProductOverlap`, D-4), holding at most `BAKE_MAX_ROWS` products. All three
+        keep the population only.
+        """
+
+        def weekly() -> WeeklySums:
+            return WeeklySums(
+                span,
+                among,
+                key_columns=CAMPAIGN_IDENTITY_COLUMNS,
+                day_column="date_key",
+                per_key_slots=per_key_slots,
+            )
+
+        def overlap() -> AttributedProductOverlap:
+            return AttributedProductOverlap(
+                among,
+                key_columns=CAMPAIGN_IDENTITY_COLUMNS,
+                product_column=PRODUCT_COLUMN,
+                max_kept=BAKE_MAX_ROWS,
+            )
+
+        return self._prepare(
+            (
+                *(
+                    self._breakdown(
+                        metric, span.window, ("date", "campaign", "marketplace"), weekly
+                    )
+                    for metric in SPEND_RESPONSE_METRICS
+                ),
+                self._breakdown(
+                    SPEND_RESPONSE_PRODUCT_METRIC,
+                    span.window,
+                    ("campaign", "product", "marketplace"),
+                    overlap,
+                ),
+            ),
+            "Campaign spend response",
+        )
+
+    def spend_response_restatement_days(self) -> int:
+        """Return the largest restatement window of the contracts the spend-response reads bind.
+
+        Read from the plans the batch really makes, so a week settles exactly as late as the
+        slowest source restates it.
+        """
+        plans = (
+            self._breakdown(
+                metric,
+                DateRange(
+                    _RESTATEMENT_PROBE_START,
+                    _RESTATEMENT_PROBE_START + timedelta(days=_RESTATEMENT_PROBE_DAYS - 1),
+                ),
+                ("date", "campaign", "marketplace"),
+                _no_fold,
+            )
+            for metric in SPEND_RESPONSE_METRICS
+        )
+        prepared = self._prepare(tuple(plans), "Campaign spend response")
+        return max(plan.logical.restatement_window_days for plan in prepared.plans)
 
     def _breakdown(
         self,

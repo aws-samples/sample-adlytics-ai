@@ -120,6 +120,8 @@ def contracts() -> list[tuple[pathlib.Path, dict[str, object]]]:
             or path.is_relative_to(CONTRACTS / "alerts")
             # The demand-forecast policy writes no table; its own validator checks it.
             or path.is_relative_to(CONTRACTS / "forecasting")
+            # The spend-response policy writes no table; its own loader checks it (ADR-164).
+            or path.is_relative_to(CONTRACTS / "saturation")
         ):
             continue
         parsed = yaml.safe_load(path.read_text())
@@ -240,6 +242,26 @@ def deferred_metric_ids(dictionary: dict[str, object]) -> set[str]:
     return ids
 
 
+def modelled_metric_ids(dictionary: dict[str, object]) -> set[str]:
+    """Extract modelled metric IDs; the loader owns their exact shape (ADR-164)."""
+    modelled = dictionary.get("modelled", [])
+    if not isinstance(modelled, list):
+        fail("metric-parity", "dictionary modelled metrics must be a list of metric mappings.")
+        return set()
+    ids: set[str] = set()
+    for index, entry in enumerate(cast(list[object], modelled), start=1):
+        metric_id = (
+            cast(Mapping[str, object], entry).get("metric_id")
+            if isinstance(entry, Mapping)
+            else None
+        )
+        if not isinstance(metric_id, str) or not metric_id.strip():
+            fail("metric-parity", f"modelled metric entry {index} has no metric_id.")
+            continue
+        ids.add(metric_id)
+    return ids
+
+
 def check_metric_parity(declared_in_doc: set[str], dictionary: dict[str, object]) -> None:
     """canonical-model.md section 5 and the dictionary must name the same metrics.
 
@@ -248,7 +270,7 @@ def check_metric_parity(declared_in_doc: set[str], dictionary: dict[str, object]
     consumers and a reader disagree, and every number still looks plausible.
     """
     metrics = dictionary.get("metrics") or {}
-    in_dictionary = set(metrics) | deferred_metric_ids(dictionary)
+    in_dictionary = set(metrics) | deferred_metric_ids(dictionary) | modelled_metric_ids(dictionary)
 
     only_doc = sorted(declared_in_doc - in_dictionary)
     only_dict = sorted(in_dictionary - declared_in_doc)

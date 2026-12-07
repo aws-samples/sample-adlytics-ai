@@ -15,15 +15,15 @@ Every persona and view is listed in [who it is for](../../business-context.md#wh
 
 ## What you see
 
-The screenshots come from a development deployment with synthetic data, in the light theme, captured in November 2026. Campaign names and figures are fictional. To regenerate them, see [capturing screenshots](../../../validation/README.md#regenerating-readme-screenshots).
+The screenshots come from a development deployment with synthetic data, in the light theme, captured in December 2026. Campaign names and figures are fictional. To regenerate them, see [capturing screenshots](../../../validation/README.md#regenerating-readme-screenshots).
 
-![Campaigns page under the Performance hub, with its question Which campaigns should get more or less?, for all channels with 1 day, 7 days, 14 days and 30 days windows and a note that the data runs through Nov 12, 2026, an answer sentence saying 60 campaigns spent 272,428.07 USD, up 6.2%, ad spend and impressions tiles with prior values and changes, a line asking to pick a channel to see sales and return, Highest return and Lowest return lists of five campaigns each with attributed ROAS and ad spend, one reading Name unavailable, and the Insights heading, with the assistant docked on the right](../../images/campaign-portfolio.png)
+![Campaigns page under the Performance hub, with its question Which campaigns should get more or less?, for all channels with 1 day, 7 days, 14 days and 30 days windows and a note that the data runs through Nov 12, 2026, a Spend response button, an answer sentence saying 60 campaigns spent 262,019 USD, up 6.5%, ad spend and impressions tiles with prior values and changes, attributed purchases and ROAS tiles reading Not added across channels, and the start of the Highest return and Lowest return lists with attributed ROAS and ad spend, one reading Name unavailable, with the assistant docked on the right](../../images/campaign-portfolio.png)
 
-**Portfolio.** 60 campaigns spent 272,428.07 USD in the week, up 6.2%. Under All channels the tiles show only what can be totalled, spend and impressions, and ask for a channel before they show sales and return, because one purchase can be credited to more than one channel. Highest return and Lowest return list single campaigns by their own attributed ROAS; a campaign with no name in the data reads "Name unavailable". The Contribution and Exposure cards, tagged Reading, are written by an Amazon Bedrock model from the page's figures. The Largest changes card, tagged Fact, is a fixed rule that lists the largest changes, with no model involved. Only published windows can be chosen ([temporal control](../../ui/temporal-control-contract.md)). See [campaign portfolio](../../ui/campaign-portfolio/README.md).
+**Portfolio.** 60 campaigns spent 262,019 USD in the week, up 6.5%. Under All channels the tiles show only what can be totalled, spend and impressions, and ask for a channel before they show purchases and return, because one purchase can be credited to more than one channel. Highest return and Lowest return list single campaigns by their own attributed ROAS; a campaign with no name in the data reads "Name unavailable". The Contribution and Exposure cards, tagged Reading, are written by an Amazon Bedrock model from the page's figures. The Largest changes card, tagged Fact, is a fixed rule that lists the largest changes, with no model involved. Only published windows can be chosen ([temporal control](../../ui/temporal-control-contract.md)). See [campaign portfolio](../../ui/campaign-portfolio/README.md).
 
-![Campaign detail for a Sponsored Products campaign: its channel, marketplace and window, four insight cards (Trend shape reading Reading, Efficiency drift and Delivery and outcome reading Nothing noteworthy, Next check reading Idea to check), and tiles for attributed purchases, ROAS, ad spend, impressions, clicks, click-through rate, cost per click and cost per thousand impressions with prior values and changes, with the assistant docked on the right](../../images/campaign-detail.png)
+![Campaign detail for a Sponsored Products campaign: a back link, Campaign 1 of 29 by ad spend with a next-campaign link, a campaign search box, its marketplace, channel and window, a Spend response button, and tiles for attributed purchases, attributed ROAS, ad spend, impressions, clicks and click-through rate with prior values and changes, with the assistant docked on the right](../../images/campaign-detail.png)
 
-**Campaign detail.** One campaign for the same window, with eight tiles against the prior window. Cost per click and per thousand impressions tell a campaign that got more expensive from one that stopped converting. A card with nothing worth saying reads "Nothing noteworthy" ([insight card states](../../ui/insight-presentation-contract.md#2-the-five-designed-card-states)), and ‹ › steps through the campaigns in the order you opened it from, here by ad spend.
+**Campaign detail.** One campaign for the same window, with eight tiles against the prior window and four insight cards below them. Cost per click and per thousand impressions tell a campaign that got more expensive from one that stopped converting. A card with nothing worth saying reads "Nothing noteworthy" ([insight card states](../../ui/insight-presentation-contract.md#2-the-five-designed-card-states)), and ‹ › steps through the campaigns in the order you opened it from, here by ad spend.
 
 ### Close-ups
 
@@ -51,6 +51,16 @@ The screenshots come from a development deployment with synthetic data, in the l
 
 **Trend chart.** Daily spend plotted from zero, with the exact values one click away for anyone who needs to cite them.
 
+### Spend response
+Live on dev with synthetic data since 2026-12-04, and not merged. On dev, 4 of 60 campaigns have a published curve: the four given a saturating spend shape in the synthetic data ([validation results](../../../validation/RESULTS.md#campaign-spend-response-adr-164-on-dev--2026-12-04)).
+![Spend response dialog for All channels, fitted on settled weeks 13 Oct 2025 to 11 Oct 2026, labelled Attributed, not incremental and Projection: 4 campaigns with a curve covering 4% of fitted spend, a Published curves table of four flattening campaigns with next-dollar ROAS and its range, observed average ROAS and recent weekly spend, each with the weekly spend range it was fitted on, and a Not shown list giving each withheld reason with its count and next step](../../images/spend-response-dialog.png)
+**On Campaigns**, the "Spend response" action shows which campaigns have a published curve, how much of the fitted spend they cover, and why the others are withheld, each reason once with its next step. Here 34 campaigns are withheld because their weekly spend hasn't varied enough, and 19 because a curve didn't beat their average ROAS on held-out weeks.
+![Spend response dialog for one Sponsored Products campaign: next-dollar ROAS 1.78× (1.73× to 1.84×) beside observed average ROAS 2.45×, recent weekly spend 1,423.84 USD, a flattening curve fitted on weekly spend of 792.01 to 2,859.58 USD, then an add of 100 USD a week for 4 weeks: weekly spend change, 0.00 USD not projected, an attributed sales change of 660.25 USD (129.18 to 1,276.74 USD), modelled ROAS 2.57× to 2.52× with both ranges, a week-by-week table and the no-carryover and range notes](../../images/spend-response-simulation.png)
+**On campaign detail**, it shows next-dollar ROAS with its range beside the observed average ROAS, and the weekly spend range the curve was fitted on. The simulator projects a cut, an add or a move to another campaign for 4 or 8 weeks. Adding 100 USD a week to this campaign projects 660.25 USD more attributed sales over 4 weeks, with an 80% range of 129.18 to 1,276.74 USD.
+- Every figure is labelled attributed, not incremental, and a projection, with its range. A change outside the fitted spend range is not projected.
+- A move shows each campaign on its own line, with its attributed sales change and modelled ROAS now and after, each with its range, plus the net spend change. It never shows a combined sales total.
+- The assistant answers the same questions from the same stored curves.
+- See [Saturation](../../capabilities/saturation/README.md) and [ADR-164](../../decisions/adr-164-ship-a-gated-power-curve-spend-response-before-the-hierarchical-model.md).
 ## What it answers, and what it won't
 
 | Ask it | Where |
@@ -59,19 +69,21 @@ The screenshots come from a development deployment with synthetic data, in the l
 | Which Sponsored Products campaigns have the highest attributed return? | Pick the channel, then sort the table by attributed ROAS |
 | Did this campaign get more expensive, or stop converting? | Campaign detail: cost per click and per thousand impressions beside purchases |
 | How is spend split across campaigns? | Insight cards, and the assistant on this page |
+| Is this campaign flattening, and what would 500 USD more a week project? | Campaign detail: Spend response, or ask the assistant (live on dev, not merged) |
 
 What it won't do:
 
 - Claim retail impact, cause, incremental lift, or a return per campaign with each sale counted once. Returns here are Amazon-attributed, per channel ([campaign portfolio](../../ui/campaign-portfolio/README.md)).
 - Total sales or return across channels; pick one channel first ([ADR-127](../../decisions/adr-127-serve-the-campaigns-channel-filter-from-render-only-siblings-of-one-bake.md)).
 - Filter by brand. Use the campaign name filter instead.
+- Project spend beyond the weekly range a campaign's curve was fitted on, carryover between weeks, a budget change, or a move between campaigns that share attributed products ([ADR-164](../../decisions/adr-164-ship-a-gated-power-curve-spend-response-before-the-hierarchical-model.md)).
 - Rows in [Known limits](../../../README.md#known-limits): "Read the staleness note above the Campaigns table at a glance", "Ask chat for Amazon DSP cost per click" (the page shows it) and "Filter by brand…". Very large estates: [Sizing for large catalogs](../../../README.md#sizing-for-large-catalogs).
 
 ## Data it uses
 
 | Source | What it supplies | Grain and windows | Freshness |
 |---|---|---|---|
-| [Amazon Marketing Cloud](../../sources/amc.md) | Per campaign: spend, impressions, clicks, Amazon-attributed purchases and sales, for Amazon DSP and sponsored ads | Daily per campaign, served as 1, 7, 14 and 30 days, each against the prior window | AMC data lands about 48 hours late and keeps 13 months; attributed sales can be restated for up to 30 days; pages refresh when your pipeline lands a delivery |
+| [Amazon Marketing Cloud](../../sources/amc.md) | Per campaign: spend, impressions, clicks, Amazon-attributed purchases and sales, for Amazon DSP and sponsored ads | Daily per campaign, served as 1, 7, 14 and 30 days, each against the prior window. Spend response: weekly per campaign over the latest 52 settled weeks | AMC data lands about 48 hours late and keeps 13 months; attributed sales can be restated for up to 30 days; pages refresh when your pipeline lands a delivery |
 
 No Vendor Central data is used, so this page fills in a customer deployment today.
 
@@ -102,9 +114,10 @@ No Vendor Central data is used, so this page fills in a customer deployment toda
 | The page's tiles, table columns or windows | Page `campaigns` in [`presentation/pages/v2/pages.yaml`](../../../presentation/pages/v2/pages.yaml) | The "page or preset view" row of [Extend it](../../../README.md#extend-it) |
 | Insight cards and their prompts | [`contracts/insights/`](../../../contracts/insights/), [`contracts/prompts/insights/`](../../../contracts/prompts/insights/) | The "insight narration" row; activate the new version in [Prompt administration](../../ui/prompt-administration/README.md) |
 | A metric | [`contracts/shared/metric-dictionary.yaml`](../../../contracts/shared/metric-dictionary.yaml) | The "metric" row |
+| Spend response gates, labels or horizons | [`contracts/saturation/campaign-spend-response.yaml`](../../../contracts/saturation/campaign-spend-response.yaml) | `make validate-contracts`; any change also bumps `CAMPAIGN_PRESET_RENDER_FORMAT` ([ADR-164](../../decisions/adr-164-ship-a-gated-power-curve-spend-response-before-the-hierarchical-model.md)) |
 
 ## Learn more
 
 - Page designs: [campaign portfolio](../../ui/campaign-portfolio/README.md) and its [low-level design](../../ui/campaign-portfolio/low-level-design.md), [metric focus](../../ui/metric-focus-contract.md), [insight presentation](../../ui/insight-presentation-contract.md), [visual narration](../../ui/workspace-assistant.md#5-page-owned-visual-narration).
-- Decisions: ADR-068, ADR-069, ADR-071, ADR-076, ADR-087, ADR-127 and ADR-145, linked above.
+- Decisions: ADR-068, ADR-069, ADR-071, ADR-076, ADR-087, ADR-127, ADR-145 and ADR-164, linked above.
 - Related solutions: [Performance](../performance/README.md), [Analytics assistant](../analytics-assistant/README.md), [Platform](../platform/README.md).

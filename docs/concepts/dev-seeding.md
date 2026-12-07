@@ -83,11 +83,15 @@ fresh prefixes. The seal is this seam's application of
 **Reloading one corrected feed at an unchanged span** (added 2026-10-22). A delivery's keys
 follow from its declaration's `retrieved_at`, which follows from `last_day`, so a corpus corrected
 without a new `last_day` plans to keys dev already holds with the old bytes, and the immutable put
-refuses them. The deduplicated-attribution feed therefore carries its own retrieval generation,
-`shape.deduplicated_retrieval_generation` (0 to 3) in the catalog. Generation `g` puts each run's
-chunk `i` at second `g × 16 + i` of the run's 64-second stride: the same rows, windows and
-watermarks at fresh keys, on the same run slot, so the replay band classifies each delivery as
-before. Generation 1 carries the corrected corpus (§2, every model on every day); generation 0's
+refuses them. Each AMC feed therefore carries its own retrieval generation,
+`shape.retrieval_generations` (0 to 3 per feed, 0 when unlisted) in the catalog. Generation `g`
+puts each cadence run's chunk `i` at second `g × 16 + i` of the run's 64-second stride: the same
+rows, windows and watermarks at fresh keys, on the same run slot, so the replay band classifies
+each delivery as before. A periodic or one-day delivery after the cut moves the same `g × 16`
+seconds. A phase-B chunk, or a periodic or one-day delivery on or before the cut, has no room in
+its slot, so it lands `g` generation bands up: above every probe slot, where the predicate
+classifies by period end, so it stays historical. The replay band is computed from generation 0's
+retrievals and doesn't move (`land_fixtures.bundle`, `_generation_band_seconds`). Generation 1 carries the corrected corpus (§2, every model on every day); generation 0's
 keys keep the rotating rows. The reload selects that feed alone with `--classes cadence
 --fixtures generated/amc-deduplicated-temporal-attribution.csv --run-days-from <last_day − 55>`
 under a new operation id. Each day's final run ties the watermark already CURRENT, and ties
@@ -98,6 +102,12 @@ its trailing restatement window, so the reload covers every day from `last_day �
 (restatement_window_days − 1)` (2026-07-14 at the 2026-10-06 span and the contract's 30 days).
 Days before that keep generation 0's rows until phase B lands them; as of 2026-10-22 dev held no
 dedup day before 2026-07-14, because phase B was refused until ADR-161.
+
+**The saturating reload (2026-12-03, ADR-164).** The saturating scenario (§2) changed 14 AMC
+feeds at the unchanged 2026-11-12 span: deduplicated attribution goes to generation 2 and the 13
+others to 1. Their reload selects those feeds with `--fixtures` under a new operation id: phase A
+with `--classes cadence --run-days-from <last_day − 55>`, then phase B with `--classes backfill`.
+Retail, Vendor and the campaign dimensions are not re-landed.
 
 ## 2. Declared per-entity scenario shapes
 
@@ -118,6 +128,13 @@ The catalog's `shape` section declares the rest (ADR-086 owns the reasons):
 - Vendor revenue net of returns, returns lagging shipments by 3, 7, 14 and 21 days, and served
   revenue per unit shipped inside 12.00–42.50;
 - a price shift on one product, which moves its revenue per unit while units hold;
+- a spend-response shape on 4 visible campaigns (`scenario: saturating`, `shape.saturation`,
+  added 2026-12-03 for ADR-164). Their weekly spend steps through 0.6, 1.0, 1.5 and 0.8, two
+  ISO weeks per step from the Monday of `shape_anchor`. Their attributed sales follow
+  step^b, with b of 0.55 (`northstar-dsp-04`), 0.60 (`-dsp-18`), 0.70 (`-dsp-21`) and 0.65
+  (`northstar-sponsored-10`). Traffic scales by the step and the conversion rate by
+  step^(b − 1). These are the only dev campaigns whose spend-response curve publishes; the
+  others have linear sales and stay withheld;
 - a demand-forecast shape per Vendor product (`forecast_shape`, added 2026-11-11 for the demand
   forecast). It is declared in `shape.forecast`:
 

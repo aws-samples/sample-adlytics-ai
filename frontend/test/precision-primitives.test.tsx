@@ -31,6 +31,7 @@ import {
   formatPercent,
   formatRatePercent,
   formatRatio,
+  formatServedDayRange,
 } from '@/lib/exact-format';
 import type * as ExactFormat from '@/lib/exact-format';
 
@@ -61,6 +62,9 @@ test('exact formatters preserve every analytical digit and reject noncanonical i
   assert.throws(() => formatCurrency('1.00', 'usd'), RangeError);
   assert.throws(() => formatIsoDate('2025-02-29'), RangeError);
   assert.throws(() => formatIsoDateRange('2026-08-17', '2026-08-11'), RangeError);
+  assert.equal(formatServedDayRange('2025-10-13', '2026-10-11'), '13 Oct 2025–11 Oct 2026');
+  assert.equal(formatServedDayRange('2026-08-01', '2026-08-01'), '1 Aug 2026');
+  assert.throws(() => formatServedDayRange('2026-08-17', '2026-08-11'), RangeError);
 });
 
 /**

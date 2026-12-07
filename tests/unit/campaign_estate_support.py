@@ -11,7 +11,7 @@ fictional and derived from the campaign's position; no row resembles a live one.
 from __future__ import annotations
 
 import pathlib
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -25,6 +25,7 @@ from adapters.campaign_artifact_renderer import (
     CampaignArtifactRenderInput,
 )
 from adapters.campaign_measurement import (
+    SPEND_RESPONSE_METRICS,
     CampaignArtifactMeasurementService,
     CampaignMeasurementDependencies,
     CampaignMeasurementSelection,
@@ -51,6 +52,7 @@ from domain.presentation.campaign_attribution import (
 )
 from domain.presentation.campaign_portfolio import CampaignPortfolioSort, CampaignPortfolioSortField
 from domain.presentation.campaigns import EffectiveNameStatus
+from domain.saturation.weekly import CampaignWeeklySeries
 from domain.semantics.analytical_resolution import AuthorizedAnalyticalScope
 from domain.semantics.identity import (
     CampaignKey,
@@ -90,6 +92,9 @@ CHANNEL_LABELS = {
     "amazon_sponsored_display": "Sponsored Display",
     "amazon_sponsored_television": "Sponsored Television",
 }
+_FOUR_PLACES = Decimal("0.0001")
+_LONGEST_PORTFOLIO_DAYS = 31
+"""The longest window a portfolio read spans; only a spend-response read spans more."""
 OUTSIDE = 3
 """Campaigns the reads return that the catalog doesn't authorize: never part of any figure."""
 
@@ -140,10 +145,22 @@ class EstateQueries:
 
     selections: tuple[CampaignMeasurementSelection, ...]
     statements: list[str] = field(default_factory=list[str])
+    spend_reads: list[str] = field(default_factory=list[str])
+    """The spend-response folds (a window past 31 days), in arrival order: they run beside the
+    portfolio's folds in one execution, so `statements` interleaves them (ADR-164)."""
     negative: str | None = None
     """A metric whose first row is negative: a held parse refuses it, and so must the record."""
     mixed_currency: str | None = None
     """A metric whose first row is in another currency: refused by the currency rule."""
+    weekly: Mapping[tuple[str, str], CampaignWeeklySeries] = field(
+        default_factory=dict[tuple[str, str], CampaignWeeklySeries]
+    )
+    """Campaigns whose spend-response reads (a window past 31 days) follow a weekly series: each
+    day is a seventh of its week. Every other campaign has no row on such a read (ADR-164)."""
+    products: Mapping[tuple[str, str], tuple[str, ...]] = field(
+        default_factory=dict[tuple[str, str], tuple[str, ...]]
+    )
+    """Each campaign's attributed products on the spend-response products read (D-4)."""
 
     def rows(self, plan: QueryPlan) -> tuple[QueryRow, ...]:
         """Every row the plan's read returns: one per campaign (and day, for a daily read)."""
@@ -151,6 +168,9 @@ class EstateQueries:
 
     def stream(self, plan: QueryPlan) -> Iterator[QueryRow]:
         """Yield the plan's rows one at a time, as a streamed read hands them on."""
+        if plan.window.days > _LONGEST_PORTFOLIO_DAYS:
+            yield from self._weekly_stream(plan)
+            return
         keys = [(item.campaign.value, item.marketplace.value) for item in self.selections]
         keys.extend(
             (f"campaign:fictional-outside-{index}", MARKETPLACE.value) for index in range(OUTSIDE)
@@ -191,6 +211,50 @@ class EstateQueries:
                         row[withheld_rows_alias(measure)] = 0
                 yield row
 
+    def _weekly_stream(self, plan: QueryPlan) -> Iterator[QueryRow]:
+        """Yield a spend-response read's daily rows from each declared weekly series."""
+        if plan.metric.name not in SPEND_RESPONSE_METRICS:
+            raise AssertionError(f"no Campaigns read spans {plan.window.days} days: {plan}")
+        if "amazon_asin" in plan.group_by:
+            yield from self._products_stream(plan)
+            return
+        for (campaign, marketplace), series in self.weekly.items():
+            sums = series.spend if plan.metric.name == "ad_spend" else series.sales
+            for offset in range(plan.window.days):
+                day = plan.window.start + timedelta(days=offset)
+                week = series.span.week_of(day)
+                if week is None:
+                    continue
+                row: dict[str, str | int | Decimal | None] = {
+                    "campaign_key": campaign,
+                    "marketplace_key": marketplace,
+                    "date_key": day.isoformat(),
+                }
+                for column in plan.carried_columns:
+                    row[column] = "USD" if column == CURRENCY_COLUMN else f"{column}-value"
+                row[measure_alias(0)] = (Decimal(repr(sums[week])) / 7).quantize(_FOUR_PLACES)
+                if plan.suppression_columns:
+                    row[withheld_alias(0)] = 0
+                    row[withheld_rows_alias(0)] = 0
+                yield row
+
+    def _products_stream(self, plan: QueryPlan) -> Iterator[QueryRow]:
+        """Yield the products read's rows: one per campaign and attributed product."""
+        for (campaign, marketplace), products in self.products.items():
+            for product in products:
+                row: dict[str, str | int | Decimal | None] = {
+                    "campaign_key": campaign,
+                    "marketplace_key": marketplace,
+                    "amazon_asin": product,
+                }
+                for column in plan.carried_columns:
+                    row[column] = "USD" if column == CURRENCY_COLUMN else f"{column}-value"
+                row[measure_alias(0)] = Decimal("12.5000")
+                if plan.suppression_columns:
+                    row[withheld_alias(0)] = 0
+                    row[withheld_rows_alias(0)] = 0
+                yield row
+
     def run(self, request: QueryRequest) -> QueryResult:
         plan = request.plan.logical
         self.statements.append(f"run:{plan.metric.name}")
@@ -213,6 +277,8 @@ class EstateQueries:
         # here, as it was in the dev bake (D1, 2026-10-25), rather than passing on fake rows.
         require_engine_accepts(request)
         self.statements.append(f"fold:{plan.metric.name}")
+        if plan.window.days > _LONGEST_PORTFOLIO_DAYS:
+            self.spend_reads.append(f"fold:{plan.metric.name}")
         accumulator = _SuppressionAccumulator(plan)
         count = 0
         for row in self.stream(plan):
@@ -227,10 +293,12 @@ class EstateQueries:
         raise AssertionError(f"the Campaigns portfolio reads no series: {request, sink}")
 
 
-def renderer(queries: EstateQueries) -> CampaignArtifactRenderer:
+def renderer(
+    queries: EstateQueries, publications: StubPublications | None = None
+) -> CampaignArtifactRenderer:
     """Return the real renderer over the committed dictionary, measuring through `queries`."""
     catalog, contracts = catalog_and_contracts()
-    publications = StubPublications()
+    publications = publications or StubPublications()
     return CampaignArtifactRenderer(
         measurements=CampaignArtifactMeasurementService(
             CampaignMeasurementDependencies(

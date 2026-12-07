@@ -238,9 +238,20 @@ export function publisherArtifactLifecycle(config: AppConfig): s3.LifecycleRule[
         config.data.rawExpireNoncurrentVersionsAfterDays,
       ),
     },
+    {
+      // The bake-source pin's content-addressed reads lists (ADR-164, owner decision D-5): a
+      // run reads them within its bake, so 30 days (the superseded-history retention) is ample.
+      id: 'expire-bake-source-reads',
+      enabled: true,
+      prefix: 'bake-reads/',
+      expiration: Duration.days(BAKE_SOURCE_READS_RETENTION_DAYS),
+    },
     abortIncompleteUploads(config),
   ];
 }
+
+/** Days a bake-source reads object is kept: `SUPERSEDED_HISTORY_RETENTION` (30 days). */
+export const BAKE_SOURCE_READS_RETENTION_DAYS = 30;
 
 /**
  * Applied to every data bucket.

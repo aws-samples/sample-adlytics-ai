@@ -176,7 +176,7 @@ infra/
 
 Semantic V2 data/query and scoped Conversational Runtime evidence are recorded in
 [validation results](../validation/RESULTS.md). Agent Quality and Protected Quality Review have their
-own documented acceptance scopes. Forecasting and Saturation remain proposed capability contracts. ML
+own documented acceptance scopes. Forecasting remains a proposed capability contract; Saturation's campaign spend response is live on dev with synthetic data (2026-12-04) and not merged. ML
 has no deployed capability resources.
 
 [Architecture](architecture.md) owns the L1 container topology. Current storage semantics belong to [data-layer](capabilities/data-layer/README.md), ingestion sequence to [load-path](capabilities/load-path/README.md), and historical rationale to the linked [ADRs](decisions/).

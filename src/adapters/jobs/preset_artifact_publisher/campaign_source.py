@@ -11,6 +11,8 @@ from adapters.campaign_artifact_renderer import (
     CampaignArtifactRenderer,
     CampaignArtifactRenderInput,
     CampaignPortfolioRenderResult,
+    SpendResponseFit,
+    filter_subsets,
     retained_campaign_selections,
 )
 from adapters.campaign_measurement import (
@@ -37,6 +39,8 @@ from adapters.outbound.publication_selection import (
     PublicationSelector,
 )
 from adapters.outbound.s3.semantic_storage import S3CanonicalAdapter
+from adapters.outbound.saturation_policy import POLICY_PATH as SPEND_RESPONSE_POLICY_PATH
+from adapters.outbound.saturation_policy import load_policy as load_spend_response_policy
 from adapters.outbound.source_pack import load_source_packs
 from adapters.outbound.spend_roster import (
     BakePinnedNames,
@@ -75,6 +79,12 @@ from domain.presentation.campaign_portfolio import (
     campaign_roster_shard_count,
     campaign_roster_shard_identity,
     campaign_roster_shard_payload,
+    curve_shard_identity,
+)
+from domain.presentation.campaign_spend_response import (
+    CampaignSpendResponseBlock,
+    ServedSpendResponseRequest,
+    served_spend_response,
 )
 from domain.presentation.campaigns import EffectiveNameStatus
 from domain.presentation.preset_artifacts import (
@@ -100,6 +110,16 @@ from domain.presentation.temporal import (
     TemporalSelectionKind,
     resolve_temporal,
 )
+from domain.saturation.policy import SpendResponsePolicy, Unavailable
+from domain.saturation.readout import EstateRequest, estate_spend_response, unavailable_estate
+from domain.saturation.store import (
+    SpendResponseRecord,
+    curve_shard_keys,
+    curve_shard_payload,
+    shard_count,
+    shard_of,
+)
+from domain.saturation.weekly import SpendResponseSpan
 from domain.semantics.analytical_resolution import (
     AuthorizedAnalyticalScope,
     EntityContext,
@@ -126,6 +146,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from pathlib import Path
 
     from adapters.config import PresetArtifactBakeSettings
+    from adapters.inbound.tool_handlers.measurement import PreparedMeasurementBatch
     from adapters.outbound.bake_sources import BakeSourceReads
     from domain.presentation.page_schemas import PresentationTemporalPolicy
     from domain.presentation.preset_artifacts import PresetArtifactSiblingPair
@@ -139,6 +160,7 @@ __all__ = [
     "RetainedCampaignPresetArtifactSource",
     "campaign_portfolio_bake_plan_count",
     "representative_bake_batch",
+    "representative_spend_response_batch",
     "representative_windows",
     "retained_campaign_preset_artifact_source",
 ]
@@ -167,7 +189,14 @@ SUPERSEDED_HISTORY_RETENTION = timedelta(days=30)
 # Format 14 bakes the whole population's highest and lowest Attributed ROAS campaigns into each
 # filter's body (`return_lists`), so a page load reads no ROAS-sorted segment; a format-13 body
 # is the page's not-yet-published absence until the next bake replaces it.
-CAMPAIGN_PRESET_RENDER_FORMAT = 14
+# Format 15 carries each filter's `spend_response` block and writes the bake's stored
+# spend-response records as curve shards of its revision (ADR-164); a format-14 or format-13
+# body is the page's not-yet-published absence until the next bake. A change to any value in
+# contracts/saturation/campaign-spend-response.yaml changes stored curves, so it bumps this
+# format too (`test_the_render_format_pins_the_spend_response_policy`).
+# Format 16 carries the policy's two ROAS captions in the block's labels (2026-12-04): a policy
+# change alone leaves the source unchanged and would never re-bake. Format 15 reached dev only.
+CAMPAIGN_PRESET_RENDER_FORMAT = 16
 
 
 _COUNTER_INSTANT = datetime(2026, 3, 2, tzinfo=UTC)
@@ -229,6 +258,8 @@ class _CampaignSiblingPairs:
     revision: PresetArtifactRevision
     filters: tuple[_CampaignFilterPublication, ...]
     by_signature: dict[SafeCampaignDisplaySignature, CampaignMeasurementSelection]
+    curve_shards: tuple[tuple[SpendResponseRecord, ...], ...] = ()
+    """The bake's stored spend-response records by curve shard, each in key order (ADR-164)."""
 
     def __call__(self) -> Iterator[PresetArtifactSiblingPair]:
         for publication in self.filters:
@@ -243,9 +274,37 @@ class _CampaignSiblingPairs:
                     ),
                     (),
                 )
+        yield from self._curve_shards()
         for publication in self.filters[1:]:
             identity = PresetArtifactFilterIdentity(publication.filter_id)
             yield self._pair(identity, publication.payload_json, publication.custody_rows)
+
+    def _curve_shards(self) -> Iterator[PresetArtifactSiblingPair]:
+        """Write each curve shard of this revision; its custody rows name its entries' campaigns.
+
+        The body carries no canonical selector: entry `i` is the campaign of custody row `i`.
+        """
+        by_key = {
+            (item.campaign.value, item.marketplace.value): item
+            for item in self.by_signature.values()
+        }
+        for shard, records in enumerate(self.curve_shards):
+            rows = tuple(
+                CampaignCustodyRow(
+                    by_key[key].campaign,
+                    by_key[key].channel,
+                    by_key[key].marketplace,
+                    by_key[key].signature,
+                )
+                for key in curve_shard_keys(records)
+            )
+            yield self._pair(
+                curve_shard_identity(shard),
+                capped_preset_artifact_json(
+                    curve_shard_payload(records, shard, self.revision.value)
+                ),
+                rows,
+            )
 
     def stream(self) -> PresetArtifactSiblingStream:
         """Return the stream with its declared count."""
@@ -253,6 +312,7 @@ class _CampaignSiblingPairs:
             sum(item.segment_count + item.roster_shard_count for item in self.filters)
             + len(self.filters)
             - 1
+            + len(self.curve_shards)
         )
         return PresetArtifactSiblingStream(self, count)
 
@@ -328,6 +388,8 @@ class RetainedCampaignPresetArtifactSource:
     page: PresetArtifactPage = field(default_factory=lambda: PresetArtifactPage("campaigns"))
     channel_order: tuple[str, ...] = ()
     """Governed channel keys in taxonomy order, the order channel filters are offered in."""
+    spend_response: SpendResponsePolicy | None = None
+    """The spend-response policy when the bake fits curves (ADR-164); None bakes no block."""
 
     def __post_init__(self) -> None:
         if not self.coverage_requirements:
@@ -344,20 +406,21 @@ class RetainedCampaignPresetArtifactSource:
         windows = self._resolved_windows(variant)
         if windows is None:
             return None
-        window, prior = windows
+        window, prior, intervals = windows
         selections = self._authorized_selections(window)
         if not selections:
             return None
-        rendered = self.compiler.render_portfolio(
-            CampaignArtifactRenderInput(
-                selections=selections,
-                period=window,
-                prior_period=prior,
-                sort=CampaignPortfolioSort(CampaignPortfolioSortField.SPEND, "desc"),
-                capabilities=_baked_placeholder_capabilities(len(selections)),
-                channel_order=self.channel_order,
-            )
+        render_input = CampaignArtifactRenderInput(
+            selections=selections,
+            period=window,
+            prior_period=prior,
+            sort=CampaignPortfolioSort(CampaignPortfolioSortField.SPEND, "desc"),
+            capabilities=_baked_placeholder_capabilities(len(selections)),
+            channel_order=self.channel_order,
+            spend_response=self.spend_response,
+            coverage_intervals=intervals,
         )
+        rendered = self.compiler.render_portfolio(render_input)
         if rendered.portfolio is None:
             return None
         revision = PresetArtifactRevision.from_publication_identities(
@@ -370,10 +433,20 @@ class RetainedCampaignPresetArtifactSource:
         by_signature = {selection.signature: selection for selection in selections}
         if len(by_signature) != len(selections):
             return None
+        spend = _SpendResponsePublication.of(
+            rendered.spend_response, self.spend_response, variant, revision, render_input
+        )
         # Every channel filter is a render-only sibling of this one batch (ADR-127 decision 2):
         # All channels is the pointer's body; each other filter is a sibling the index binds.
         filters: list[_CampaignFilterPublication] = []
-        for artifact in (rendered.portfolio, *rendered.siblings):
+        for rendered_filter in (rendered.portfolio, *rendered.siblings):
+            artifact = (
+                rendered_filter
+                if spend is None
+                else replace(
+                    rendered_filter, spend_response=spend.blocks[rendered_filter.filter_id]
+                )
+            )
             publication = self._filter_publication(artifact, by_signature, revision)
             if publication is None:
                 return None
@@ -406,7 +479,12 @@ class RetainedCampaignPresetArtifactSource:
             ),
             header,
             _CampaignSiblingPairs(
-                self.page, variant, revision, tuple(filters), by_signature
+                self.page,
+                variant,
+                revision,
+                tuple(filters),
+                by_signature,
+                () if spend is None else spend.shards,
             ).stream(),
         )
 
@@ -445,8 +523,12 @@ class RetainedCampaignPresetArtifactSource:
 
     def _resolved_windows(
         self, variant: PresetArtifactVariant
-    ) -> tuple[DateRange, DateRange] | None:
-        """Resolve the declared preset window and its comparator without clocks or gap filling."""
+    ) -> tuple[DateRange, DateRange, tuple[DateRange, ...]] | None:
+        """Resolve the declared preset window, its comparator and the source's coverage.
+
+        No clock and no gap filling: the coverage intervals are the published ones, from which
+        the spend-response span is also resolved (ADR-164).
+        """
         preset_id = next(
             (
                 candidate
@@ -481,7 +563,7 @@ class RetainedCampaignPresetArtifactSource:
             window.start - timedelta(days=window.days),
             window.start - timedelta(days=1),
         )
-        return window, prior
+        return window, prior, source_coverage.bounds.intervals
 
     def _authorized_selections(self, window: DateRange) -> tuple[CampaignMeasurementSelection, ...]:
         """Browse every authorized campaign; past the memory-derived ceiling, refuse the page.
@@ -512,6 +594,66 @@ class RetainedCampaignPresetArtifactSource:
             return retained_campaign_selections(tuple(resolved.aliases), window, self.labels)
         except TypeError, ValueError:
             return ()
+
+
+@dataclass(frozen=True, slots=True)
+class _SpendResponsePublication:
+    """Each filter's served block and the curve shards of one bake revision (ADR-164)."""
+
+    blocks: dict[str, CampaignSpendResponseBlock]
+    shards: tuple[tuple[SpendResponseRecord, ...], ...]
+
+    @classmethod
+    def of(  # noqa: PLR0913, PLR0917 -- the fit, its policy and the revision it is written in
+        cls,
+        fit: SpendResponseFit | None,
+        policy: SpendResponsePolicy | None,
+        variant: PresetArtifactVariant,
+        revision: PresetArtifactRevision,
+        render_input: CampaignArtifactRenderInput,
+    ) -> _SpendResponsePublication | None:
+        """Build every filter's block from one fit; None when the bake fits no curve.
+
+        Each filter's counts and readouts cover its own campaigns' records. With no shard count
+        within the search cap the store is unavailable, and every block says so.
+        """
+        if fit is None or policy is None:
+            return None
+        subsets = filter_subsets(render_input)
+        signatures = {
+            (item.campaign.value, item.marketplace.value): item.signature
+            for item in render_input.selections
+        }
+        keys = tuple(record.evidence.key for record in fit.records)
+        count = None if fit.unavailable is not None else shard_count(keys, policy)
+        reason = fit.unavailable or (Unavailable.STORE_UNAVAILABLE if not count else None)
+        span = fit.span
+        shards: tuple[tuple[SpendResponseRecord, ...], ...] = ()
+        if reason is None and count:
+            grouped: list[list[SpendResponseRecord]] = [[] for _ in range(count)]
+            for record in fit.records:
+                grouped[shard_of(record.evidence.key, count)].append(record)
+            shards = tuple(tuple(group) for group in grouped)
+        blocks: dict[str, CampaignSpendResponseBlock] = {}
+        for filter_id, members in subsets.items():
+            estate = (
+                unavailable_estate(variant.value, reason or Unavailable.STORE_UNAVAILABLE)
+                if reason is not None or span is None
+                else estate_spend_response(
+                    EstateRequest(
+                        variant.value,
+                        span,
+                        tuple(record for record in fit.records if record.evidence.key in members),
+                        fit.freshness,
+                        fit.currency,
+                    ),
+                    policy,
+                )
+            )
+            blocks[filter_id] = served_spend_response(
+                ServedSpendResponseRequest(estate, revision.value, len(shards), signatures, policy)
+            )
+        return cls(blocks, shards)
 
 
 def _custody_rows(
@@ -592,10 +734,34 @@ def representative_bake_batch(  # noqa: PLR0913, PLR0917 -- the service, its coh
     )
 
 
-def campaign_portfolio_bake_plan_count(root: Path, days: int) -> int:
-    """Count the real portfolio bake batch of one `days` window.
+def longest_spend_response_span(policy: SpendResponsePolicy) -> SpendResponseSpan:
+    """Return the longest span the policy reads: `max_weeks` weeks ending a fixed Sunday."""
+    end = _REPRESENTATIVE_END - timedelta(days=(_REPRESENTATIVE_END.weekday() + 1) % 7)
+    return SpendResponseSpan(end - timedelta(days=7 * policy.weeks.max_weeks - 1), end)
 
-    The build-time bakeability check budgets the exact batch
+
+def representative_spend_response_batch(
+    service: CampaignArtifactMeasurementService,
+    bridge: CommerceIdentityBridge,
+    policy: SpendResponsePolicy,
+) -> PreparedMeasurementBatch:
+    """Build the real spend-response reads ``render_portfolio`` runs beside the portfolio batch.
+
+    At the longest span the policy reads, for the fictional cohort: its plans don't depend on
+    the cohort's size, and they run in the portfolio batch's one execution (ADR-164).
+    """
+    population = frozenset(
+        (item.campaign.value, item.marketplace.value) for item in _representative_selections(bridge)
+    )
+    return service.spend_response_batch(
+        longest_spend_response_span(policy), population, policy.weeks.max_weeks
+    )
+
+
+def campaign_portfolio_bake_plan_count(root: Path, days: int) -> int:
+    """Count the real portfolio bake batch of one `days` window and its spend-response reads.
+
+    The build-time bakeability check budgets the exact plans
     ``CampaignArtifactRenderer.render_portfolio`` executes, at any population.
     """
     bridge = load_commerce_identity_bridge(root)
@@ -607,7 +773,10 @@ def campaign_portfolio_bake_plan_count(root: Path, days: int) -> int:
             clock=_counter_clock,
         )
     )
-    return len(representative_bake_batch(service, bridge, days).prepared.plans)
+    policy = load_spend_response_policy(root / SPEND_RESPONSE_POLICY_PATH).policy
+    return len(representative_bake_batch(service, bridge, days).prepared.plans) + len(
+        representative_spend_response_batch(service, bridge, policy).plans
+    )
 
 
 def _representative_selections(
@@ -731,4 +900,6 @@ def retained_campaign_preset_artifact_source(  # noqa: PLR0913, PLR0917 -- compo
         channel_order=tuple(
             term.key.value for term in taxonomy.terms if isinstance(term.key, ChannelKey)
         ),
+        # Every bake fits the spend-response curves (ADR-164; reads pinned per D-5).
+        spend_response=load_spend_response_policy(root / SPEND_RESPONSE_POLICY_PATH).policy,
     )

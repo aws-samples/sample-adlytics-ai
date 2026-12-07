@@ -311,7 +311,7 @@ async function openPortfolio(page) {
 
 /** Open filled portfolio cards in turn until one dialog renders a filled deep analysis. */
 async function captureInsightDialogs(page) {
-  const openers = page.locator('.narr-row .narr-card:not(.quiet):not(.callout):not(.pending) .open-insight');
+  const openers = page.locator('.eg-grid.cards .narr-card:not(.quiet):not(.callout):not(.pending) .read-more');
   const count = await openers.count();
   if (count === 0) throw new Error('insight-dialog.png: the portfolio has no filled insight card.');
   for (let index = 0; index < count; index += 1) {
@@ -443,7 +443,7 @@ async function captureSponsoredDetail(page) {
   const count = Math.min(await rows.count(), 10);
   for (let index = 0; index < count; index += 1) {
     await openCampaignRow(page, rows.nth(index), 'campaign-detail.png');
-    const cards = page.locator('.campaign-command-center .narr-row');
+    const cards = page.locator('.campaign-command-center .eg-grid.cards');
     const filled = await cards.locator('.narr-card:not(.quiet):not(.callout):not(.pending)').count();
     const absent = await cards.locator('.narr-card.quiet, .narr-card.callout').count();
     if (filled > 0 && absent > 0) {
@@ -462,6 +462,54 @@ async function captureSponsoredDetail(page) {
   await openCampaignRow(page, rows.first(), 'campaign-detail.png');
   await shotViewport(page, 'campaign-detail.png', 'css');
   skipped.push('insight-cards.png: no campaign in the first ten rows shows a typed-absence card beside a filled one');
+}
+
+/** Open the spend response from the page header and wait for its block or the route's readout. */
+async function openSpendResponse(page) {
+  await page.getByRole('button', { name: 'Spend response', exact: true }).first().click();
+  const dialog = page.locator('.spend-response-dialog[role="dialog"]');
+  await settled(page, dialog);
+  return dialog;
+}
+
+/**
+ * Spend response (ADR-164): the Campaigns header dialog, then the first published campaign's
+ * detail dialog after an add of 100 a week for 4 weeks. A filter with no published curve fails the
+ * run, because both images would then show only withheld reasons.
+ */
+async function captureSpendResponse(page) {
+  await openPortfolio(page);
+  const estate = await openSpendResponse(page);
+  const names = estate.locator('.sr-name');
+  if (await names.count() === 0) throw new Error('spend-response-dialog.png: no published curve to show.');
+  const name = (await names.first().innerText()).trim();
+  await fitDialog(page, estate);
+  await settled(page, estate);
+  await withoutBackdrop(page, () => shotElement(page, 'spend-response-dialog.png', estate, 'css'));
+  await restoreViewport(page);
+  await closeDialog(page, estate);
+  const find = page.getByPlaceholder('Campaign name').first();
+  await find.fill(name);
+  await page.getByRole('option', { name }).first().waitFor({ timeout: 30_000 });
+  await find.press('Enter');
+  await page.getByRole('heading', { name, level: 1 }).or(page.getByRole('heading', { name, level: 2 })).first().waitFor({ timeout: 60_000 });
+  await settled(page, page.locator('main'));
+  const detail = await openSpendResponse(page);
+  await detail.getByRole('radio', { name: 'Add spend' }).check();
+  await detail.getByLabel(/Weekly amount/).fill('100');
+  await detail.getByRole('radio', { name: '4 weeks' }).check();
+  const answered = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/presentation/campaign-spend-response'
+    && response.request().method() === 'POST' && response.request().postDataJSON()?.move !== undefined, { timeout: 60_000 });
+  await detail.getByRole('button', { name: 'Project' }).click();
+  if ((await (await answered).json()).outcome !== 'simulated') throw new Error('spend-response-simulation.png: the add was not projected.');
+  await detail.locator('caption', { hasText: 'Week by week' }).waitFor({ timeout: 30_000 });
+  await settled(page, detail);
+  await detail.evaluate((node) => { node.scrollTop = 0; });
+  await fitDialog(page, detail);
+  await settled(page, detail);
+  await withoutBackdrop(page, () => shotElement(page, 'spend-response-simulation.png', detail, 'css'));
+  await restoreViewport(page);
+  await closeDialog(page, detail);
 }
 
 async function captureRetail(page) {
@@ -759,12 +807,13 @@ async function capturePortfolio(page) {
   // A no-op after the Growth check; a selected run without it docks the assistant the same way.
   await setAssistant(page, true);
   // B4 ordering check (ADR-084): a four-place ad spend tile means the deploy or the frontend
-  // publish has not landed, so the capture stops before it writes any portfolio image.
+  // publish has not landed, so the capture stops before it writes any portfolio image. Since the
+  // decision 5 amendment (2026-11-28) the tile shows whole units.
   const spendTileText = (await page.locator('.tiles').first().locator('.tile', {
     has: page.locator('.ask', { hasText: 'Open the focus view for ad spend' }),
-  }).locator('p.v').innerText()).trim();
-  if (!/^-?[\d,]+\.\d{2} [A-Z]{3}$/.test(spendTileText)) {
-    throw new Error(`campaign-portfolio.png: the ad spend tile is not a two-place amount: ${JSON.stringify(spendTileText)}.`);
+  }).locator('.v').innerText()).trim();
+  if (!/^-?[\d,]+ [A-Z]{3}$/.test(spendTileText)) {
+    throw new Error(`campaign-portfolio.png: the ad spend tile is not a whole-unit amount: ${JSON.stringify(spendTileText)}.`);
   }
   await shotViewport(page, 'campaign-portfolio.png', 'css');
   await capturePortfolioEvidence(page);
@@ -777,6 +826,7 @@ const CAPTURES = [
   { name: 'growth-check', run: captureGrowthCheck },
   { name: 'portfolio', run: capturePortfolio },
   { name: 'campaign-detail', run: captureCampaignDetail },
+  { name: 'spend-response', run: captureSpendResponse },
   { name: 'retail-health', run: captureRetail },
   { name: 'retail-product', run: captureRetailProduct },
   { name: 'products-and-ads', run: captureProductsAndAds },

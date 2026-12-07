@@ -183,10 +183,10 @@ bake_tasks:
   # The certified upper bound on the distinct requests one task's render executes (plan A5.1 I5):
   # the (bound+1)-th distinct request is refused before it starts. One entry per roster row.
   certified_plan_counts:
-    "campaigns#1d": 26
-    "campaigns#7d": 26
-    "campaigns#14d": 26
-    "campaigns#30d": 26
+    "campaigns#1d": 29
+    "campaigns#7d": 29
+    "campaigns#14d": 29
+    "campaigns#30d": 29
     "retail-health#1d": 49
     "retail-health#7d": 49
     "retail-health#14d": 49
@@ -210,10 +210,10 @@ bake_tasks:
   # bake pins is bounded by it, so pin bytes never grow with retained history. One entry per
   # roster row; `make check-bakeability` refuses a value its page's policy doesn't derive.
   source_horizon_days:
-    "campaigns#1d": 123
-    "campaigns#7d": 123
-    "campaigns#14d": 123
-    "campaigns#30d": 123
+    "campaigns#1d": 433
+    "campaigns#7d": 433
+    "campaigns#14d": 433
+    "campaigns#30d": 433
     "retail-health#1d": 106
     "retail-health#7d": 106
     "retail-health#14d": 106

@@ -102,6 +102,7 @@ from adapters.outbound.metric_dictionary import load_catalog
 from adapters.outbound.operational_companions import companion_emitter
 from adapters.outbound.preset_artifacts import PresetArtifactPersistence
 from adapters.outbound.publication_selection import PublicationSelector
+from adapters.outbound.s3.bake_reads import S3BakeReadsObjectStore
 from adapters.outbound.s3.preset_artifacts import (
     S3PresetArtifactBodyStore,
     S3PresetArtifactCustodyStore,
@@ -1580,7 +1581,12 @@ def application() -> PresetArtifactBakeApplication:
         GraphBakeRuntime,
     )
 
-    store = DynamoGraphReleaseStore(graph_table, boto3.client("dynamodb"))
+    # The pin's reads lists are content-addressed objects in the artifact bucket (ADR-164, D-5).
+    store = DynamoGraphReleaseStore(
+        graph_table,
+        boto3.client("dynamodb"),
+        bake_reads=S3BakeReadsObjectStore(settings.artifact_bucket, writes),
+    )
     sqs = boto3.client("sqs")
 
     def visibility(queue_url: str, receipt_handle: str, seconds: int) -> None:

@@ -50,6 +50,7 @@ export function asServedPortfolio(payload: Record<string, unknown>): Record<stri
     channel_view: null,
     evidence_status: complete ? completePortfolioCoverage(payload.period as { end: string; start: string }) : null,
     return_lists: complete ? { highest: [], lowest: [] } : null,
+    spend_response: null,
     ...payload,
   };
 }

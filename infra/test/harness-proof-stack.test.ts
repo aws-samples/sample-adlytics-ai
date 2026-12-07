@@ -29,7 +29,7 @@ const RECALLED_MEMORY_RULE =
   'remembered figure.';
 /** The digest of the complete canonical prompt; change it only together with the prompt. */
 const CANONICAL_PROMPT_DIGEST =
-  'sha256:3733e812b4641605d6cd4c278f7441bd28b1ac5187ac6a3b0557862bedc5c349';
+  'sha256:e96cea14f466a9d5ee6cae8293f889e2f9573831d7448eb09ed4a4a901244ae2';
 
 const template = everyTemplate().HarnessStack as Json;
 const resources = (template.Resources ?? {}) as Record<string, Json>;
@@ -326,6 +326,8 @@ describe('HarnessStack', () => {
       '@adlytics/measurement___measurement_metric_by_grain',
       '@adlytics/measurement___measurement_compare_windows',
       '@adlytics/measurement___measurement_top_n',
+      '@adlytics/measurement___measurement_campaign_spend_response',
+      '@adlytics/measurement___measurement_simulate_spend_change',
       '@adlytics/forecast___forecast_list_asins',
       '@adlytics/forecast___forecast_query_asins',
       '@adlytics/forecast___forecast_summarize_asin',

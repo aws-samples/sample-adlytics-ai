@@ -285,6 +285,51 @@
       "name": "measurement_top_n"
     },
     {
+      "description": "One campaign's stored spend-response curve from the Campaigns page: next-dollar ROAS with its 80% range, average ROAS, the weekly spend range the curve was fitted on and whether it is flattening, or why no curve is published and the next step. Figures are attributed, not incremental, and are projections.",
+      "inputSchema": {
+        "properties": {
+          "campaign": {
+            "description": "One campaign's name, as the customer sees it on the Campaigns page.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "campaign"
+        ],
+        "type": "object"
+      },
+      "name": "measurement_campaign_spend_response"
+    },
+    {
+      "description": "Project the attributed-sales change of a change in delivered weekly spend from one campaign's stored curve, within the weekly spend it was fitted on: from_campaign alone is a cut, to_campaign alone an add, both a move between two campaigns, each campaign on its own line with the net spend change. Returns each week and the horizon total with 80% ranges, or the reason nothing is projected.",
+      "inputSchema": {
+        "properties": {
+          "from_campaign": {
+            "description": "The campaign's name, as the customer sees it, that spend comes from.",
+            "type": "string"
+          },
+          "horizon_weeks": {
+            "description": "How many weeks to project: 4 or 8.",
+            "type": "integer"
+          },
+          "to_campaign": {
+            "description": "The campaign's name, as the customer sees it, that spend goes to.",
+            "type": "string"
+          },
+          "weekly_amount": {
+            "description": "The change in delivered spend per week, a positive amount in the campaign's currency with at most two decimals, such as '250' or '99.50'.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "weekly_amount",
+          "horizon_weeks"
+        ],
+        "type": "object"
+      },
+      "name": "measurement_simulate_spend_change"
+    },
+    {
       "description": "Published weekly demand forecasts and their accuracy, by exact ASIN: list the products in the current forecast, top first by forecast demand, with each product's stored 4-, 8- and 13-week forecast totals for one target, how many products match and how many pages that is, or find one product by its exact ASIN. Returns at most one page; ask about any other product by its ASIN.",
       "inputSchema": {
         "properties": {

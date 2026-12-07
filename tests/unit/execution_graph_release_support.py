@@ -59,9 +59,32 @@ WINDOW = (
 )
 
 
+@dataclass
+class FakeBakeReads:
+    """The `bake-reads/` objects of the fake artifact bucket: create once, read back (D-5)."""
+
+    objects: dict[str, bytes]
+    puts: list[str] = field(default_factory=list[str])
+
+    def put(self, key: str, body: bytes) -> None:
+        """Create the key once; an existing key must hold the same bytes."""
+        self.puts.append(key)
+        existing = self.objects.setdefault(key, body)
+        if existing != body:
+            raise AssertionError(f"{key} already holds other bytes")
+
+    def get(self, key: str) -> bytes | None:
+        """Return the object, or None when it doesn't exist."""
+        return self.objects.get(key)
+
+
 def release_store(fake: FakeDynamo) -> DynamoGraphReleaseStore:
-    """Return the real release adapter over the fake table."""
-    return DynamoGraphReleaseStore(TABLE, fake)  # type: ignore[arg-type]
+    """Return the real release adapter over the fake table and its fake reads objects."""
+    return DynamoGraphReleaseStore(
+        TABLE,
+        fake,  # type: ignore[arg-type]
+        bake_reads=FakeBakeReads(fake.bake_reads),
+    )
 
 
 @dataclass

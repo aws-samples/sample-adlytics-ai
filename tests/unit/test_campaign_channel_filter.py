@@ -88,6 +88,7 @@ from domain.presentation.preset_artifacts import (
     index_shard_descriptors,
     split_parent_custody,
 )
+from domain.saturation.policy import SpendResponsePolicy
 from domain.semantics.analytical_resolution import (
     AuthorizedAnalyticalScope,
     EffectiveLabel,
@@ -142,6 +143,7 @@ def _alias(campaign: FictionalCampaign) -> EntityAlias:
 def _bake(
     compiler: FilterCompiler | None = None,
     estate: tuple[FictionalCampaign, ...] = ESTATE,
+    spend_response: SpendResponsePolicy | None = None,
 ) -> PresetArtifactPublicationRequest:
     source = RetainedCampaignPresetArtifactSource(
         coverage=Coverage(),
@@ -163,6 +165,7 @@ def _bake(
         clock=lambda: __import__("datetime").datetime(2026, 8, 22, 12),
         labels=LABELS,
         channel_order=CHANNEL_ORDER,
+        spend_response=spend_response,
     )
     request = source.publication_for(VARIANT)
     assert isinstance(request, PresetArtifactPublicationRequest)
@@ -712,7 +715,7 @@ def test_a_format_10_body_is_refused_and_the_format_11_body_serves(
 def test_a_format_13_body_is_the_pages_absence_and_never_a_500(
     presentation_module: _PresentationModule,  # noqa: F811
 ) -> None:
-    """After the format-14 deploy, a retained body without return lists is unpublished.
+    """After the format-15 deploy, a retained format-13 body (no return lists) is unpublished.
 
     The parent serves the designed window absence with the preset marked unavailable, a
     dialog over it is the domain refusal, and any other drift stays the malformed refusal.
@@ -738,12 +741,13 @@ def test_a_format_13_body_is_the_pages_absence_and_never_a_500(
             ),
         )
 
-    # Paired positive control: the format-14 body serves its parent with both lists.
+    # Paired positive control: the format-15 body serves its parent with both lists.
     page = cast("dict[str, Any]", _body(serve(body))["page"])
     lists = campaign_portfolio_artifact_from_payload(page["artifact"]).return_lists
     assert lists is not None and lists.highest and len(lists.highest) == len(lists.lowest)
     earlier = cast("dict[str, Any]", json.loads(body.payload_json))
     del earlier["return_lists"]
+    del earlier["spend_response"]
     earlier_body = replace(body, payload_json=canonical_preset_artifact_json(earlier))
     response = serve(earlier_body)
     assert response["statusCode"] == 200

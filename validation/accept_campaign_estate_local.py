@@ -46,6 +46,7 @@ from domain.presentation.campaign_custody import (
 from domain.presentation.campaign_portfolio import (
     CAMPAIGN_PORTFOLIO_MAX_ROWS,
     CAMPAIGN_ROSTER_ORDERING,
+    CAMPAIGN_SPEND_RESPONSE_ORDERING,
     DSP_CHANNEL_KEY,
     CampaignPortfolioRow,
     CampaignPortfolioSort,
@@ -215,9 +216,7 @@ def _stage(request: PresetArtifactPublicationRequest) -> _Staged:
                 f"{identity.path}.json"
             ],
         )
-        descriptors.update(
-            (item.identity, item) for item in index_shard_descriptors(shard, entry)
-        )
+        descriptors.update((item.identity, item) for item in index_shard_descriptors(shard, entry))
     siblings = (len(objects) - len(index) - 2) // 2
     if staged.pairs != siblings + len(index) + 1:
         raise RuntimeError("the stage's write chains disagree with the objects it wrote.")
@@ -389,9 +388,7 @@ def _attest_request(
             if campaign_custody_manifest_from_payload(json.loads(private.payload_json)).rows:
                 raise RuntimeError("a roster shard's custody names a canonical row.")
             continue
-        segment = campaign_portfolio_segment_from_payload(
-            json.loads(public.payload_json), parent
-        )
+        segment = campaign_portfolio_segment_from_payload(json.loads(public.payload_json), parent)
         custody = campaign_custody_manifest_from_payload(json.loads(private.payload_json))
         if (
             segment.pagination is None
@@ -500,9 +497,7 @@ def run(root: Path) -> CampaignEstateAcceptanceResult:
     template, _, compiler, _ = source_factory(population=len(campaigns))
     source = replace(
         cast("RetainedCampaignPresetArtifactSource", template),
-        coverage=fixture.Coverage(
-            (DateRange(date(2026, 6, 1), date(2026, 8, 21)),)
-        ),
+        coverage=fixture.Coverage((DateRange(date(2026, 6, 1), date(2026, 8, 21)),)),
         catalog=cast(
             "AnalyticalEntityCatalogPort",
             _BulkCatalog(EntityCatalogBrowseResult(_governed_aliases(campaigns))),
@@ -550,6 +545,10 @@ def run(root: Path) -> CampaignEstateAcceptanceResult:
 
 FILTER_ESTATE_CAMPAIGNS = 10_000
 """The seven-sibling estate's size: the sizing table's 10,000-campaign row (ADR-152)."""
+SPEND_RESPONSE_FIT_MAX_MS = 60_000
+"""The local bound on one variant's spend-response fit of 10,000 campaigns (ADR-164)."""
+_SPEND_RESPONSE_COVERAGE = DateRange(date(2025, 7, 1), date(2026, 8, 21))
+"""Ends with the estate's window: the span is the 52 settled weeks to Jul 19, 2026."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -566,11 +565,17 @@ class CampaignFilterEstateResult:
     render_ms: int
     peak_traced_bytes: int
     modelled_bytes: int
+    fit_ms: int
+    curve_shards: int
+    published_curves: int
 
     def payload(self) -> dict[str, object]:
         """Project the stable raw evidence document."""
         return {
             "campaign_count": self.campaign_count,
+            "curve_shards": self.curve_shards,
+            "fit_ms": self.fit_ms,
+            "published_curves": self.published_curves,
             "expected_object_count": self.expected_object_count,
             "filter_count": self.filter_count,
             "maximum_body_bytes": self.maximum_body_bytes,
@@ -588,18 +593,35 @@ def run_filter_estate(
 ) -> CampaignFilterEstateResult:
     """Bake the 30d preset of a `campaigns`-campaign estate over five channels, seven siblings.
 
-    The real source and the real renderer, whose 26 reads fold into one compact record per
-    campaign over the unit tier's fictional estate port; nothing is persisted. Render time is
-    measured untraced, then peak Python allocation is traced over a second identical bake and
-    held under the memory model's `resident(campaigns#30d)` at this population.
+    The real source and the real renderer, whose 26 portfolio reads fold into one compact
+    record per campaign and whose 3 spend-response reads into 52 week sums per campaign, over the
+    unit tier's fictional estate port; every campaign has a saturating weekly history, so every
+    one reaches the bootstrap (ADR-164). Nothing is persisted. Render time is measured untraced,
+    then peak Python allocation is traced over a second identical bake and held under the
+    memory model's `resident(campaigns#30d)` at this population. The fit alone is timed on the
+    same 10,000 series against `SPEND_RESPONSE_FIT_MAX_MS`.
     """
     import tracemalloc
 
     from adapters.jobs.preset_artifact_publisher import bakeability
 
+    from domain.saturation.fit import fit_estate
+    from domain.saturation.store import StoredCurve, shard_count
+    from domain.saturation.weekly import SpendResponseSpan
+
     fixture = _publisher_fixture(root)
     support = importlib.import_module("campaign_estate_support")
+    saturating = importlib.import_module("saturation_support")
     selections = support.estate(campaigns)
+    policy = bakeability.spend_response_policy(root)
+    span = SpendResponseSpan(date(2025, 7, 21), date(2026, 7, 19))
+    weekly = {
+        (item.campaign.value, item.marketplace.value): replace(
+            saturating.stepped_series(b=0.6, campaign=item.campaign.value, seed=index, span=span),
+            marketplace=item.marketplace.value,
+        )
+        for index, item in enumerate(selections)
+    }
     aliases = tuple(
         EntityAlias(
             kind=EntityKind.CAMPAIGN,
@@ -629,17 +651,25 @@ def run_filter_estate(
     def bake() -> PresetArtifactPublicationRequest | None:
         source = replace(
             cast("RetainedCampaignPresetArtifactSource", template),
-            coverage=fixture.Coverage((DateRange(date(2026, 6, 1), date(2026, 8, 21)),)),
+            coverage=fixture.Coverage((_SPEND_RESPONSE_COVERAGE,)),
             catalog=cast(
                 "AnalyticalEntityCatalogPort",
                 _BulkCatalog(EntityCatalogBrowseResult(aliases)),
             ),
-            compiler=support.renderer(support.EstateQueries(selections)),
+            compiler=support.renderer(support.EstateQueries(selections, weekly=weekly)),
             labels=labels,
             channel_order=support.CHANNEL_ORDER,
+            spend_response=policy,
         )
         return source.publication_for(PresetArtifactVariant("30d"))
 
+    started = monotonic()
+    fitted = fit_estate(tuple(weekly.values()), policy)
+    fit_ms = int((monotonic() - started) * 1_000)
+    if fit_ms > SPEND_RESPONSE_FIT_MAX_MS:
+        raise RuntimeError(
+            f"the spend-response fit took {fit_ms} ms, over {SPEND_RESPONSE_FIT_MAX_MS}."
+        )
     started = monotonic()
     request = bake()
     render_ms = int((monotonic() - started) * 1_000)
@@ -670,9 +700,13 @@ def run_filter_estate(
     # filter's own parent body, so a filter of S segments has S x orderings - 1 segment siblings.
     pairs: dict[str, int] = dict.fromkeys(offered, 0)
     roster_shards: dict[str, int] = dict.fromkeys(offered, 0)
+    curve_shards = 0
     for body, _ in request.siblings:
         identity = cast("Any", body.identity)
         filter_id = identity.filter_id
+        if getattr(identity, "ordering", None) == CAMPAIGN_SPEND_RESPONSE_ORDERING:
+            curve_shards += 1
+            continue
         if not hasattr(identity, "ordering"):
             sibling = campaign_portfolio_artifact_from_payload(json.loads(body.payload_json))
             if sibling.channel_filter is None or sibling.channel_filter.selected != filter_id:
@@ -696,6 +730,12 @@ def run_filter_estate(
     }
     if segments != expected_segments:
         raise RuntimeError(f"segments by filter {segments} differ from {expected_segments}.")
+    published = sum(isinstance(item, StoredCurve) for item in fitted)
+    block = cast("dict[str, Any]", json.loads(request.body.payload_json)["spend_response"])
+    if block["status"] != "available" or block["published_count"] != published or not published:
+        raise RuntimeError("the estate's spend-response block doesn't state the fitted curves.")
+    if curve_shards != shard_count(tuple(weekly), policy):
+        raise RuntimeError("the bake wrote another number of curve shards than the search finds.")
     certificate = dict(bakeability.roster_certificates(root))["campaigns#30d"]
     modelled = bakeability.resident(
         certificate, "campaigns#30d", ceiling=campaigns, axes=bakeability.fixed_axes(root)
@@ -711,13 +751,16 @@ def run_filter_estate(
         segments_by_filter=segments,
         object_count=len(objects),
         expected_object_count=bakeability.campaign_bake_object_count(
-            tuple(expected_population.values())
+            tuple(expected_population.values()), curve_shards
         ),
         total_bytes=sum(sizes),
         maximum_body_bytes=max(sizes),
         render_ms=render_ms,
         peak_traced_bytes=peak,
         modelled_bytes=modelled,
+        fit_ms=fit_ms,
+        curve_shards=curve_shards,
+        published_curves=published,
     )
 
 
@@ -735,7 +778,9 @@ def main() -> int:
     result = run(root)
     filters = run_filter_estate(root)
     if filters.object_count != filters.expected_object_count:
-        raise RuntimeError("the seven-sibling bake writes a different object count than the gate counts.")
+        raise RuntimeError(
+            "the seven-sibling bake writes a different object count than the gate counts."
+        )
     payload = {**result.payload(), "filter_estate": filters.payload()}
     output = evidence_dir / "result.json"
     output.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")

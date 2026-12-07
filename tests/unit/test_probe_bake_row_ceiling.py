@@ -192,8 +192,8 @@ def test_p1_measures_every_term_through_the_real_path(monkeypatch: pytest.Monkey
 
 
 def test_the_derivation_takes_the_largest_candidate_that_fits_every_row() -> None:
-    small = bakeability.BakeMemoryTerms(1, 1, 1, 1, 1, "fictional")
-    large = bakeability.BakeMemoryTerms(10_000, 10_000, 1, 10_000, 1, "fictional")
+    small = bakeability.BakeMemoryTerms(1, 1, 1, 1, 1, 1, 1, "fictional")
+    large = bakeability.BakeMemoryTerms(10_000, 10_000, 1, 10_000, 1, 1, 1, "fictional")
     assert probe.derive(small, 1_024)["derived"] == 50_000
     derived = probe.derive(large, 1_024)
     assert derived["derived"] is None

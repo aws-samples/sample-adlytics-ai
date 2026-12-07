@@ -1,0 +1,4287 @@
+{
+  "add": {
+    "change": {
+      "currency": "USD",
+      "direction": "add",
+      "horizon_total": {
+        "not_projected": {
+          "display": "0.00",
+          "value": "0.0"
+        },
+        "sales_change": {
+          "p10": {
+            "display": "-5.54",
+            "value": "-5.54"
+          },
+          "p50": {
+            "display": "22.22",
+            "value": "22.22"
+          },
+          "p90": {
+            "display": "52.03",
+            "value": "52.03"
+          }
+        },
+        "spend_change": {
+          "display": "200.00",
+          "value": "200.0"
+        }
+      },
+      "horizon_weeks": 4,
+      "new_spend": {
+        "display": "845.54",
+        "value": "845.54"
+      },
+      "not_projected": {
+        "display": "0.00",
+        "value": "0.0"
+      },
+      "reference_spend": {
+        "display": "795.54",
+        "value": "795.54"
+      },
+      "roas_current": {
+        "p10": {
+          "display": null,
+          "value": "0.2083"
+        },
+        "p50": {
+          "display": null,
+          "value": "0.20992"
+        },
+        "p90": {
+          "display": null,
+          "value": "0.21153"
+        }
+      },
+      "roas_new": {
+        "p10": {
+          "display": null,
+          "value": "0.20307"
+        },
+        "p50": {
+          "display": null,
+          "value": "0.20465"
+        },
+        "p90": {
+          "display": null,
+          "value": "0.20617"
+        }
+      },
+      "spend_change": {
+        "display": "50.00",
+        "value": "50.0"
+      },
+      "weeks": [
+        {
+          "not_projected": {
+            "display": "0.00",
+            "value": "0.0"
+          },
+          "sales_change": {
+            "p10": {
+              "display": "-10.39",
+              "value": "-10.39"
+            },
+            "p50": {
+              "display": "4.82",
+              "value": "4.82"
+            },
+            "p90": {
+              "display": "18.78",
+              "value": "18.78"
+            }
+          },
+          "spend_change": {
+            "display": "50.00",
+            "value": "50.0"
+          },
+          "week_index": 1
+        },
+        {
+          "not_projected": {
+            "display": "0.00",
+            "value": "0.0"
+          },
+          "sales_change": {
+            "p10": {
+              "display": "-10.39",
+              "value": "-10.39"
+            },
+            "p50": {
+              "display": "4.82",
+              "value": "4.82"
+            },
+            "p90": {
+              "display": "18.78",
+              "value": "18.78"
+            }
+          },
+          "spend_change": {
+            "display": "50.00",
+            "value": "50.0"
+          },
+          "week_index": 2
+        },
+        {
+          "not_projected": {
+            "display": "0.00",
+            "value": "0.0"
+          },
+          "sales_change": {
+            "p10": {
+              "display": "-10.39",
+              "value": "-10.39"
+            },
+            "p50": {
+              "display": "4.82",
+              "value": "4.82"
+            },
+            "p90": {
+              "display": "18.78",
+              "value": "18.78"
+            }
+          },
+          "spend_change": {
+            "display": "50.00",
+            "value": "50.0"
+          },
+          "week_index": 3
+        },
+        {
+          "not_projected": {
+            "display": "0.00",
+            "value": "0.0"
+          },
+          "sales_change": {
+            "p10": {
+              "display": "-10.39",
+              "value": "-10.39"
+            },
+            "p50": {
+              "display": "4.82",
+              "value": "4.82"
+            },
+            "p90": {
+              "display": "18.78",
+              "value": "18.78"
+            }
+          },
+          "spend_change": {
+            "display": "50.00",
+            "value": "50.0"
+          },
+          "week_index": 4
+        }
+      ]
+    },
+    "fitted_span": {
+      "end": "2026-07-19",
+      "start": "2025-07-21"
+    },
+    "freshness": null,
+    "kind": "campaign_spend_response",
+    "labels": [
+      {
+        "name": "attributed",
+        "text": "Attributed, not incremental"
+      },
+      {
+        "name": "projection",
+        "text": "Projection"
+      },
+      {
+        "name": "simulation_range",
+        "text": "80% range for the change against weeks at current spend, including normal week-to-week swings; checked on held-out weeks"
+      },
+      {
+        "name": "no_carryover",
+        "text": "No carryover between weeks is modelled, so each week shows the same projection"
+      },
+      {
+        "name": "non_additive",
+        "text": "Weekly ranges don't add up to the horizon total's range"
+      },
+      {
+        "name": "below_range_cut",
+        "text": "Cuts below the lowest fitted week aren't projected"
+      },
+      {
+        "name": "roas_modelled",
+        "text": "Modelled ROAS at weekly spend (projection)"
+      }
+    ],
+    "move": null,
+    "outcome": "simulated",
+    "readout": {
+      "average_roas": {
+        "display": null,
+        "value": "0.19181"
+      },
+      "first_usable_start": "2025-07-21",
+      "fitted_range_label": "Fitted on weekly spend of 588.48 USD\u20131,527.52 USD, 52 usable weeks of 52 settled weeks, 21 Jul 2025\u201319 Jul 2026",
+      "fitted_spend_max": {
+        "display": "1527.52",
+        "value": "1527.52"
+      },
+      "fitted_spend_min": {
+        "display": "588.48",
+        "value": "588.48"
+      },
+      "last_usable_end": "2026-07-19",
+      "next_dollar_roas": {
+        "p10": {
+          "display": null,
+          "value": "0.11817"
+        },
+        "p50": {
+          "display": null,
+          "value": "0.12302"
+        },
+        "p90": {
+          "display": null,
+          "value": "0.12787"
+        }
+      },
+      "reference_spend": {
+        "display": "795.54",
+        "value": "795.54"
+      },
+      "settled_weeks": 52,
+      "signature": {
+        "channel": "Amazon DSP",
+        "effective_name": "Fictional DSP Retargeting",
+        "effective_name_status": "available",
+        "effective_name_valid_from": "2026-01-01",
+        "effective_name_valid_to": null,
+        "marketplace": "United States",
+        "platform": "Amazon Ads"
+      },
+      "state": "flattening",
+      "usable_weeks": 52
+    },
+    "refusal": null,
+    "session_id": "conversation-session"
+  },
+  "cut": {
+    "change": {
+      "currency": "USD",
+      "direction": "cut",
+      "horizon_total": {
+        "not_projected": {
+          "display": "798343.52",
+          "value": "798343.52"
+        },
+        "sales_change": {
+          "p10": {
+            "display": "-252.04",
+            "value": "-252.04"
+          },
+          "p50": {
+            "display": "-220.13",
+            "value": "-220.13"
+          },
+          "p90": {
+            "display": "-188.61",
+            "value": "-188.61"
+          }
+        },
+        "spend_change": {
+          "display": "-1656.48",
+          "value": "-1656.48"
+        }
+      },
+      "horizon_weeks": 8,
+      "new_spend": {
+        "display": "588.48",
+        "value": "588.48"
+      },
+      "not_projected": {
+        "display": "99792.94",
+        "value": "99792.94"
+      },
+      "reference_spend": {
+        "display": "795.54",
+        "value": "795.54"
+      },
+      "roas_current": {
+        "p10": {
+          "display": null,
+          "value": "0.2083"
+        },
+        "p50": {
+          "display": null,
+          "value": "0.20992"
+        },
+        "p90": {
+          "display": null,
+          "value": "0.21153"
+        }
+      },
+      "roas_new": {
+        "p10": {
+          "display": null,
+          "value": "0.23485"
+        },
+        "p50": {
+          "display": null,
+          "value": "0.23807"
+        },
+        "p90": {
+          "display": null,
+          "value": "0.24055"
+        }
+      },
+      "spend_change": {
+        "display": "-207.06",
+        "value": "-207.06"
+      },
+      "weeks": [
+        {
+          "not_projected": {
+            "display": "99792.94",
+            "value": "99792.94"
+          },
+          "sales_change": {
+            "p10": {
+              "display": "-42.38",
+              "value": "-42.38"
+            },
+            "p50": {
+              "display": "-28.32",
+              "value": "-28.32"
+            },
+            "p90": {
+              "display": "-15.41",
+              "value": "-15.41"
+            }
+          },
+          "spend_change": {
+            "display": "-207.06",
+            "value": "-207.06"
+          },
+          "week_index": 1
+        },
+        {
+          "not_projected": {
+            "display": "99792.94",
+            "value": "99792.94"
+          },
+          "sales_change": {
+            "p10": {
+              "display": "-42.38",
+              "value": "-42.38"
+            },
+            "p50": {
+              "display": "-28.32",
+              "value": "-28.32"
+            },
+            "p90": {
+              "display": "-15.41",
+              "value": "-15.41"
+            }
+          },
+          "spend_change": {
+            "display": "-207.06",
+            "value": "-207.06"
+          },
+          "week_index": 2
+        },
+        {
+          "not_projected": {
+            "display": "99792.94",
+            "value": "99792.94"
+          },
+          "sales_change": {
+            "p10": {
+              "display": "-42.38",
+              "value": "-42.38"
+            },
+            "p50": {
+              "display": "-28.32",
+              "value": "-28.32"
+            },
+            "p90": {
+              "display": "-15.41",
+              "value": "-15.41"
+            }
+          },
+          "spend_change": {
+            "display": "-207.06",
+            "value": "-207.06"
+          },
+          "week_index": 3
+        },
+        {
+          "not_projected": {
+            "display": "99792.94",
+            "value": "99792.94"
+          },
+          "sales_change": {
+            "p10": {
+              "display": "-42.38",
+              "value": "-42.38"
+            },
+            "p50": {
+              "display": "-28.32",
+              "value": "-28.32"
+            },
+            "p90": {
+              "display": "-15.41",
+              "value": "-15.41"
+            }
+          },
+          "spend_change": {
+            "display": "-207.06",
+            "value": "-207.06"
+          },
+          "week_index": 4
+        },
+        {
+          "not_projected": {
+            "display": "99792.94",
+            "value": "99792.94"
+          },
+          "sales_change": {
+            "p10": {
+              "display": "-42.38",
+              "value": "-42.38"
+            },
+            "p50": {
+              "display": "-28.32",
+              "value": "-28.32"
+            },
+            "p90": {
+              "display": "-15.41",
+              "value": "-15.41"
+            }
+          },
+          "spend_change": {
+            "display": "-207.06",
+            "value": "-207.06"
+          },
+          "week_index": 5
+        },
+        {
+          "not_projected": {
+            "display": "99792.94",
+            "value": "99792.94"
+          },
+          "sales_change": {
+            "p10": {
+              "display": "-42.38",
+              "value": "-42.38"
+            },
+            "p50": {
+              "display": "-28.32",
+              "value": "-28.32"
+            },
+            "p90": {
+              "display": "-15.41",
+              "value": "-15.41"
+            }
+          },
+          "spend_change": {
+            "display": "-207.06",
+            "value": "-207.06"
+          },
+          "week_index": 6
+        },
+        {
+          "not_projected": {
+            "display": "99792.94",
+            "value": "99792.94"
+          },
+          "sales_change": {
+            "p10": {
+              "display": "-42.38",
+              "value": "-42.38"
+            },
+            "p50": {
+              "display": "-28.32",
+              "value": "-28.32"
+            },
+            "p90": {
+              "display": "-15.41",
+              "value": "-15.41"
+            }
+          },
+          "spend_change": {
+            "display": "-207.06",
+            "value": "-207.06"
+          },
+          "week_index": 7
+        },
+        {
+          "not_projected": {
+            "display": "99792.94",
+            "value": "99792.94"
+          },
+          "sales_change": {
+            "p10": {
+              "display": "-42.38",
+              "value": "-42.38"
+            },
+            "p50": {
+              "display": "-28.32",
+              "value": "-28.32"
+            },
+            "p90": {
+              "display": "-15.41",
+              "value": "-15.41"
+            }
+          },
+          "spend_change": {
+            "display": "-207.06",
+            "value": "-207.06"
+          },
+          "week_index": 8
+        }
+      ]
+    },
+    "fitted_span": {
+      "end": "2026-07-19",
+      "start": "2025-07-21"
+    },
+    "freshness": null,
+    "kind": "campaign_spend_response",
+    "labels": [
+      {
+        "name": "attributed",
+        "text": "Attributed, not incremental"
+      },
+      {
+        "name": "projection",
+        "text": "Projection"
+      },
+      {
+        "name": "simulation_range",
+        "text": "80% range for the change against weeks at current spend, including normal week-to-week swings; checked on held-out weeks"
+      },
+      {
+        "name": "no_carryover",
+        "text": "No carryover between weeks is modelled, so each week shows the same projection"
+      },
+      {
+        "name": "non_additive",
+        "text": "Weekly ranges don't add up to the horizon total's range"
+      },
+      {
+        "name": "below_range_cut",
+        "text": "Cuts below the lowest fitted week aren't projected"
+      },
+      {
+        "name": "roas_modelled",
+        "text": "Modelled ROAS at weekly spend (projection)"
+      }
+    ],
+    "move": null,
+    "outcome": "simulated",
+    "readout": {
+      "average_roas": {
+        "display": null,
+        "value": "0.19181"
+      },
+      "first_usable_start": "2025-07-21",
+      "fitted_range_label": "Fitted on weekly spend of 588.48 USD\u20131,527.52 USD, 52 usable weeks of 52 settled weeks, 21 Jul 2025\u201319 Jul 2026",
+      "fitted_spend_max": {
+        "display": "1527.52",
+        "value": "1527.52"
+      },
+      "fitted_spend_min": {
+        "display": "588.48",
+        "value": "588.48"
+      },
+      "last_usable_end": "2026-07-19",
+      "next_dollar_roas": {
+        "p10": {
+          "display": null,
+          "value": "0.11817"
+        },
+        "p50": {
+          "display": null,
+          "value": "0.12302"
+        },
+        "p90": {
+          "display": null,
+          "value": "0.12787"
+        }
+      },
+      "reference_spend": {
+        "display": "795.54",
+        "value": "795.54"
+      },
+      "settled_weeks": 52,
+      "signature": {
+        "channel": "Amazon DSP",
+        "effective_name": "Fictional DSP Retargeting",
+        "effective_name_status": "available",
+        "effective_name_valid_from": "2026-01-01",
+        "effective_name_valid_to": null,
+        "marketplace": "United States",
+        "platform": "Amazon Ads"
+      },
+      "state": "flattening",
+      "usable_weeks": 52
+    },
+    "refusal": null,
+    "session_id": "conversation-session"
+  },
+  "move": {
+    "change": null,
+    "fitted_span": {
+      "end": "2026-07-19",
+      "start": "2025-07-21"
+    },
+    "freshness": null,
+    "kind": "campaign_spend_response",
+    "labels": [
+      {
+        "name": "attributed",
+        "text": "Attributed, not incremental"
+      },
+      {
+        "name": "projection",
+        "text": "Projection"
+      },
+      {
+        "name": "simulation_range",
+        "text": "80% range for the change against weeks at current spend, including normal week-to-week swings; checked on held-out weeks"
+      },
+      {
+        "name": "no_carryover",
+        "text": "No carryover between weeks is modelled, so each week shows the same projection"
+      },
+      {
+        "name": "non_additive",
+        "text": "Weekly ranges don't add up to the horizon total's range"
+      },
+      {
+        "name": "below_range_cut",
+        "text": "Cuts below the lowest fitted week aren't projected"
+      },
+      {
+        "name": "roas_modelled",
+        "text": "Modelled ROAS at weekly spend (projection)"
+      },
+      {
+        "name": "disjoint_products",
+        "text": "These two campaigns had no attributed products in common in the fitted weeks, directly or through other campaigns"
+      },
+      {
+        "name": "separate_lines",
+        "text": "Each campaign's change is on its own line; attributed sales aren't added across the two campaigns"
+      }
+    ],
+    "move": {
+      "currency": "USD",
+      "horizon_net_spend_change": {
+        "display": "0.00",
+        "value": "0.0"
+      },
+      "horizon_not_projected": {
+        "display": "0.00",
+        "value": "0.0"
+      },
+      "horizon_weeks": 8,
+      "lines": [
+        {
+          "change": {
+            "currency": "USD",
+            "direction": "cut",
+            "horizon_total": {
+              "not_projected": {
+                "display": "0.00",
+                "value": "0.0"
+              },
+              "sales_change": {
+                "p10": {
+                  "display": "-64.34",
+                  "value": "-64.34"
+                },
+                "p50": {
+                  "display": "-29.21",
+                  "value": "-29.21"
+                },
+                "p90": {
+                  "display": "4.97",
+                  "value": "4.97"
+                }
+              },
+              "spend_change": {
+                "display": "-204.00",
+                "value": "-204.0"
+              }
+            },
+            "horizon_weeks": 8,
+            "new_spend": {
+              "display": "770.04",
+              "value": "770.04"
+            },
+            "not_projected": {
+              "display": "0.00",
+              "value": "0.0"
+            },
+            "reference_spend": {
+              "display": "795.54",
+              "value": "795.54"
+            },
+            "roas_current": {
+              "p10": {
+                "display": null,
+                "value": "0.2083"
+              },
+              "p50": {
+                "display": null,
+                "value": "0.20992"
+              },
+              "p90": {
+                "display": null,
+                "value": "0.21153"
+              }
+            },
+            "roas_new": {
+              "p10": {
+                "display": null,
+                "value": "0.21108"
+              },
+              "p50": {
+                "display": null,
+                "value": "0.2128"
+              },
+              "p90": {
+                "display": null,
+                "value": "0.21445"
+              }
+            },
+            "spend_change": {
+              "display": "-25.50",
+              "value": "-25.5"
+            },
+            "weeks": [
+              {
+                "not_projected": {
+                  "display": "0.00",
+                  "value": "0.0"
+                },
+                "sales_change": {
+                  "p10": {
+                    "display": "-19.20",
+                    "value": "-19.2"
+                  },
+                  "p50": {
+                    "display": "-4.73",
+                    "value": "-4.73"
+                  },
+                  "p90": {
+                    "display": "9.20",
+                    "value": "9.2"
+                  }
+                },
+                "spend_change": {
+                  "display": "-25.50",
+                  "value": "-25.5"
+                },
+                "week_index": 1
+              },
+              {
+                "not_projected": {
+                  "display": "0.00",
+                  "value": "0.0"
+                },
+                "sales_change": {
+                  "p10": {
+                    "display": "-19.20",
+                    "value": "-19.2"
+                  },
+                  "p50": {
+                    "display": "-4.73",
+                    "value": "-4.73"
+                  },
+                  "p90": {
+                    "display": "9.20",
+                    "value": "9.2"
+                  }
+                },
+                "spend_change": {
+                  "display": "-25.50",
+                  "value": "-25.5"
+                },
+                "week_index": 2
+              },
+              {
+                "not_projected": {
+                  "display": "0.00",
+                  "value": "0.0"
+                },
+                "sales_change": {
+                  "p10": {
+                    "display": "-19.20",
+                    "value": "-19.2"
+                  },
+                  "p50": {
+                    "display": "-4.73",
+                    "value": "-4.73"
+                  },
+                  "p90": {
+                    "display": "9.20",
+                    "value": "9.2"
+                  }
+                },
+                "spend_change": {
+                  "display": "-25.50",
+                  "value": "-25.5"
+                },
+                "week_index": 3
+              },
+              {
+                "not_projected": {
+                  "display": "0.00",
+                  "value": "0.0"
+                },
+                "sales_change": {
+                  "p10": {
+                    "display": "-19.20",
+                    "value": "-19.2"
+                  },
+                  "p50": {
+                    "display": "-4.73",
+                    "value": "-4.73"
+                  },
+                  "p90": {
+                    "display": "9.20",
+                    "value": "9.2"
+                  }
+                },
+                "spend_change": {
+                  "display": "-25.50",
+                  "value": "-25.5"
+                },
+                "week_index": 4
+              },
+              {
+                "not_projected": {
+                  "display": "0.00",
+                  "value": "0.0"
+                },
+                "sales_change": {
+                  "p10": {
+                    "display": "-19.20",
+                    "value": "-19.2"
+                  },
+                  "p50": {
+                    "display": "-4.73",
+                    "value": "-4.73"
+                  },
+                  "p90": {
+                    "display": "9.20",
+                    "value": "9.2"
+                  }
+                },
+                "spend_change": {
+                  "display": "-25.50",
+                  "value": "-25.5"
+                },
+                "week_index": 5
+              },
+              {
+                "not_projected": {
+                  "display": "0.00",
+                  "value": "0.0"
+                },
+                "sales_change": {
+                  "p10": {
+                    "display": "-19.20",
+                    "value": "-19.2"
+                  },
+                  "p50": {
+                    "display": "-4.73",
+                    "value": "-4.73"
+                  },
+                  "p90": {
+                    "display": "9.20",
+                    "value": "9.2"
+                  }
+                },
+                "spend_change": {
+                  "display": "-25.50",
+                  "value": "-25.5"
+                },
+                "week_index": 6
+              },
+              {
+                "not_projected": {
+                  "display": "0.00",
+                  "value": "0.0"
+                },
+                "sales_change": {
+                  "p10": {
+                    "display": "-19.20",
+                    "value": "-19.2"
+                  },
+                  "p50": {
+                    "display": "-4.73",
+                    "value": "-4.73"
+                  },
+                  "p90": {
+                    "display": "9.20",
+                    "value": "9.2"
+                  }
+                },
+                "spend_change": {
+                  "display": "-25.50",
+                  "value": "-25.5"
+                },
+                "week_index": 7
+              },
+              {
+                "not_projected": {
+                  "display": "0.00",
+                  "value": "0.0"
+                },
+                "sales_change": {
+                  "p10": {
+                    "display": "-19.20",
+                    "value": "-19.2"
+                  },
+                  "p50": {
+                    "display": "-4.73",
+                    "value": "-4.73"
+                  },
+                  "p90": {
+                    "display": "9.20",
+                    "value": "9.2"
+                  }
+                },
+                "spend_change": {
+                  "display": "-25.50",
+                  "value": "-25.5"
+                },
+                "week_index": 8
+              }
+            ]
+          },
+          "readout": {
+            "average_roas": {
+              "display": null,
+              "value": "0.19181"
+            },
+            "first_usable_start": "2025-07-21",
+            "fitted_range_label": "Fitted on weekly spend of 588.48 USD\u20131,527.52 USD, 52 usable weeks of 52 settled weeks, 21 Jul 2025\u201319 Jul 2026",
+            "fitted_spend_max": {
+              "display": "1527.52",
+              "value": "1527.52"
+            },
+            "fitted_spend_min": {
+              "display": "588.48",
+              "value": "588.48"
+            },
+            "last_usable_end": "2026-07-19",
+            "next_dollar_roas": {
+              "p10": {
+                "display": null,
+                "value": "0.11817"
+              },
+              "p50": {
+                "display": null,
+                "value": "0.12302"
+              },
+              "p90": {
+                "display": null,
+                "value": "0.12787"
+              }
+            },
+            "reference_spend": {
+              "display": "795.54",
+              "value": "795.54"
+            },
+            "settled_weeks": 52,
+            "signature": {
+              "channel": "Amazon DSP",
+              "effective_name": "Fictional DSP Retargeting",
+              "effective_name_status": "available",
+              "effective_name_valid_from": "2026-01-01",
+              "effective_name_valid_to": null,
+              "marketplace": "United States",
+              "platform": "Amazon Ads"
+            },
+            "state": "flattening",
+            "usable_weeks": 52
+          },
+          "side": "from",
+          "signature": {
+            "channel": "Amazon DSP",
+            "effective_name": "Fictional DSP Retargeting",
+            "effective_name_status": "available",
+            "effective_name_valid_from": "2026-01-01",
+            "effective_name_valid_to": null,
+            "marketplace": "United States",
+            "platform": "Amazon Ads"
+          }
+        },
+        {
+          "change": {
+            "currency": "USD",
+            "direction": "add",
+            "horizon_total": {
+              "not_projected": {
+                "display": "0.00",
+                "value": "0.0"
+              },
+              "sales_change": {
+                "p10": {
+                  "display": "-16.08",
+                  "value": "-16.08"
+                },
+                "p50": {
+                  "display": "26.94",
+                  "value": "26.94"
+                },
+                "p90": {
+                  "display": "67.23",
+                  "value": "67.23"
+                }
+              },
+              "spend_change": {
+                "display": "204.00",
+                "value": "204.0"
+              }
+            },
+            "horizon_weeks": 8,
+            "new_spend": {
+              "display": "826.94",
+              "value": "826.94"
+            },
+            "not_projected": {
+              "display": "0.00",
+              "value": "0.0"
+            },
+            "reference_spend": {
+              "display": "801.44",
+              "value": "801.44"
+            },
+            "roas_current": {
+              "p10": {
+                "display": null,
+                "value": "0.20418"
+              },
+              "p50": {
+                "display": null,
+                "value": "0.20607"
+              },
+              "p90": {
+                "display": null,
+                "value": "0.20769"
+              }
+            },
+            "roas_new": {
+              "p10": {
+                "display": null,
+                "value": "0.20165"
+              },
+              "p50": {
+                "display": null,
+                "value": "0.20348"
+              },
+              "p90": {
+                "display": null,
+                "value": "0.20507"
+              }
+            },
+            "spend_change": {
+              "display": "25.50",
+              "value": "25.5"
+            },
+            "weeks": [
+              {
+                "not_projected": {
+                  "display": "0.00",
+                  "value": "0.0"
+                },
+                "sales_change": {
+                  "p10": {
+                    "display": "-11.09",
+                    "value": "-11.09"
+                  },
+                  "p50": {
+                    "display": "3.88",
+                    "value": "3.88"
+                  },
+                  "p90": {
+                    "display": "17.44",
+                    "value": "17.44"
+                  }
+                },
+                "spend_change": {
+                  "display": "25.50",
+                  "value": "25.5"
+                },
+                "week_index": 1
+              },
+              {
+                "not_projected": {
+                  "display": "0.00",
+                  "value": "0.0"
+                },
+                "sales_change": {
+                  "p10": {
+                    "display": "-11.09",
+                    "value": "-11.09"
+                  },
+                  "p50": {
+                    "display": "3.88",
+                    "value": "3.88"
+                  },
+                  "p90": {
+                    "display": "17.44",
+                    "value": "17.44"
+                  }
+                },
+                "spend_change": {
+                  "display": "25.50",
+                  "value": "25.5"
+                },
+                "week_index": 2
+              },
+              {
+                "not_projected": {
+                  "display": "0.00",
+                  "value": "0.0"
+                },
+                "sales_change": {
+                  "p10": {
+                    "display": "-11.09",
+                    "value": "-11.09"
+                  },
+                  "p50": {
+                    "display": "3.88",
+                    "value": "3.88"
+                  },
+                  "p90": {
+                    "display": "17.44",
+                    "value": "17.44"
+                  }
+                },
+                "spend_change": {
+                  "display": "25.50",
+                  "value": "25.5"
+                },
+                "week_index": 3
+              },
+              {
+                "not_projected": {
+                  "display": "0.00",
+                  "value": "0.0"
+                },
+                "sales_change": {
+                  "p10": {
+                    "display": "-11.09",
+                    "value": "-11.09"
+                  },
+                  "p50": {
+                    "display": "3.88",
+                    "value": "3.88"
+                  },
+                  "p90": {
+                    "display": "17.44",
+                    "value": "17.44"
+                  }
+                },
+                "spend_change": {
+                  "display": "25.50",
+                  "value": "25.5"
+                },
+                "week_index": 4
+              },
+              {
+                "not_projected": {
+                  "display": "0.00",
+                  "value": "0.0"
+                },
+                "sales_change": {
+                  "p10": {
+                    "display": "-11.09",
+                    "value": "-11.09"
+                  },
+                  "p50": {
+                    "display": "3.88",
+                    "value": "3.88"
+                  },
+                  "p90": {
+                    "display": "17.44",
+                    "value": "17.44"
+                  }
+                },
+                "spend_change": {
+                  "display": "25.50",
+                  "value": "25.5"
+                },
+                "week_index": 5
+              },
+              {
+                "not_projected": {
+                  "display": "0.00",
+                  "value": "0.0"
+                },
+                "sales_change": {
+                  "p10": {
+                    "display": "-11.09",
+                    "value": "-11.09"
+                  },
+                  "p50": {
+                    "display": "3.88",
+                    "value": "3.88"
+                  },
+                  "p90": {
+                    "display": "17.44",
+                    "value": "17.44"
+                  }
+                },
+                "spend_change": {
+                  "display": "25.50",
+                  "value": "25.5"
+                },
+                "week_index": 6
+              },
+              {
+                "not_projected": {
+                  "display": "0.00",
+                  "value": "0.0"
+                },
+                "sales_change": {
+                  "p10": {
+                    "display": "-11.09",
+                    "value": "-11.09"
+                  },
+                  "p50": {
+                    "display": "3.88",
+                    "value": "3.88"
+                  },
+                  "p90": {
+                    "display": "17.44",
+                    "value": "17.44"
+                  }
+                },
+                "spend_change": {
+                  "display": "25.50",
+                  "value": "25.5"
+                },
+                "week_index": 7
+              },
+              {
+                "not_projected": {
+                  "display": "0.00",
+                  "value": "0.0"
+                },
+                "sales_change": {
+                  "p10": {
+                    "display": "-11.09",
+                    "value": "-11.09"
+                  },
+                  "p50": {
+                    "display": "3.88",
+                    "value": "3.88"
+                  },
+                  "p90": {
+                    "display": "17.44",
+                    "value": "17.44"
+                  }
+                },
+                "spend_change": {
+                  "display": "25.50",
+                  "value": "25.5"
+                },
+                "week_index": 8
+              }
+            ]
+          },
+          "readout": {
+            "average_roas": {
+              "display": null,
+              "value": "0.18965"
+            },
+            "first_usable_start": "2025-07-21",
+            "fitted_range_label": "Fitted on weekly spend of 593.90 USD\u20131,525.02 USD, 52 usable weeks of 52 settled weeks, 21 Jul 2025\u201319 Jul 2026",
+            "fitted_spend_max": {
+              "display": "1525.02",
+              "value": "1525.02"
+            },
+            "fitted_spend_min": {
+              "display": "593.90",
+              "value": "593.9"
+            },
+            "last_usable_end": "2026-07-19",
+            "next_dollar_roas": {
+              "p10": {
+                "display": null,
+                "value": "0.11909"
+              },
+              "p50": {
+                "display": null,
+                "value": "0.12399"
+              },
+              "p90": {
+                "display": null,
+                "value": "0.12867"
+              }
+            },
+            "reference_spend": {
+              "display": "801.44",
+              "value": "801.44"
+            },
+            "settled_weeks": 52,
+            "signature": {
+              "channel": "Sponsored Products",
+              "effective_name": "Fictional SP Exact",
+              "effective_name_status": "available",
+              "effective_name_valid_from": "2026-01-01",
+              "effective_name_valid_to": null,
+              "marketplace": "United States",
+              "platform": "Amazon Ads"
+            },
+            "state": "flattening",
+            "usable_weeks": 52
+          },
+          "side": "to",
+          "signature": {
+            "channel": "Sponsored Products",
+            "effective_name": "Fictional SP Exact",
+            "effective_name_status": "available",
+            "effective_name_valid_from": "2026-01-01",
+            "effective_name_valid_to": null,
+            "marketplace": "United States",
+            "platform": "Amazon Ads"
+          }
+        }
+      ],
+      "moved": {
+        "display": "25.50",
+        "value": "25.5"
+      },
+      "net_spend_change": {
+        "display": "0.00",
+        "value": "0.0"
+      },
+      "not_projected": {
+        "display": "0.00",
+        "value": "0.0"
+      },
+      "weekly_amount": {
+        "display": "25.50",
+        "value": "25.5"
+      }
+    },
+    "outcome": "simulated",
+    "readout": null,
+    "refusal": null,
+    "session_id": "conversation-session"
+  },
+  "move_refused": {
+    "change": null,
+    "fitted_span": {
+      "end": "2026-07-19",
+      "start": "2025-07-21"
+    },
+    "freshness": null,
+    "kind": "campaign_spend_response",
+    "labels": [],
+    "move": null,
+    "outcome": "refused",
+    "readout": null,
+    "refusal": {
+      "code": "too_few_settled_weeks",
+      "next_step": "Check back as more weeks settle.",
+      "side": "to",
+      "text": "There aren't enough settled weeks with both spend and attributed sales to fit a curve."
+    },
+    "session_id": "conversation-session"
+  },
+  "page": {
+    "envelope_version": 2,
+    "kind": "page",
+    "page": {
+      "actions": [],
+      "artifact": {
+        "channel_filter": {
+          "options": [
+            {
+              "filter_id": "all",
+              "label": "All channels"
+            },
+            {
+              "filter_id": "sponsored",
+              "label": "Sponsored ads (all sponsored channels)"
+            },
+            {
+              "filter_id": "amazon_dsp",
+              "label": "Amazon DSP"
+            },
+            {
+              "filter_id": "amazon_sponsored_products",
+              "label": "Sponsored Products"
+            },
+            {
+              "filter_id": "amazon_sponsored_brands",
+              "label": "Sponsored Brands"
+            }
+          ],
+          "selected": "all"
+        },
+        "channel_view": {
+          "by_channel": [
+            {
+              "channel": "amazon_dsp",
+              "impressions": {
+                "absolute_change": "21000",
+                "change": {
+                  "direction": "up",
+                  "display_text": "+8.1%",
+                  "not_meaningful": null,
+                  "sentiment": "neutral",
+                  "unit": "percent"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "count"
+                  },
+                  "value": "280000"
+                },
+                "metric": "impressions",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "count"
+                  },
+                  "value": "259000"
+                }
+              },
+              "label": "Amazon DSP",
+              "spend": {
+                "absolute_change": "-210",
+                "change": {
+                  "direction": "down",
+                  "display_text": "\u22129.1%",
+                  "not_meaningful": null,
+                  "sentiment": "neutral",
+                  "unit": "percent"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": "2100.00",
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": "USD",
+                    "kind": "currency"
+                  },
+                  "value": "2100"
+                },
+                "metric": "spend",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": "2310.00",
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": "USD",
+                    "kind": "currency"
+                  },
+                  "value": "2310"
+                }
+              }
+            },
+            {
+              "channel": "amazon_sponsored_products",
+              "impressions": {
+                "absolute_change": "-7000",
+                "change": {
+                  "direction": "down",
+                  "display_text": "\u221220.0%",
+                  "not_meaningful": null,
+                  "sentiment": "neutral",
+                  "unit": "percent"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "count"
+                  },
+                  "value": "28000"
+                },
+                "metric": "impressions",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "count"
+                  },
+                  "value": "35000"
+                }
+              },
+              "label": "Sponsored Products",
+              "spend": {
+                "absolute_change": "0",
+                "change": {
+                  "direction": "flat",
+                  "display_text": "No change",
+                  "not_meaningful": null,
+                  "sentiment": "neutral",
+                  "unit": "percent"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": "350.00",
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": "USD",
+                    "kind": "currency"
+                  },
+                  "value": "350"
+                },
+                "metric": "spend",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": "350.00",
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": "USD",
+                    "kind": "currency"
+                  },
+                  "value": "350"
+                }
+              }
+            },
+            {
+              "channel": "amazon_sponsored_brands",
+              "impressions": {
+                "absolute_change": "3500",
+                "change": {
+                  "direction": "up",
+                  "display_text": "+20.0%",
+                  "not_meaningful": null,
+                  "sentiment": "neutral",
+                  "unit": "percent"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "count"
+                  },
+                  "value": "21000"
+                },
+                "metric": "impressions",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "count"
+                  },
+                  "value": "17500"
+                }
+              },
+              "label": "Sponsored Brands",
+              "spend": {
+                "absolute_change": "140",
+                "change": {
+                  "direction": "up",
+                  "display_text": "+50.0%",
+                  "not_meaningful": null,
+                  "sentiment": "neutral",
+                  "unit": "percent"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": "420.00",
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": "USD",
+                    "kind": "currency"
+                  },
+                  "value": "420"
+                },
+                "metric": "spend",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": "280.00",
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": "USD",
+                    "kind": "currency"
+                  },
+                  "value": "280"
+                }
+              }
+            }
+          ],
+          "delivery": [
+            {
+              "channel": "amazon_dsp",
+              "clicks": {
+                "absolute_change": "0",
+                "change": {
+                  "direction": "flat",
+                  "display_text": "No change",
+                  "not_meaningful": null,
+                  "sentiment": "neutral",
+                  "unit": "percent"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "count"
+                  },
+                  "value": "112"
+                },
+                "metric": "clicks",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "count"
+                  },
+                  "value": "112"
+                }
+              },
+              "cpc": {
+                "absolute_change": "-1.875000000000",
+                "change": {
+                  "direction": "down",
+                  "display_text": "\u22129.1%",
+                  "not_meaningful": null,
+                  "sentiment": "favourable",
+                  "unit": "percent"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": "18.75",
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": "USD",
+                    "kind": "currency"
+                  },
+                  "value": "18.750000000000"
+                },
+                "metric": "cpc",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": "20.63",
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": "USD",
+                    "kind": "currency"
+                  },
+                  "value": "20.625000000000"
+                }
+              },
+              "cpm": {
+                "absolute_change": "-1.418918918919",
+                "change": {
+                  "direction": "down",
+                  "display_text": "\u221215.9%",
+                  "not_meaningful": null,
+                  "sentiment": "favourable",
+                  "unit": "percent"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": "7.50",
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": "USD",
+                    "kind": "currency"
+                  },
+                  "value": "7.500000000000"
+                },
+                "metric": "cpm",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": "8.92",
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": "USD",
+                    "kind": "currency"
+                  },
+                  "value": "8.918918918919"
+                }
+              },
+              "ctr": {
+                "absolute_change": "-0.000032432432",
+                "change": {
+                  "direction": "down",
+                  "display_text": "\u22120.003 pts",
+                  "not_meaningful": null,
+                  "sentiment": "unfavourable",
+                  "unit": "percentage_points"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "ratio"
+                  },
+                  "value": "0.000400000000"
+                },
+                "metric": "ctr",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "ratio"
+                  },
+                  "value": "0.000432432432"
+                }
+              },
+              "label": "Amazon DSP",
+              "viewable_rate": {
+                "absence_reason": null,
+                "comparison": {
+                  "absolute_change": "0.023460410558",
+                  "change": {
+                    "direction": "up",
+                    "display_text": "+2.3 pts",
+                    "not_meaningful": null,
+                    "sentiment": "favourable",
+                    "unit": "percentage_points"
+                  },
+                  "current": {
+                    "basis": "ad_attributed",
+                    "display_value": null,
+                    "grain": [
+                      "period",
+                      "channel",
+                      "marketplace"
+                    ],
+                    "period": {
+                      "end": "2026-08-21",
+                      "start": "2026-08-15"
+                    },
+                    "units": {
+                      "currency_code": null,
+                      "kind": "ratio"
+                    },
+                    "value": "0.636363636364"
+                  },
+                  "metric": "viewable_rate",
+                  "prior": {
+                    "basis": "ad_attributed",
+                    "display_value": null,
+                    "grain": [
+                      "period",
+                      "channel",
+                      "marketplace"
+                    ],
+                    "period": {
+                      "end": "2026-08-14",
+                      "start": "2026-08-08"
+                    },
+                    "units": {
+                      "currency_code": null,
+                      "kind": "ratio"
+                    },
+                    "value": "0.612903225806"
+                  }
+                },
+                "coverage_text": null
+              }
+            },
+            {
+              "channel": "amazon_sponsored_products",
+              "clicks": {
+                "absolute_change": "70",
+                "change": {
+                  "direction": "up",
+                  "display_text": "+33.3%",
+                  "not_meaningful": null,
+                  "sentiment": "neutral",
+                  "unit": "percent"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "count"
+                  },
+                  "value": "280"
+                },
+                "metric": "clicks",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "count"
+                  },
+                  "value": "210"
+                }
+              },
+              "cpc": {
+                "absolute_change": "-0.416666666667",
+                "change": {
+                  "direction": "down",
+                  "display_text": "\u221225.0%",
+                  "not_meaningful": null,
+                  "sentiment": "favourable",
+                  "unit": "percent"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": "1.25",
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": "USD",
+                    "kind": "currency"
+                  },
+                  "value": "1.250000000000"
+                },
+                "metric": "cpc",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": "1.67",
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": "USD",
+                    "kind": "currency"
+                  },
+                  "value": "1.666666666667"
+                }
+              },
+              "cpm": {
+                "absolute_change": "2.500000000000",
+                "change": {
+                  "direction": "up",
+                  "display_text": "+25.0%",
+                  "not_meaningful": null,
+                  "sentiment": "unfavourable",
+                  "unit": "percent"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": "12.50",
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": "USD",
+                    "kind": "currency"
+                  },
+                  "value": "12.500000000000"
+                },
+                "metric": "cpm",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": "10.00",
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": "USD",
+                    "kind": "currency"
+                  },
+                  "value": "10.000000000000"
+                }
+              },
+              "ctr": {
+                "absolute_change": "0.004000000000",
+                "change": {
+                  "direction": "up",
+                  "display_text": "+0.4 pts",
+                  "not_meaningful": null,
+                  "sentiment": "favourable",
+                  "unit": "percentage_points"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "ratio"
+                  },
+                  "value": "0.010000000000"
+                },
+                "metric": "ctr",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "ratio"
+                  },
+                  "value": "0.006000000000"
+                }
+              },
+              "label": "Sponsored Products",
+              "viewable_rate": {
+                "absence_reason": "Not available: sponsored ads don't report viewability",
+                "comparison": null,
+                "coverage_text": null
+              }
+            },
+            {
+              "channel": "amazon_sponsored_brands",
+              "clicks": {
+                "absolute_change": "0",
+                "change": {
+                  "direction": "flat",
+                  "display_text": "No change",
+                  "not_meaningful": null,
+                  "sentiment": "neutral",
+                  "unit": "percent"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "count"
+                  },
+                  "value": "140"
+                },
+                "metric": "clicks",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "count"
+                  },
+                  "value": "140"
+                }
+              },
+              "cpc": {
+                "absolute_change": "1.000000000000",
+                "change": {
+                  "direction": "up",
+                  "display_text": "+50.0%",
+                  "not_meaningful": null,
+                  "sentiment": "unfavourable",
+                  "unit": "percent"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": "3.00",
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": "USD",
+                    "kind": "currency"
+                  },
+                  "value": "3.000000000000"
+                },
+                "metric": "cpc",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": "2.00",
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": "USD",
+                    "kind": "currency"
+                  },
+                  "value": "2.000000000000"
+                }
+              },
+              "cpm": {
+                "absolute_change": "4.000000000000",
+                "change": {
+                  "direction": "up",
+                  "display_text": "+25.0%",
+                  "not_meaningful": null,
+                  "sentiment": "unfavourable",
+                  "unit": "percent"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": "20.00",
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": "USD",
+                    "kind": "currency"
+                  },
+                  "value": "20.000000000000"
+                },
+                "metric": "cpm",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": "16.00",
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": "USD",
+                    "kind": "currency"
+                  },
+                  "value": "16.000000000000"
+                }
+              },
+              "ctr": {
+                "absolute_change": "-0.001333333333",
+                "change": {
+                  "direction": "down",
+                  "display_text": "\u22120.133 pts",
+                  "not_meaningful": null,
+                  "sentiment": "unfavourable",
+                  "unit": "percentage_points"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "ratio"
+                  },
+                  "value": "0.006666666667"
+                },
+                "metric": "ctr",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "channel",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "ratio"
+                  },
+                  "value": "0.008000000000"
+                }
+              },
+              "label": "Sponsored Brands",
+              "viewable_rate": {
+                "absence_reason": "Not available: sponsored ads don't report viewability",
+                "comparison": null,
+                "coverage_text": null
+              }
+            }
+          ],
+          "delivery_bases": {
+            "cpc": "Ad spend \u00f7 clicks",
+            "cpm": "Ad spend per 1,000 impressions",
+            "ctr": "Clicks \u00f7 impressions"
+          },
+          "delivery_legend": [
+            "\u2014 Not available: sponsored ads don't report viewability."
+          ],
+          "insights_line": "Under All channels, insights cover spend and single-campaign changes. Choose a channel for insights on attributed sales.",
+          "not_added": [
+            {
+              "label": "Attributed purchases",
+              "metric": "purchases",
+              "reason": "Choose a channel to see it.",
+              "value_text": "Not added across channels"
+            },
+            {
+              "label": "ROAS",
+              "metric": "portfolio_roas_attributed_14d",
+              "reason": "Choose a channel to see it.",
+              "value_text": "Not added across channels"
+            }
+          ],
+          "scorecard_line": "Return on ad spend per channel is on the Scorecard.",
+          "trend_line": "Choose a channel to see purchases and ROAS over time.",
+          "viewability": true,
+          "viewability_heading": "Amazon DSP only"
+        },
+        "evidence": [
+          {
+            "actual_coverage": [
+              {
+                "end": "2026-08-21",
+                "start": "2026-08-15"
+              }
+            ],
+            "coverage_holes": [],
+            "freshness_qualifiers": [],
+            "requested_period": {
+              "end": "2026-08-21",
+              "start": "2026-08-15"
+            },
+            "source": "Governed campaign catalog"
+          }
+        ],
+        "evidence_status": {
+          "entries": [
+            {
+              "absence_text": null,
+              "coverage_text": null,
+              "label": "Ad spend",
+              "missing_dates": [],
+              "missing_text": "None",
+              "reason": "Every day of this window has arrived.",
+              "recovery": "No action needed.",
+              "role": "current",
+              "role_label": "Headline, By channel and campaign rows",
+              "slot": "spend",
+              "state": "complete"
+            },
+            {
+              "absence_text": null,
+              "coverage_text": null,
+              "label": "Attributed purchases",
+              "missing_dates": [],
+              "missing_text": "None",
+              "reason": "Every day of this window has arrived.",
+              "recovery": "No action needed.",
+              "role": "current",
+              "role_label": "Campaign rows",
+              "slot": "purchases",
+              "state": "complete"
+            },
+            {
+              "absence_text": null,
+              "coverage_text": null,
+              "label": "Impressions",
+              "missing_dates": [],
+              "missing_text": "None",
+              "reason": "Every day of this window has arrived.",
+              "recovery": "No action needed.",
+              "role": "current",
+              "role_label": "Headline and By channel",
+              "slot": "impressions",
+              "state": "complete"
+            },
+            {
+              "absence_text": null,
+              "coverage_text": null,
+              "label": "ROAS (attributed, 14 day)",
+              "missing_dates": [],
+              "missing_text": "None",
+              "reason": "Every day of this window has arrived.",
+              "recovery": "No action needed.",
+              "role": "current",
+              "role_label": "Campaign rows",
+              "slot": "attributed_roas",
+              "state": "complete"
+            },
+            {
+              "absence_text": null,
+              "coverage_text": null,
+              "label": "Click-through rate",
+              "missing_dates": [],
+              "missing_text": "None",
+              "reason": "Every day of this window has arrived.",
+              "recovery": "No action needed.",
+              "role": "current",
+              "role_label": "Campaign rows",
+              "slot": "ctr",
+              "state": "complete"
+            },
+            {
+              "absence_text": null,
+              "coverage_text": null,
+              "label": "Clicks",
+              "missing_dates": [],
+              "missing_text": "None",
+              "reason": "Every day of this window has arrived.",
+              "recovery": "No action needed.",
+              "role": "current",
+              "role_label": "Delivery per channel",
+              "slot": "channel_clicks",
+              "state": "complete"
+            },
+            {
+              "absence_text": null,
+              "coverage_text": null,
+              "label": "Click-through rate",
+              "missing_dates": [],
+              "missing_text": "None",
+              "reason": "Every day of this window has arrived.",
+              "recovery": "No action needed.",
+              "role": "current",
+              "role_label": "Delivery per channel",
+              "slot": "channel_ctr",
+              "state": "complete"
+            },
+            {
+              "absence_text": null,
+              "coverage_text": null,
+              "label": "Cost per click",
+              "missing_dates": [],
+              "missing_text": "None",
+              "reason": "Every day of this window has arrived.",
+              "recovery": "No action needed.",
+              "role": "current",
+              "role_label": "Delivery per channel",
+              "slot": "channel_cpc",
+              "state": "complete"
+            },
+            {
+              "absence_text": null,
+              "coverage_text": null,
+              "label": "Cost per thousand impressions",
+              "missing_dates": [],
+              "missing_text": "None",
+              "reason": "Every day of this window has arrived.",
+              "recovery": "No action needed.",
+              "role": "current",
+              "role_label": "Delivery per channel",
+              "slot": "channel_cpm",
+              "state": "complete"
+            },
+            {
+              "absence_text": null,
+              "coverage_text": null,
+              "label": "Viewable rate",
+              "missing_dates": [],
+              "missing_text": "None",
+              "reason": "Every day of this window has arrived.",
+              "recovery": "No action needed.",
+              "role": "current",
+              "role_label": "Delivery per channel",
+              "slot": "channel_viewable_rate",
+              "state": "complete"
+            }
+          ],
+          "summary": "Every figure is complete for this window.",
+          "version": 2,
+          "window": {
+            "end": "2026-08-21",
+            "start": "2026-08-15"
+          }
+        },
+        "insights": [
+          {
+            "absence_class": "generation-pending",
+            "absence_reason": "This insight could not be generated just now; it retries automatically and appears on a later view.",
+            "artifact_revision": "sha256:9c66aaa1f987ad5dfd0ddb1519636deb4e637b82850e60ec16da9e2ab40d3308",
+            "evidence_line": null,
+            "id": "contribution",
+            "output_class": "perspective",
+            "prompt_version": "not-generated",
+            "state": "unavailable",
+            "text": null
+          },
+          {
+            "absence_class": "ineligible",
+            "absence_reason": "This insight requires a portfolio-level direction, which is not available for this view and window.",
+            "artifact_revision": "sha256:9c66aaa1f987ad5dfd0ddb1519636deb4e637b82850e60ec16da9e2ab40d3308",
+            "evidence_line": null,
+            "id": "divergence",
+            "output_class": "perspective",
+            "prompt_version": "deterministic-gate1",
+            "state": "silent",
+            "text": null
+          },
+          {
+            "absence_class": "generation-pending",
+            "absence_reason": "This insight could not be generated just now; it retries automatically and appears on a later view.",
+            "artifact_revision": "sha256:9c66aaa1f987ad5dfd0ddb1519636deb4e637b82850e60ec16da9e2ab40d3308",
+            "evidence_line": null,
+            "id": "exposure",
+            "output_class": "perspective",
+            "prompt_version": "not-generated",
+            "state": "unavailable",
+            "text": null
+          },
+          {
+            "artifact_revision": "sha256:9c66aaa1f987ad5dfd0ddb1519636deb4e637b82850e60ec16da9e2ab40d3308",
+            "evidence_line": "Server-ranked absolute changes.",
+            "id": "movers",
+            "output_class": "observed",
+            "prompt_version": "deterministic-v1",
+            "state": "filled",
+            "text": "Fictional DSP Retargeting changed by -350.00 USD; Fictional DSP Prospecting changed by 140.00 USD; Fictional SB Launch changed by 140.00 USD."
+          }
+        ],
+        "kind": "campaign_portfolio",
+        "outcome": "complete",
+        "pagination": {
+          "segment_count": 1,
+          "segment_index": 0,
+          "segment_size": 50,
+          "total_count": 4
+        },
+        "period": {
+          "end": "2026-08-21",
+          "start": "2026-08-15"
+        },
+        "prior_period": {
+          "end": "2026-08-14",
+          "start": "2026-08-08"
+        },
+        "reason_codes": [],
+        "return_lists": {
+          "highest": [
+            {
+              "attributed_roas": {
+                "basis": "ad_attributed",
+                "display_value": null,
+                "grain": [
+                  "period",
+                  "campaign",
+                  "marketplace"
+                ],
+                "period": {
+                  "end": "2026-08-21",
+                  "start": "2026-08-15"
+                },
+                "units": {
+                  "currency_code": null,
+                  "kind": "ratio"
+                },
+                "value": "3"
+              },
+              "signature": {
+                "channel": "Amazon DSP",
+                "effective_name": "Fictional DSP Prospecting",
+                "effective_name_status": "available",
+                "effective_name_valid_from": "2026-01-01",
+                "effective_name_valid_to": null,
+                "marketplace": "United States",
+                "platform": "Amazon Ads"
+              },
+              "spend": {
+                "basis": "ad_attributed",
+                "display_value": "700.00",
+                "grain": [
+                  "period",
+                  "campaign",
+                  "marketplace"
+                ],
+                "period": {
+                  "end": "2026-08-21",
+                  "start": "2026-08-15"
+                },
+                "units": {
+                  "currency_code": "USD",
+                  "kind": "currency"
+                },
+                "value": "700"
+              }
+            },
+            {
+              "attributed_roas": {
+                "basis": "ad_attributed",
+                "display_value": null,
+                "grain": [
+                  "period",
+                  "campaign",
+                  "marketplace"
+                ],
+                "period": {
+                  "end": "2026-08-21",
+                  "start": "2026-08-15"
+                },
+                "units": {
+                  "currency_code": null,
+                  "kind": "ratio"
+                },
+                "value": "3"
+              },
+              "signature": {
+                "channel": "Sponsored Products",
+                "effective_name": "Fictional SP Exact",
+                "effective_name_status": "available",
+                "effective_name_valid_from": "2026-01-01",
+                "effective_name_valid_to": null,
+                "marketplace": "United States",
+                "platform": "Amazon Ads"
+              },
+              "spend": {
+                "basis": "ad_attributed",
+                "display_value": "350.00",
+                "grain": [
+                  "period",
+                  "campaign",
+                  "marketplace"
+                ],
+                "period": {
+                  "end": "2026-08-21",
+                  "start": "2026-08-15"
+                },
+                "units": {
+                  "currency_code": "USD",
+                  "kind": "currency"
+                },
+                "value": "350"
+              }
+            },
+            {
+              "attributed_roas": {
+                "basis": "ad_attributed",
+                "display_value": null,
+                "grain": [
+                  "period",
+                  "campaign",
+                  "marketplace"
+                ],
+                "period": {
+                  "end": "2026-08-21",
+                  "start": "2026-08-15"
+                },
+                "units": {
+                  "currency_code": null,
+                  "kind": "ratio"
+                },
+                "value": "2.5"
+              },
+              "signature": {
+                "channel": "Amazon DSP",
+                "effective_name": "Fictional DSP Retargeting",
+                "effective_name_status": "available",
+                "effective_name_valid_from": "2026-01-01",
+                "effective_name_valid_to": null,
+                "marketplace": "United States",
+                "platform": "Amazon Ads"
+              },
+              "spend": {
+                "basis": "ad_attributed",
+                "display_value": "1400.00",
+                "grain": [
+                  "period",
+                  "campaign",
+                  "marketplace"
+                ],
+                "period": {
+                  "end": "2026-08-21",
+                  "start": "2026-08-15"
+                },
+                "units": {
+                  "currency_code": "USD",
+                  "kind": "currency"
+                },
+                "value": "1400"
+              }
+            },
+            {
+              "attributed_roas": {
+                "basis": "ad_attributed",
+                "display_value": null,
+                "grain": [
+                  "period",
+                  "campaign",
+                  "marketplace"
+                ],
+                "period": {
+                  "end": "2026-08-21",
+                  "start": "2026-08-15"
+                },
+                "units": {
+                  "currency_code": null,
+                  "kind": "ratio"
+                },
+                "value": "2"
+              },
+              "signature": {
+                "channel": "Sponsored Brands",
+                "effective_name": "Fictional SB Launch",
+                "effective_name_status": "available",
+                "effective_name_valid_from": "2026-01-01",
+                "effective_name_valid_to": null,
+                "marketplace": "United States",
+                "platform": "Amazon Ads"
+              },
+              "spend": {
+                "basis": "ad_attributed",
+                "display_value": "420.00",
+                "grain": [
+                  "period",
+                  "campaign",
+                  "marketplace"
+                ],
+                "period": {
+                  "end": "2026-08-21",
+                  "start": "2026-08-15"
+                },
+                "units": {
+                  "currency_code": "USD",
+                  "kind": "currency"
+                },
+                "value": "420"
+              }
+            }
+          ],
+          "lowest": [
+            {
+              "attributed_roas": {
+                "basis": "ad_attributed",
+                "display_value": null,
+                "grain": [
+                  "period",
+                  "campaign",
+                  "marketplace"
+                ],
+                "period": {
+                  "end": "2026-08-21",
+                  "start": "2026-08-15"
+                },
+                "units": {
+                  "currency_code": null,
+                  "kind": "ratio"
+                },
+                "value": "2"
+              },
+              "signature": {
+                "channel": "Sponsored Brands",
+                "effective_name": "Fictional SB Launch",
+                "effective_name_status": "available",
+                "effective_name_valid_from": "2026-01-01",
+                "effective_name_valid_to": null,
+                "marketplace": "United States",
+                "platform": "Amazon Ads"
+              },
+              "spend": {
+                "basis": "ad_attributed",
+                "display_value": "420.00",
+                "grain": [
+                  "period",
+                  "campaign",
+                  "marketplace"
+                ],
+                "period": {
+                  "end": "2026-08-21",
+                  "start": "2026-08-15"
+                },
+                "units": {
+                  "currency_code": "USD",
+                  "kind": "currency"
+                },
+                "value": "420"
+              }
+            },
+            {
+              "attributed_roas": {
+                "basis": "ad_attributed",
+                "display_value": null,
+                "grain": [
+                  "period",
+                  "campaign",
+                  "marketplace"
+                ],
+                "period": {
+                  "end": "2026-08-21",
+                  "start": "2026-08-15"
+                },
+                "units": {
+                  "currency_code": null,
+                  "kind": "ratio"
+                },
+                "value": "2.5"
+              },
+              "signature": {
+                "channel": "Amazon DSP",
+                "effective_name": "Fictional DSP Retargeting",
+                "effective_name_status": "available",
+                "effective_name_valid_from": "2026-01-01",
+                "effective_name_valid_to": null,
+                "marketplace": "United States",
+                "platform": "Amazon Ads"
+              },
+              "spend": {
+                "basis": "ad_attributed",
+                "display_value": "1400.00",
+                "grain": [
+                  "period",
+                  "campaign",
+                  "marketplace"
+                ],
+                "period": {
+                  "end": "2026-08-21",
+                  "start": "2026-08-15"
+                },
+                "units": {
+                  "currency_code": "USD",
+                  "kind": "currency"
+                },
+                "value": "1400"
+              }
+            },
+            {
+              "attributed_roas": {
+                "basis": "ad_attributed",
+                "display_value": null,
+                "grain": [
+                  "period",
+                  "campaign",
+                  "marketplace"
+                ],
+                "period": {
+                  "end": "2026-08-21",
+                  "start": "2026-08-15"
+                },
+                "units": {
+                  "currency_code": null,
+                  "kind": "ratio"
+                },
+                "value": "3"
+              },
+              "signature": {
+                "channel": "Amazon DSP",
+                "effective_name": "Fictional DSP Prospecting",
+                "effective_name_status": "available",
+                "effective_name_valid_from": "2026-01-01",
+                "effective_name_valid_to": null,
+                "marketplace": "United States",
+                "platform": "Amazon Ads"
+              },
+              "spend": {
+                "basis": "ad_attributed",
+                "display_value": "700.00",
+                "grain": [
+                  "period",
+                  "campaign",
+                  "marketplace"
+                ],
+                "period": {
+                  "end": "2026-08-21",
+                  "start": "2026-08-15"
+                },
+                "units": {
+                  "currency_code": "USD",
+                  "kind": "currency"
+                },
+                "value": "700"
+              }
+            },
+            {
+              "attributed_roas": {
+                "basis": "ad_attributed",
+                "display_value": null,
+                "grain": [
+                  "period",
+                  "campaign",
+                  "marketplace"
+                ],
+                "period": {
+                  "end": "2026-08-21",
+                  "start": "2026-08-15"
+                },
+                "units": {
+                  "currency_code": null,
+                  "kind": "ratio"
+                },
+                "value": "3"
+              },
+              "signature": {
+                "channel": "Sponsored Products",
+                "effective_name": "Fictional SP Exact",
+                "effective_name_status": "available",
+                "effective_name_valid_from": "2026-01-01",
+                "effective_name_valid_to": null,
+                "marketplace": "United States",
+                "platform": "Amazon Ads"
+              },
+              "spend": {
+                "basis": "ad_attributed",
+                "display_value": "350.00",
+                "grain": [
+                  "period",
+                  "campaign",
+                  "marketplace"
+                ],
+                "period": {
+                  "end": "2026-08-21",
+                  "start": "2026-08-15"
+                },
+                "units": {
+                  "currency_code": "USD",
+                  "kind": "currency"
+                },
+                "value": "350"
+              }
+            }
+          ]
+        },
+        "roster": {
+          "revision": "a9d7341bf0ce29e2f03acac84f25fd06caf51211f0e013f559540f1aeeec6abc",
+          "shards": 1
+        },
+        "rows": [
+          {
+            "capability": {
+              "expires_at": "2026-08-19T13:00:00+00:00",
+              "selection_reference": "v2_BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"
+            },
+            "comparisons": [
+              {
+                "absolute_change": "-350",
+                "change": {
+                  "direction": "down",
+                  "display_text": "\u221220.0%",
+                  "not_meaningful": null,
+                  "sentiment": "neutral",
+                  "unit": "percent"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": "1400.00",
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": "USD",
+                    "kind": "currency"
+                  },
+                  "value": "1400"
+                },
+                "metric": "spend",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": "1750.00",
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": "USD",
+                    "kind": "currency"
+                  },
+                  "value": "1750"
+                }
+              },
+              {
+                "absolute_change": "0.9",
+                "change": {
+                  "direction": "up",
+                  "display_text": "+0.90\u00d7",
+                  "not_meaningful": null,
+                  "sentiment": "favourable",
+                  "unit": "absolute"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "ratio"
+                  },
+                  "value": "2.5"
+                },
+                "metric": "attributed_roas",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "ratio"
+                  },
+                  "value": "1.6"
+                }
+              },
+              {
+                "absolute_change": -7,
+                "change": {
+                  "direction": "down",
+                  "display_text": "\u221220.0%",
+                  "not_meaningful": null,
+                  "sentiment": "unfavourable",
+                  "unit": "percent"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "count"
+                  },
+                  "value": 28
+                },
+                "metric": "purchases",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "count"
+                  },
+                  "value": 35
+                }
+              },
+              {
+                "absolute_change": "-0.0000571428571428571428571428571",
+                "change": {
+                  "direction": "down",
+                  "display_text": "\u22120.006 pts",
+                  "not_meaningful": null,
+                  "sentiment": "unfavourable",
+                  "unit": "percentage_points"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "ratio"
+                  },
+                  "value": "0.0003"
+                },
+                "metric": "ctr",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "ratio"
+                  },
+                  "value": "0.0003571428571428571428571428571"
+                }
+              }
+            ],
+            "freshness_qualifiers": [],
+            "signature": {
+              "channel": "Amazon DSP",
+              "effective_name": "Fictional DSP Retargeting",
+              "effective_name_status": "available",
+              "effective_name_valid_from": "2026-01-01",
+              "effective_name_valid_to": null,
+              "marketplace": "United States",
+              "platform": "Amazon Ads"
+            }
+          },
+          {
+            "capability": {
+              "expires_at": "2026-08-19T13:00:00+00:00",
+              "selection_reference": "v2_CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC"
+            },
+            "comparisons": [
+              {
+                "absolute_change": "140",
+                "change": {
+                  "direction": "up",
+                  "display_text": "+25.0%",
+                  "not_meaningful": null,
+                  "sentiment": "neutral",
+                  "unit": "percent"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": "700.00",
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": "USD",
+                    "kind": "currency"
+                  },
+                  "value": "700"
+                },
+                "metric": "spend",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": "560.00",
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": "USD",
+                    "kind": "currency"
+                  },
+                  "value": "560"
+                }
+              },
+              {
+                "absolute_change": "0.5",
+                "change": {
+                  "direction": "up",
+                  "display_text": "+0.50\u00d7",
+                  "not_meaningful": null,
+                  "sentiment": "favourable",
+                  "unit": "absolute"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "ratio"
+                  },
+                  "value": "3"
+                },
+                "metric": "attributed_roas",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "ratio"
+                  },
+                  "value": "2.5"
+                }
+              },
+              {
+                "absolute_change": 7,
+                "change": {
+                  "direction": "up",
+                  "display_text": "+50.0%",
+                  "not_meaningful": null,
+                  "sentiment": "favourable",
+                  "unit": "percent"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "count"
+                  },
+                  "value": 21
+                },
+                "metric": "purchases",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "count"
+                  },
+                  "value": 14
+                }
+              },
+              {
+                "absolute_change": "0.0000333333333333333333333333333",
+                "change": {
+                  "direction": "up",
+                  "display_text": "+0.003 pts",
+                  "not_meaningful": null,
+                  "sentiment": "favourable",
+                  "unit": "percentage_points"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "ratio"
+                  },
+                  "value": "0.0007"
+                },
+                "metric": "ctr",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "ratio"
+                  },
+                  "value": "0.0006666666666666666666666666667"
+                }
+              }
+            ],
+            "freshness_qualifiers": [],
+            "signature": {
+              "channel": "Amazon DSP",
+              "effective_name": "Fictional DSP Prospecting",
+              "effective_name_status": "available",
+              "effective_name_valid_from": "2026-01-01",
+              "effective_name_valid_to": null,
+              "marketplace": "United States",
+              "platform": "Amazon Ads"
+            }
+          },
+          {
+            "capability": {
+              "expires_at": "2026-08-19T13:00:00+00:00",
+              "selection_reference": "v2_DDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD"
+            },
+            "comparisons": [
+              {
+                "absolute_change": "140",
+                "change": {
+                  "direction": "up",
+                  "display_text": "+50.0%",
+                  "not_meaningful": null,
+                  "sentiment": "neutral",
+                  "unit": "percent"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": "420.00",
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": "USD",
+                    "kind": "currency"
+                  },
+                  "value": "420"
+                },
+                "metric": "spend",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": "280.00",
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": "USD",
+                    "kind": "currency"
+                  },
+                  "value": "280"
+                }
+              },
+              {
+                "absolute_change": "-0.5",
+                "change": {
+                  "direction": "down",
+                  "display_text": "\u22120.50\u00d7",
+                  "not_meaningful": null,
+                  "sentiment": "unfavourable",
+                  "unit": "absolute"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "ratio"
+                  },
+                  "value": "2"
+                },
+                "metric": "attributed_roas",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "ratio"
+                  },
+                  "value": "2.5"
+                }
+              },
+              {
+                "absolute_change": 0,
+                "change": {
+                  "direction": "flat",
+                  "display_text": "No change",
+                  "not_meaningful": null,
+                  "sentiment": "neutral",
+                  "unit": "percent"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "count"
+                  },
+                  "value": 7
+                },
+                "metric": "purchases",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "count"
+                  },
+                  "value": 7
+                }
+              },
+              {
+                "absolute_change": "-0.001333333333333333333333333333",
+                "change": {
+                  "direction": "down",
+                  "display_text": "\u22120.133 pts",
+                  "not_meaningful": null,
+                  "sentiment": "unfavourable",
+                  "unit": "percentage_points"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "ratio"
+                  },
+                  "value": "0.006666666666666666666666666667"
+                },
+                "metric": "ctr",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "ratio"
+                  },
+                  "value": "0.008"
+                }
+              }
+            ],
+            "freshness_qualifiers": [],
+            "signature": {
+              "channel": "Sponsored Brands",
+              "effective_name": "Fictional SB Launch",
+              "effective_name_status": "available",
+              "effective_name_valid_from": "2026-01-01",
+              "effective_name_valid_to": null,
+              "marketplace": "United States",
+              "platform": "Amazon Ads"
+            }
+          },
+          {
+            "capability": {
+              "expires_at": "2026-08-19T13:00:00+00:00",
+              "selection_reference": "v2_EEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE"
+            },
+            "comparisons": [
+              {
+                "absolute_change": "0",
+                "change": {
+                  "direction": "flat",
+                  "display_text": "No change",
+                  "not_meaningful": null,
+                  "sentiment": "neutral",
+                  "unit": "percent"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": "350.00",
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": "USD",
+                    "kind": "currency"
+                  },
+                  "value": "350"
+                },
+                "metric": "spend",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": "350.00",
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": "USD",
+                    "kind": "currency"
+                  },
+                  "value": "350"
+                }
+              },
+              {
+                "absolute_change": "0.6",
+                "change": {
+                  "direction": "up",
+                  "display_text": "+0.60\u00d7",
+                  "not_meaningful": null,
+                  "sentiment": "favourable",
+                  "unit": "absolute"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "ratio"
+                  },
+                  "value": "3"
+                },
+                "metric": "attributed_roas",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "ratio"
+                  },
+                  "value": "2.4"
+                }
+              },
+              {
+                "absolute_change": 0,
+                "change": {
+                  "direction": "flat",
+                  "display_text": "No change",
+                  "not_meaningful": null,
+                  "sentiment": "neutral",
+                  "unit": "percent"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "count"
+                  },
+                  "value": 14
+                },
+                "metric": "purchases",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "count"
+                  },
+                  "value": 14
+                }
+              },
+              {
+                "absolute_change": "0.004",
+                "change": {
+                  "direction": "up",
+                  "display_text": "+0.4 pts",
+                  "not_meaningful": null,
+                  "sentiment": "favourable",
+                  "unit": "percentage_points"
+                },
+                "current": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-21",
+                    "start": "2026-08-15"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "ratio"
+                  },
+                  "value": "0.01"
+                },
+                "metric": "ctr",
+                "prior": {
+                  "basis": "ad_attributed",
+                  "display_value": null,
+                  "grain": [
+                    "period",
+                    "campaign",
+                    "marketplace"
+                  ],
+                  "period": {
+                    "end": "2026-08-14",
+                    "start": "2026-08-08"
+                  },
+                  "units": {
+                    "currency_code": null,
+                    "kind": "ratio"
+                  },
+                  "value": "0.006"
+                }
+              }
+            ],
+            "freshness_qualifiers": [],
+            "signature": {
+              "channel": "Sponsored Products",
+              "effective_name": "Fictional SP Exact",
+              "effective_name_status": "available",
+              "effective_name_valid_from": "2026-01-01",
+              "effective_name_valid_to": null,
+              "marketplace": "United States",
+              "platform": "Amazon Ads"
+            }
+          }
+        ],
+        "sort": {
+          "direction": "desc",
+          "field": "spend"
+        },
+        "spend_response": {
+          "currency": "USD",
+          "freshness": null,
+          "labels": [
+            {
+              "name": "attributed",
+              "text": "Attributed, not incremental"
+            },
+            {
+              "name": "projection",
+              "text": "Projection"
+            },
+            {
+              "name": "readout_range",
+              "text": "80% range of the fitted curve's uncertainty"
+            },
+            {
+              "name": "average_roas_observed",
+              "text": "Average ROAS, fitted weeks (observed)"
+            }
+          ],
+          "omitted_published_count": 0,
+          "published_count": 2,
+          "readouts": [
+            {
+              "average_roas": {
+                "display": null,
+                "value": "0.19181"
+              },
+              "first_usable_start": "2025-07-21",
+              "fitted_range_label": "Fitted on weekly spend of 588.48 USD\u20131,527.52 USD, 52 usable weeks of 52 settled weeks, 21 Jul 2025\u201319 Jul 2026",
+              "fitted_spend_max": {
+                "display": "1527.52",
+                "value": "1527.52"
+              },
+              "fitted_spend_min": {
+                "display": "588.48",
+                "value": "588.48"
+              },
+              "last_usable_end": "2026-07-19",
+              "next_dollar_roas": {
+                "p10": {
+                  "display": null,
+                  "value": "0.11817"
+                },
+                "p50": {
+                  "display": null,
+                  "value": "0.12302"
+                },
+                "p90": {
+                  "display": null,
+                  "value": "0.12787"
+                }
+              },
+              "reference_spend": {
+                "display": "795.54",
+                "value": "795.54"
+              },
+              "settled_weeks": 52,
+              "signature": {
+                "channel": "Amazon DSP",
+                "effective_name": "Fictional DSP Retargeting",
+                "effective_name_status": "available",
+                "effective_name_valid_from": "2026-01-01",
+                "effective_name_valid_to": null,
+                "marketplace": "United States",
+                "platform": "Amazon Ads"
+              },
+              "state": "flattening",
+              "usable_weeks": 52
+            },
+            {
+              "average_roas": {
+                "display": null,
+                "value": "0.18965"
+              },
+              "first_usable_start": "2025-07-21",
+              "fitted_range_label": "Fitted on weekly spend of 593.90 USD\u20131,525.02 USD, 52 usable weeks of 52 settled weeks, 21 Jul 2025\u201319 Jul 2026",
+              "fitted_spend_max": {
+                "display": "1525.02",
+                "value": "1525.02"
+              },
+              "fitted_spend_min": {
+                "display": "593.90",
+                "value": "593.9"
+              },
+              "last_usable_end": "2026-07-19",
+              "next_dollar_roas": {
+                "p10": {
+                  "display": null,
+                  "value": "0.11909"
+                },
+                "p50": {
+                  "display": null,
+                  "value": "0.12399"
+                },
+                "p90": {
+                  "display": null,
+                  "value": "0.12867"
+                }
+              },
+              "reference_spend": {
+                "display": "801.44",
+                "value": "801.44"
+              },
+              "settled_weeks": 52,
+              "signature": {
+                "channel": "Sponsored Products",
+                "effective_name": "Fictional SP Exact",
+                "effective_name_status": "available",
+                "effective_name_valid_from": "2026-01-01",
+                "effective_name_valid_to": null,
+                "marketplace": "United States",
+                "platform": "Amazon Ads"
+              },
+              "state": "flattening",
+              "usable_weeks": 52
+            }
+          ],
+          "reasons": [
+            {
+              "code": "too_few_settled_weeks",
+              "count": 2,
+              "next_step": "Check back as more weeks settle.",
+              "text": "There aren't enough settled weeks with both spend and attributed sales to fit a curve."
+            }
+          ],
+          "revision": "a9d7341bf0ce29e2f03acac84f25fd06caf51211f0e013f559540f1aeeec6abc",
+          "shards": 1,
+          "shown_count": 2,
+          "span": {
+            "end": "2026-07-19",
+            "start": "2025-07-21"
+          },
+          "spend_share_with_curve": {
+            "display": null,
+            "value": "1.0"
+          },
+          "status": "available",
+          "unavailable": null,
+          "variant": "7d"
+        },
+        "total_count": 4,
+        "totals": [
+          {
+            "absolute_change": "-70",
+            "change": {
+              "direction": "down",
+              "display_text": "\u22122.4%",
+              "not_meaningful": null,
+              "sentiment": "neutral",
+              "unit": "percent"
+            },
+            "current": {
+              "basis": "ad_attributed",
+              "display_value": "2870.00",
+              "grain": [
+                "period",
+                "marketplace"
+              ],
+              "period": {
+                "end": "2026-08-21",
+                "start": "2026-08-15"
+              },
+              "units": {
+                "currency_code": "USD",
+                "kind": "currency"
+              },
+              "value": "2870"
+            },
+            "metric": "spend",
+            "prior": {
+              "basis": "ad_attributed",
+              "display_value": "2940.00",
+              "grain": [
+                "period",
+                "marketplace"
+              ],
+              "period": {
+                "end": "2026-08-14",
+                "start": "2026-08-08"
+              },
+              "units": {
+                "currency_code": "USD",
+                "kind": "currency"
+              },
+              "value": "2940"
+            }
+          },
+          {
+            "absolute_change": "17500",
+            "change": {
+              "direction": "up",
+              "display_text": "+5.6%",
+              "not_meaningful": null,
+              "sentiment": "neutral",
+              "unit": "percent"
+            },
+            "current": {
+              "basis": "ad_attributed",
+              "display_value": null,
+              "grain": [
+                "period",
+                "marketplace"
+              ],
+              "period": {
+                "end": "2026-08-21",
+                "start": "2026-08-15"
+              },
+              "units": {
+                "currency_code": null,
+                "kind": "count"
+              },
+              "value": "329000"
+            },
+            "metric": "impressions",
+            "prior": {
+              "basis": "ad_attributed",
+              "display_value": null,
+              "grain": [
+                "period",
+                "marketplace"
+              ],
+              "period": {
+                "end": "2026-08-14",
+                "start": "2026-08-08"
+              },
+              "units": {
+                "currency_code": null,
+                "kind": "count"
+              },
+              "value": "311500"
+            }
+          }
+        ],
+        "trend": {
+          "basis": "ad_attributed",
+          "grain": [
+            "date",
+            "marketplace"
+          ],
+          "period": {
+            "end": "2026-08-21",
+            "start": "2026-08-15"
+          },
+          "points": [
+            {
+              "date": "2026-08-15",
+              "spend": "2870"
+            },
+            {
+              "date": "2026-08-16",
+              "spend": "0"
+            },
+            {
+              "date": "2026-08-17",
+              "spend": "0"
+            },
+            {
+              "date": "2026-08-18",
+              "spend": "0"
+            },
+            {
+              "date": "2026-08-19",
+              "spend": "0"
+            },
+            {
+              "date": "2026-08-20",
+              "spend": "0"
+            },
+            {
+              "date": "2026-08-21",
+              "spend": "0"
+            }
+          ],
+          "units": {
+            "spend": {
+              "currency_code": "USD",
+              "kind": "currency"
+            }
+          }
+        }
+      },
+      "artifact_id": "campaign_catalog",
+      "artifact_revision": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "artifact_type": "CampaignPortfolioArtifact",
+      "artifact_version": 1,
+      "kind": "campaign_portfolio",
+      "page_context_expires_at": "2026-08-19T13:00:00+00:00",
+      "page_context_label": "Campaigns \u00b7 All channels \u00b7 Aug 15\u201321, 2026",
+      "page_id": "campaigns",
+      "route": "/campaigns/",
+      "scorecard_step": {
+        "kind": "open_page",
+        "label": "Open Scorecard \u00b7 latest 7 days",
+        "reason": "Return on ad spend per channel is on the Scorecard.",
+        "target": {
+          "page_id": "scorecard",
+          "preset_id": "7d",
+          "section_id": "channel-table"
+        }
+      },
+      "starter_questions": [
+        "Which campaign changed spend most between Aug 8\u201314, 2026 and Aug 15\u201321, 2026?",
+        "How is spend split across campaigns in Aug 15\u201321, 2026?"
+      ]
+    },
+    "session_id": "conversation-session",
+    "temporal": {
+      "comparison": {
+        "policy": "required_equal_prior",
+        "reason_code": null,
+        "status": "available"
+      },
+      "custom": {
+        "availability": "unavailable",
+        "bounds": null,
+        "reason_code": "custom_disabled"
+      },
+      "mode": "selectable",
+      "presets": [
+        {
+          "availability": "unavailable",
+          "id": "1d",
+          "label": "1D",
+          "reason_code": "preset_unavailable"
+        },
+        {
+          "availability": "available",
+          "id": "7d",
+          "label": "7D",
+          "reason_code": null
+        },
+        {
+          "availability": "unavailable",
+          "id": "14d",
+          "label": "14D",
+          "reason_code": "preset_unavailable"
+        },
+        {
+          "availability": "unavailable",
+          "id": "30d",
+          "label": "30D",
+          "reason_code": "preset_unavailable"
+        }
+      ],
+      "resolved": {
+        "display_grain": "period",
+        "reporting_window_status": "preferred_default",
+        "selection": {
+          "kind": "default",
+          "preset_id": null
+        },
+        "window": {
+          "end": "2026-08-21",
+          "start": "2026-08-15"
+        }
+      },
+      "version": 1
+    }
+  },
+  "readout": {
+    "change": null,
+    "fitted_span": {
+      "end": "2026-07-19",
+      "start": "2025-07-21"
+    },
+    "freshness": null,
+    "kind": "campaign_spend_response",
+    "labels": [
+      {
+        "name": "attributed",
+        "text": "Attributed, not incremental"
+      },
+      {
+        "name": "projection",
+        "text": "Projection"
+      },
+      {
+        "name": "readout_range",
+        "text": "80% range of the fitted curve's uncertainty"
+      },
+      {
+        "name": "average_roas_observed",
+        "text": "Average ROAS, fitted weeks (observed)"
+      }
+    ],
+    "move": null,
+    "outcome": "readout",
+    "readout": {
+      "average_roas": {
+        "display": null,
+        "value": "0.19181"
+      },
+      "first_usable_start": "2025-07-21",
+      "fitted_range_label": "Fitted on weekly spend of 588.48 USD\u20131,527.52 USD, 52 usable weeks of 52 settled weeks, 21 Jul 2025\u201319 Jul 2026",
+      "fitted_spend_max": {
+        "display": "1527.52",
+        "value": "1527.52"
+      },
+      "fitted_spend_min": {
+        "display": "588.48",
+        "value": "588.48"
+      },
+      "last_usable_end": "2026-07-19",
+      "next_dollar_roas": {
+        "p10": {
+          "display": null,
+          "value": "0.11817"
+        },
+        "p50": {
+          "display": null,
+          "value": "0.12302"
+        },
+        "p90": {
+          "display": null,
+          "value": "0.12787"
+        }
+      },
+      "reference_spend": {
+        "display": "795.54",
+        "value": "795.54"
+      },
+      "settled_weeks": 52,
+      "signature": {
+        "channel": "Amazon DSP",
+        "effective_name": "Fictional DSP Retargeting",
+        "effective_name_status": "available",
+        "effective_name_valid_from": "2026-01-01",
+        "effective_name_valid_to": null,
+        "marketplace": "United States",
+        "platform": "Amazon Ads"
+      },
+      "state": "flattening",
+      "usable_weeks": 52
+    },
+    "refusal": null,
+    "session_id": "conversation-session"
+  },
+  "withheld": {
+    "change": null,
+    "fitted_span": {
+      "end": "2026-07-19",
+      "start": "2025-07-21"
+    },
+    "freshness": null,
+    "kind": "campaign_spend_response",
+    "labels": [],
+    "move": null,
+    "outcome": "refused",
+    "readout": null,
+    "refusal": {
+      "code": "too_few_settled_weeks",
+      "next_step": "Check back as more weeks settle.",
+      "side": null,
+      "text": "There aren't enough settled weeks with both spend and attributed sales to fit a curve."
+    },
+    "session_id": "conversation-session"
+  }
+}

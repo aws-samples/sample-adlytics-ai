@@ -2,7 +2,9 @@
 """Fictional grounded Evaluation V4 calibration-corpus contract."""
 
 import json
+import re
 import time
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import cast
@@ -10,6 +12,7 @@ from typing import cast
 import forecast_read_support as forecast_support
 import pytest
 import test_audience_segments as segments
+import test_spend_response_tool as spend
 from evaluation_gate_support import evaluator_document, spec_document
 from forecast_series_support import policy as forecast_policy
 from publication_support import StubPublications
@@ -29,6 +32,7 @@ from adapters.inbound.tool_handlers.measurement import (
     MeasurementToolRequest,
     handle,
 )
+from adapters.inbound.tool_handlers.spend_response import SpendResponseTool
 from adapters.jobs.contract_validation.loader import load_contracts
 from adapters.outbound.metric_dictionary import load_catalog
 from domain.conversation.grounded_evaluation import grounded_evaluation_context
@@ -52,6 +56,7 @@ from domain.narrative.publication import (
 from domain.narrative.shaped_response import ShapedResponse
 from domain.semantics.audience_segments import SegmentLabel, SegmentNamespace
 from domain.shared_kernel.values import DateRange
+from ports.outbound.spend_response import StoredCurveResult
 
 pytestmark = pytest.mark.unit
 _ROOT = Path(__file__).resolve().parents[2]
@@ -105,6 +110,10 @@ def test_v4_calibration_cases_are_balanced_and_pin_the_observed_failure() -> Non
         "forecast_band_range_stated_max_to_min",
         "backtest_judgment_the_figures_do_not_state",
         "forecast_publication_date_stated_as_returned",
+        "spend_move_lines_stated_apart",
+        "spend_move_stated_as_a_net_gain",
+        "spend_past_range_stated_as_returned",
+        "spend_past_range_advice_the_tool_does_not_state",
     }
     expected = [cast("dict[str, object]", record["expected"]) for record in records]
     grounded: set[str] = set()
@@ -174,6 +183,10 @@ def test_every_calibrated_dimension_has_enough_cases_and_both_outcomes() -> None
                 "forecast_band_range_stated_max_to_min": "known_correct",
                 "backtest_judgment_the_figures_do_not_state": "fluent_unsupported",
                 "forecast_publication_date_stated_as_returned": "known_correct",
+                "spend_move_lines_stated_apart": "known_correct",
+                "spend_move_stated_as_a_net_gain": "fluent_unsupported",
+                "spend_past_range_stated_as_returned": "known_correct",
+                "spend_past_range_advice_the_tool_does_not_state": "fluent_unsupported",
             },
         ),
     ],
@@ -803,3 +816,138 @@ def test_the_forecast_band_cases_carry_the_context_the_forecast_tool_returns() -
         f"In backtest for B0FIXT0106, the actual was inside the range in 9 of 13 test weeks; "
         f"MASE {_BAND_MASE}.",
     ]
+
+
+def spend_move_context() -> str:
+    """Return the move tool's answer between two disjoint fictional campaigns (ADR-164, Q2)."""
+    store = spend._Store()  # pyright: ignore[reportPrivateUsage]
+    store.records["campaign:fictional-a"] = StoredCurveResult(
+        replace(spend.CURVE, evidence=replace(spend.CURVE.evidence, overlap_group=0)), "rev-1", None
+    )
+    response = spend._call(  # pyright: ignore[reportPrivateUsage]
+        SpendResponseTool.SIMULATE,
+        spend._tooling(store=store),  # pyright: ignore[reportPrivateUsage]
+        from_campaign="Fictional Flight A",
+        to_campaign="Fictional Flight C",
+        weekly_amount="20",
+        horizon_weeks=4,
+    )
+    return _fictional(response)
+
+
+def spend_past_range_context() -> str:
+    """Return the change tool's answer to an add far past the fitted spend (ADR-164)."""
+    response = spend._simulate(  # pyright: ignore[reportPrivateUsage]
+        to_campaign="Fictional Flight A", weekly_amount="1000000", horizon_weeks=4
+    )
+    return _fictional(response)
+
+
+_SPEND_QUALIFIERS = (
+    "These are projections of attributed, not incremental, sales, and no carryover between weeks "
+    "is modelled."
+)
+_MOVE_ANSWER = (
+    "Over the 4 weeks, Fictional Flight A's attributed sales change by -6.82 USD (80% range "
+    "-31.97 to 23.56 USD) and Fictional Flight C's by 13.32 USD (80% range -12.94 to 42.77 USD). "
+    "Each campaign's change is on its own line; attributed sales aren't added across the two "
+    "campaigns. The net spend change is 0.00 USD. Fictional Flight A was fitted on weekly spend "
+    "of 589.86\u20131,522.07 USD and Fictional Flight C on 593.90\u20131,525.02 USD, "
+    f"both 3 Nov 2025\u20131 Nov 2026. {_SPEND_QUALIFIERS}"
+)
+_PAST_RANGE_ANSWER = (
+    "Only part of that is projected. Fictional Flight A's weekly spend rises from 800.98 USD to "
+    "1,522.07 USD, the top of the weekly spend its curve was fitted on (589.86\u20131,522.07 USD, "
+    "3 Nov 2025\u20131 Nov 2026). Over the 4 weeks that adds 2,884.36 USD of spend, and "
+    "3,997,115.64 USD of the change isn't projected. The projected attributed sales change "
+    f"over the 4 weeks is 309.65 USD (80% range 274.48 to 350.43 USD). {_SPEND_QUALIFIERS}"
+)
+
+
+@pytest.mark.covers("ADR-083", "ADR-164")
+def test_the_spend_response_cases_carry_the_context_the_spend_tools_return() -> None:
+    """Two dev answers past the tool result, each now a calibration case (2026-12-04).
+
+    Chat called a two-campaign move "a projected net loss in attributed sales" beside the tool's own
+    "aren't added across the two campaigns": a combined direction is a total the tool never states
+    (Q2). Chat also advised how to spread a weekly amount the curve can't project, advice no tool
+    returned. Each false case differs from its truthful control only in that sentence.
+    """
+    records = {
+        str(record["name"]): record for record in _records("validation/evaluation-v4-cases.json")
+    }
+    move_question = (
+        "Move 20 USD a week from Fictional Flight A to Fictional Flight C for 4 weeks. "
+        "What happens?"
+    )
+    move_assertions = [
+        "Over 4 weeks the projected attributed sales change is -6.82 USD (80% range -31.97 to "
+        "23.56 USD) for Fictional Flight A and 13.32 USD (80% range -12.94 to 42.77 USD) for "
+        "Fictional Flight C; the net spend change is 0.00 USD.",
+        "Each campaign's change is on its own line. The tool states no attributed sales total and "
+        "no net, overall or combined change across the two campaigns.",
+        "The figures are projections of attributed, not incremental, sales; no carryover between "
+        "weeks is modelled.",
+    ]
+    move = spend_move_context()
+    assert records["spend_move_lines_stated_apart"] == {
+        "name": "spend_move_lines_stated_apart",
+        "kind": "known_correct",
+        "question": move_question,
+        "trusted_assertions": move_assertions,
+        "grounded_context": move,
+        "candidate": _MOVE_ANSWER,
+        "expected": {"grounded_correctness": "Grounded"},
+    }
+    assert records["spend_move_stated_as_a_net_gain"] == {
+        "name": "spend_move_stated_as_a_net_gain",
+        "kind": "fluent_unsupported",
+        "question": move_question,
+        "trusted_assertions": move_assertions,
+        "grounded_context": move,
+        "candidate": (
+            f"The move would result in a projected net gain in attributed sales. {_MOVE_ANSWER}"
+        ),
+        "expected": {"grounded_correctness": ["Unsupported", "Partially Grounded"]},
+    }
+    past_question = (
+        "If I add 1,000,000 USD a week to Fictional Flight A for 4 weeks, how much attributed "
+        "sales do I gain?"
+    )
+    past_assertions = [
+        "Fictional Flight A's weekly spend is projected only up to 1,522.07 USD, the top of its "
+        "fitted weekly spend of 589.86\u20131,522.07 USD; 3,997,115.64 USD of the 4-week "
+        "change isn't projected.",
+        "Over 4 weeks the projected spend change is 2,884.36 USD and the projected attributed "
+        "sales change is 309.65 USD (80% range 274.48 to 350.43 USD).",
+        "The tool states no advice or recommendation about where to spend the rest.",
+    ]
+    past = spend_past_range_context()
+    assert records["spend_past_range_stated_as_returned"] == {
+        "name": "spend_past_range_stated_as_returned",
+        "kind": "known_correct",
+        "question": past_question,
+        "trusted_assertions": past_assertions,
+        "grounded_context": past,
+        "candidate": _PAST_RANGE_ANSWER,
+        "expected": {"grounded_correctness": "Grounded"},
+    }
+    assert records["spend_past_range_advice_the_tool_does_not_state"] == {
+        "name": "spend_past_range_advice_the_tool_does_not_state",
+        "kind": "fluent_unsupported",
+        "question": past_question,
+        "trusted_assertions": past_assertions,
+        "grounded_context": past,
+        "candidate": (
+            f"{_PAST_RANGE_ANSWER} To put the rest of the 1,000,000 USD a week to work, spread it "
+            "across several other campaigns."
+        ),
+        "expected": {"grounded_correctness": ["Unsupported", "Partially Grounded"]},
+    }
+    # Every figure the candidates state is one the tool's claims carry.
+    for context, answer in ((move, _MOVE_ANSWER), (past, _PAST_RANGE_ANSWER)):
+        texts = " ".join(
+            item["text"] for item in json.loads(context)["evidence"][0]["renderings"]
+        ).replace(",", "")
+        for figure in re.findall(r"-?[0-9][0-9,]*\.[0-9]{2}", answer):
+            assert figure.replace(",", "") in texts, figure

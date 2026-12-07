@@ -65,6 +65,12 @@ class BakeMemoryTerms:
     record: int
     """B_record: one entity a page renders whole holds: its compact record (`KeyedColumns`) and
     the render's rows for it in every filter (Campaigns, ADR-152)."""
+    slot: int
+    """B_slot: one slot a slotted fold keeps per key, with its share of the key's entry: the
+    spend-response weekly sums (ADR-164)."""
+    curve: int
+    """B_curve: one campaign's spend-response fit at its peak: its weekly series and its stored
+    record, draws and residuals included (ADR-164)."""
     measured: str
     """When and how the terms were measured: the evidence ADR-143 cites."""
 
@@ -75,10 +81,14 @@ BAKE_MEMORY_TERMS: Final = BakeMemoryTerms(
     kept=241,
     render=158,
     record=7_865,
+    slot=12,
+    curve=7_785,
     measured=(
         "row-ceiling probe P1, 2026-10-25: tracemalloc, the maximum over 3 runs at 10k and 100k "
         "rows; B_render is the Retail render's own structures per product, B_record the real "
-        "Campaigns bake render per campaign at 10k and at the 31,514-campaign ceiling"
+        "Campaigns bake render per campaign at 10k and at the 31,514-campaign ceiling; B_slot "
+        "and B_curve 2026-12-03: tracemalloc at 2k and 10k campaigns over 52 weeks, the real "
+        "WeeklySums and fit_estate, rounded up"
     ),
 )
 """The measured per-row terms; ADR-143's Decision cites them by date."""

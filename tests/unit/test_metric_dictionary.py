@@ -71,7 +71,7 @@ def _write(tmp_path: Path, metric: str, operational: str = "operational_metrics:
         "    label: Example category\n    display_order: 1\n"
         "    metric_ids: [example]\n"
         "metrics:\n  example:\n" + metric + "    is_default_roas: true\n"
-        "deferred: []\n" + operational
+        "deferred: []\n" + "modelled: []\n" + operational
     )
     return root
 
@@ -530,5 +530,5 @@ def test_a_dictionary_without_the_operational_section_is_refused(tmp_path: Path)
     root = _write(tmp_path, _valid_metric(), "")
     with pytest.raises(CatalogError, match="declares no operational_metrics section"):
         load_operational_metrics(root)
-    with pytest.raises(CatalogError, match="deferred and operational_metrics"):
+    with pytest.raises(CatalogError, match="deferred, modelled and operational_metrics"):
         load_catalog(root)

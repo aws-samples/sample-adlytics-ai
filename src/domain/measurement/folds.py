@@ -20,7 +20,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-from typing import TYPE_CHECKING, Final, Protocol
+from typing import TYPE_CHECKING, Final, Protocol, runtime_checkable
 
 from domain.catalog.capability import MetricKind
 from domain.shared_kernel.errors import ErrorCode, InvariantError
@@ -42,6 +42,7 @@ __all__ = [
     "KeyedColumns",
     "KeysByGroup",
     "ObservedKeys",
+    "SlottedFold",
     "require_foldable",
 ]
 
@@ -72,6 +73,21 @@ class Fold[T](Protocol):
 
     def value(self) -> T:
         """Return the summary kept so far."""
+        ...
+
+
+@runtime_checkable
+class SlottedFold(Protocol):
+    """A fold that keeps a fixed number of slots for each key it keeps (ADR-164).
+
+    Its read may span more days than `BAKE_LONGEST_WINDOW_DAYS`, because it never holds a row
+    per day: the memory model counts `max_kept x per_key_slots` slots instead, and the longest
+    daily window ignores it. This amends ADR-152 for such folds.
+    """
+
+    @property
+    def per_key_slots(self) -> int:
+        """The slots kept for each kept key (the weekly fold's `max_weeks` week sums)."""
         ...
 
 

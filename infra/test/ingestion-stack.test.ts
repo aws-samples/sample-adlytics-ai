@@ -59,7 +59,7 @@ type Props = Record<string, any>;
 
 const DISABLED_CONFIG: AppConfig = configWith({ landing: { enabled: false } });
 /**
- * ADR-148: the 17 Presentation page operations, pinned independently of the implementation. Each
+ * ADR-148: the 18 Presentation page operations, pinned independently of the implementation. Each
  * is held by its own page alarm, so the catch-all excludes it.
  */
 const PAGE_OPERATIONS_PINNED = [
@@ -67,6 +67,7 @@ const PAGE_OPERATIONS_PINNED = [
   'presentation.channel_performance',
   'presentation.campaigns',
   'presentation.campaign_detail',
+  'presentation.campaign_spend_response',
   'presentation.campaign_metric_focus',
   'presentation.portfolio_metric_focus',
   'presentation.retail_metric_focus',

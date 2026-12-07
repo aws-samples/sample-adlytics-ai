@@ -1678,6 +1678,8 @@ export interface CampaignPortfolioArtifact {
   readonly roster_shards: CampaignPortfolioRosterShards | null;
   /** The population's highest and lowest Attributed ROAS campaigns (render format 14); null unless complete. */
   readonly return_lists: CampaignReturnLists | null;
+  /** The filter's spend response block (render format 15, ADR-164); null when the bake made none. */
+  readonly spend_response: SpendResponseBlock | null;
 }
 
 /** One served return-list campaign: its display identity, Attributed ROAS and spend. */
@@ -1971,10 +1973,12 @@ export function parseCampaignPortfolioArtifact(value: unknown): CampaignPortfoli
   // integration change (owner revision, 2026-10-08), so each fails `exact` like any other drift.
   // Render format 14 adds `return_lists`; a body without it fails `exact` (the server never
   // serves one: it shows the page's absence until the next bake).
+  // Render format 15 adds `spend_response` (ADR-164), the filter's spend response block, which
+  // the spend response dialog shows; a format-14 body fails `exact` likewise.
   const item = exact(value, [
     EVIDENCE_STATUS_KEY, 'channel_filter', 'channel_view',
     'evidence', 'insights', 'kind', 'outcome', 'pagination', 'period', 'prior_period', 'reason_codes',
-    'return_lists', 'roster', 'rows', 'sort', 'total_count', 'totals', 'trend',
+    'return_lists', 'roster', 'rows', 'sort', 'spend_response', 'total_count', 'totals', 'trend',
   ]);
   if (
     item.kind !== 'campaign_portfolio' ||
@@ -2138,6 +2142,7 @@ export function parseCampaignPortfolioArtifact(value: unknown): CampaignPortfoli
     roster_shards,
     rows,
     sort: { direction, field },
+    spend_response: parseSpendResponseBlock(item.spend_response),
     total_count,
     totals,
     trend,
@@ -2195,4 +2200,207 @@ export function campaignsAnswer(artifact: CampaignPortfolioArtifact, absenceText
 /** A served multiplier at two places with the times sign, as the page's tiles show it (D4). */
 function formatMultiplierText(value: string | number): string {
   return displayFigure('portfolio_roas_attributed_14d', String(value), 'ratio', null).text;
+}
+
+/* ---------- spend response (ADR-164) ---------- */
+
+/** One served spend-response figure: its exact decimal and, for money only, the two-place display. */
+export interface SpendResponseValue {
+  readonly display: string | null;
+  readonly value: string;
+}
+/** A figure's 10th, 50th and 90th percentiles, as served. */
+export interface SpendResponseBand {
+  readonly p10: SpendResponseValue;
+  readonly p50: SpendResponseValue;
+  readonly p90: SpendResponseValue;
+}
+/** A label the server states with its figures, carried verbatim. */
+export interface SpendResponseLabel {
+  readonly name: string;
+  readonly text: string;
+}
+export const spendResponseWithheldReasons = [
+  'history_unavailable', 'no_attributed_sales', 'too_few_settled_weeks', 'weeks_without_sales',
+  'too_little_spend_variation', 'not_delivering_recently', 'no_better_than_straight_line', 'range_not_reliable',
+] as const;
+export type SpendResponseWithheldReason = typeof spendResponseWithheldReasons[number];
+export const spendResponseUnavailableReasons = [
+  'read_refused', 'store_unavailable', 'not_baked', 'revision_changed', 'not_in_bake', 'malformed',
+] as const;
+export type SpendResponseUnavailableReason = typeof spendResponseUnavailableReasons[number];
+export type SpendResponseCurveState = 'flattening' | 'still_rising';
+/** One published curve's readout: every figure and the fitted-range label are the server's. */
+export interface SpendResponseReadout {
+  readonly average_roas: SpendResponseValue;
+  readonly first_usable_start: string;
+  readonly fitted_range_label: string;
+  readonly fitted_spend_max: SpendResponseValue;
+  readonly fitted_spend_min: SpendResponseValue;
+  readonly last_usable_end: string;
+  readonly next_dollar_roas: SpendResponseBand;
+  readonly reference_spend: SpendResponseValue;
+  readonly settled_weeks: number;
+  readonly signature: SafeCampaignDisplaySignature;
+  readonly state: SpendResponseCurveState;
+  readonly usable_weeks: number;
+}
+/** How many of the filter's campaigns one withheld reason covers, with its text and next step. */
+export interface SpendResponseReasonCount {
+  readonly code: SpendResponseWithheldReason;
+  readonly count: number;
+  readonly next_step: string;
+  readonly text: string;
+}
+/** A filter's served spend response block: display only; changes run from campaign detail. */
+export interface SpendResponseBlock {
+  readonly currency: string | null;
+  readonly freshness: 'fresh' | 'stale' | null;
+  readonly labels: readonly SpendResponseLabel[];
+  readonly omitted_published_count: number;
+  readonly published_count: number;
+  readonly readouts: readonly SpendResponseReadout[];
+  readonly reasons: readonly SpendResponseReasonCount[];
+  readonly revision: string;
+  readonly shards: number;
+  readonly shown_count: number;
+  readonly span: DateWindow | null;
+  readonly spend_share_with_curve: SpendResponseValue | null;
+  readonly status: 'available' | 'unavailable';
+  readonly unavailable: {
+    readonly code: SpendResponseUnavailableReason;
+    readonly next_step: string;
+    readonly text: string;
+  } | null;
+  readonly variant: string;
+}
+const CURRENCY_CODE = /^[A-Z]{3}$/;
+/** A served money figure: an exact decimal beside its two-place display (ADR-084). */
+export function spendResponseMoney(value: unknown): SpendResponseValue {
+  const item = exact(value, ['display', 'value']);
+  if (typeof item.value !== 'string' || !DECIMAL.test(item.value) || !isDisplayValue(item.display, 'currency')) return fail();
+  return { display: item.display, value: item.value };
+}
+/** A served ratio: an exact non-negative decimal with no display value. */
+export function spendResponseRatio(value: unknown): SpendResponseValue {
+  const item = exact(value, ['display', 'value']);
+  if (item.display !== null || typeof item.value !== 'string' || !DECIMAL.test(item.value) || item.value.startsWith('-')) return fail();
+  return { display: null, value: item.value };
+}
+/** A served band, each percentile read by `read`, in order p10 ≤ p50 ≤ p90. */
+export function spendResponseBand(value: unknown, read: (raw: unknown) => SpendResponseValue): SpendResponseBand {
+  const item = exact(value, ['p10', 'p50', 'p90']);
+  const band = { p10: read(item.p10), p50: read(item.p50), p90: read(item.p90) };
+  if (Number(band.p10.value) > Number(band.p50.value) || Number(band.p50.value) > Number(band.p90.value)) return fail();
+  return band;
+}
+/**
+ * The two ROAS captions (ADR-164): the observed average over the fitted weeks and the curve's
+ * modelled ROAS at a spend. Their bases differ, so each figure carries its own served caption.
+ */
+export const SPEND_RESPONSE_CAPTIONS = ['average_roas_observed', 'roas_modelled'] as const;
+export type SpendResponseCaption = typeof SPEND_RESPONSE_CAPTIONS[number];
+/** The served text of one caption; an answer that states its figure always carries it. */
+export function spendResponseCaption(labels: readonly SpendResponseLabel[], name: SpendResponseCaption): string {
+  const found = labels.find((label) => label.name === name);
+  return found === undefined ? fail() : found.text;
+}
+/** The served labels: named once each, text carried verbatim. */
+export function spendResponseLabels(value: unknown): readonly SpendResponseLabel[] {
+  if (!Array.isArray(value)) return fail();
+  const labels = value.map((entry) => {
+    const item = exact(entry, ['name', 'text']);
+    return { name: nonblank(item.name), text: nonblank(item.text) };
+  });
+  if (!unique(labels.map((label) => label.name))) return fail();
+  return labels;
+}
+export function parseSafeCampaignDisplaySignature(value: unknown): SafeCampaignDisplaySignature {
+  return signature(value);
+}
+/** One published curve's readout, exactly as the block and the route serve it. */
+export function parseSpendResponseReadout(value: unknown): SpendResponseReadout {
+  const item = exact(value, [
+    'average_roas', 'first_usable_start', 'fitted_range_label', 'fitted_spend_max', 'fitted_spend_min',
+    'last_usable_end', 'next_dollar_roas', 'reference_spend', 'settled_weeks', 'signature', 'state', 'usable_weeks',
+  ]);
+  const readout: SpendResponseReadout = {
+    average_roas: spendResponseRatio(item.average_roas),
+    first_usable_start: isoDate(item.first_usable_start),
+    fitted_range_label: nonblank(item.fitted_range_label),
+    fitted_spend_max: spendResponseMoney(item.fitted_spend_max),
+    fitted_spend_min: spendResponseMoney(item.fitted_spend_min),
+    last_usable_end: isoDate(item.last_usable_end),
+    next_dollar_roas: spendResponseBand(item.next_dollar_roas, spendResponseRatio),
+    reference_spend: spendResponseMoney(item.reference_spend),
+    settled_weeks: portfolioCount(item.settled_weeks),
+    signature: signature(item.signature),
+    state: member(item.state, ['flattening', 'still_rising'] as const),
+    usable_weeks: portfolioCount(item.usable_weeks),
+  };
+  if (
+    readout.usable_weeks > readout.settled_weeks || readout.last_usable_end < readout.first_usable_start ||
+    Number(readout.fitted_spend_min.value) > Number(readout.fitted_spend_max.value)
+  ) return fail();
+  return readout;
+}
+/** Decode a filter's block, refusing anything but the exact shape the bake writes. */
+export function parseSpendResponseBlock(value: unknown): SpendResponseBlock | null {
+  if (value === null) return null;
+  const item = exact(value, [
+    'currency', 'freshness', 'labels', 'omitted_published_count', 'published_count', 'readouts', 'reasons',
+    'revision', 'shards', 'shown_count', 'span', 'spend_share_with_curve', 'status', 'unavailable', 'variant',
+  ]);
+  if (!Array.isArray(item.readouts) || !Array.isArray(item.reasons)) return fail();
+  const status = member(item.status, ['available', 'unavailable'] as const);
+  let unavailable: SpendResponseBlock['unavailable'] = null;
+  if (item.unavailable !== null) {
+    const detail = exact(item.unavailable, ['code', 'next_step', 'text']);
+    unavailable = {
+      code: member(detail.code, spendResponseUnavailableReasons),
+      next_step: nonblank(detail.next_step),
+      text: nonblank(detail.text),
+    };
+  }
+  const currency = item.currency === null ? null : nonblank(item.currency);
+  if (currency !== null && !CURRENCY_CODE.test(currency)) return fail();
+  const reasons = item.reasons.map((entry): SpendResponseReasonCount => {
+    const reason = exact(entry, ['code', 'count', 'next_step', 'text']);
+    return {
+      code: member(reason.code, spendResponseWithheldReasons),
+      count: portfolioCount(reason.count),
+      next_step: nonblank(reason.next_step),
+      text: nonblank(reason.text),
+    };
+  });
+  const block: SpendResponseBlock = {
+    currency,
+    freshness: item.freshness === null ? null : member(item.freshness, ['fresh', 'stale'] as const),
+    labels: spendResponseLabels(item.labels),
+    omitted_published_count: portfolioCount(item.omitted_published_count),
+    published_count: portfolioCount(item.published_count),
+    readouts: item.readouts.map(parseSpendResponseReadout),
+    reasons,
+    revision: nonblank(item.revision),
+    shards: portfolioCount(item.shards),
+    shown_count: portfolioCount(item.shown_count),
+    span: item.span === null ? null : period(item.span),
+    spend_share_with_curve: item.spend_share_with_curve === null ? null : spendResponseRatio(item.spend_share_with_curve),
+    status,
+    unavailable,
+    variant: nonblank(item.variant),
+  };
+  const available = status === 'available';
+  if (
+    available === (unavailable !== null) ||
+    (available && (block.span === null || block.shards < 1)) ||
+    (block.readouts.length > 0 && !block.labels.some((label) => label.name === 'average_roas_observed')) ||
+    (!available && (block.span !== null || block.shards !== 0 || reasons.length > 0 || block.readouts.length > 0)) ||
+    block.shown_count !== block.readouts.length ||
+    block.published_count !== block.shown_count + block.omitted_published_count ||
+    (block.readouts.length > 0 && currency === null) ||
+    !unique(reasons.map((reason) => reason.code)) ||
+    (block.spend_share_with_curve !== null && Number(block.spend_share_with_curve.value) > 1)
+  ) return fail();
+  return block;
 }

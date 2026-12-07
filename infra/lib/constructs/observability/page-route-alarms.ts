@@ -25,7 +25,7 @@ export type PageRoute = {
 };
 
 /**
- * The 17 page routes, in route-declaration order. Each `operation` is the route's value in
+ * The 18 page routes, in route-declaration order. Each `operation` is the route's value in
  * `TELEMETRY_OPERATIONS` (`src/adapters/inbound/presentation_handlers/handler.py`), which
  * `alarm-coverage.test.ts` check 8 compares against this list.
  */
@@ -41,6 +41,13 @@ export const PAGE_ROUTES: readonly PageRoute[] = [
     path: `${API_PREFIX}/presentation/campaign-detail`,
     operation: 'presentation.campaign_detail',
     page: 'campaign-detail',
+  },
+  // ADR-164: one campaign's stored spend-response readout or projected change, on the
+  // presentation function behind the session authorizer like every page route.
+  {
+    path: `${API_PREFIX}/presentation/campaign-spend-response`,
+    operation: 'presentation.campaign_spend_response',
+    page: 'campaign-spend-response',
   },
   {
     path: `${API_PREFIX}/presentation/campaign-metric-focus`,

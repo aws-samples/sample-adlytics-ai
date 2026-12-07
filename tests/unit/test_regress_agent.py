@@ -352,8 +352,8 @@ def test_the_committed_v2_set_carries_v1_unchanged_plus_two_primed_questions() -
     assert [q.expected for q in primed] == [_PRIMED_EXPECTED, _PRIMED_EXPECTED]
 
 
-@pytest.mark.covers("ADR-163")
-def test_the_committed_v3_set_carries_v2_unchanged_plus_seven_forecast_questions() -> None:
+@pytest.mark.covers("ADR-163", "ADR-164")
+def test_the_committed_v3_set_carries_v2_unchanged_plus_forecast_and_saturation_families() -> None:
     v2 = runner.load_question_set((_ROOT / "validation/agent-regression-v2.json").read_text())
     v3 = runner.load_question_set((_ROOT / "validation/agent-regression-v3.json").read_text())
     assert v3.set_version == 3
@@ -366,6 +366,15 @@ def test_the_committed_v3_set_carries_v2_unchanged_plus_seven_forecast_questions
         "forecast_freshness",
         "forecast_causal_question",
         "forecast_six_product_comparison",
+        "saturation_readout",
+        "saturation_add",
+        "saturation_cut",
+        "saturation_move",
+        "saturation_past_fitted_range",
+        "saturation_withheld_campaign",
+        "saturation_marginal_roas",
+        "saturation_not_yet_computable",
+        "saturation_general_concept",
     ]
     assert runner._DEFAULT_SET == "validation/agent-regression-v3.json"  # pyright: ignore[reportPrivateUsage]
 

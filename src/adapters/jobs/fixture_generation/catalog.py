@@ -42,8 +42,9 @@ BULK_CAMPAIGN_SCENARIOS = frozenset(
     }
 )
 """The six-scenario vocabulary the bulk tier cycles through, unchanged (design §3.1, R-5)."""
-CAMPAIGN_SCENARIOS = BULK_CAMPAIGN_SCENARIOS | {"stable_growth"}
-"""Visible campaigns may also carry `stable_growth`, the R-5 reassignment target."""
+CAMPAIGN_SCENARIOS = BULK_CAMPAIGN_SCENARIOS | {"stable_growth", "saturating"}
+"""Visible campaigns may also carry `stable_growth`, the R-5 reassignment target, and
+`saturating`, the declared spend-response shape (`shape.saturation`, ADR-164)."""
 PRODUCT_SCENARIOS = frozenset({"returns_pressure", "stable_growth"})
 FORECAST_SHAPES = frozenset(
     {"regular", "trend_seasonal", "low_volume", "intermittent", "stockout", "launch", "delisted"}
@@ -84,6 +85,7 @@ type CampaignScenario = Literal[
     "flat_traffic_rising_conversion",
     "coverage_gap",
     "stable_growth",
+    "saturating",
 ]
 type ProductScenario = Literal["returns_pressure", "stable_growth"]
 type ForecastShapeName = Literal[

@@ -207,7 +207,7 @@ class TestTheEnvelopeCrossesTheWireIntact:
             claims = [item for item in renderings if item["kind"] == RenderingKind.CLAIM.value]
             assert len(claims) == 1
             assert claims[0]["text"].startswith("The platform declares 124 metrics")
-            assert len(grounding["collections"]) == 8
+            assert len(grounding["collections"]) == 9
             assert "receipt_token" not in grounding
             return
         descriptor = next(

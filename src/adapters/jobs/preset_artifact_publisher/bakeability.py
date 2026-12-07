@@ -17,6 +17,7 @@ import functools
 import math
 import pathlib
 import sys
+from array import array
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from typing import TYPE_CHECKING, Any, TypedDict, cast
@@ -59,7 +60,9 @@ from adapters.jobs.preset_artifact_publisher.audiences_source import (
 from adapters.jobs.preset_artifact_publisher.campaign_source import (
     REPRESENTATIVE_CAMPAIGNS,
     campaign_portfolio_bake_plan_count,
+    longest_spend_response_span,
     representative_bake_batch,
+    representative_spend_response_batch,
     representative_windows,
 )
 from adapters.jobs.preset_artifact_publisher.group_stream import RESIDENT_GROUPS, SinkSlot
@@ -117,9 +120,11 @@ from adapters.outbound.commerce_identity import load_commerce_identity_bridge
 from adapters.outbound.media_taxonomy import load_media_taxonomy
 from adapters.outbound.metric_dictionary import load_catalog
 from adapters.outbound.publication_selection import MAX_PRESET_SNAPSHOT_PARTITIONS
+from adapters.outbound.saturation_policy import POLICY_PATH as SPEND_RESPONSE_POLICY_PATH
+from adapters.outbound.saturation_policy import load_policy as load_spend_response_policy
 from adapters.outbound.spend_roster import SPEND_FACT
 from adapters.producer.packs import load_query_packs
-from domain.measurement.folds import KeyedColumn
+from domain.measurement.folds import KeyedColumn, SlottedFold
 from domain.measurement.pack_coverage import PackCoverageVerdict, PackDayVersions
 from domain.measurement.rosters import Roster
 from domain.operations.bake_memory import (
@@ -162,12 +167,21 @@ from domain.presentation.page_schemas import (
 from domain.presentation.preset_artifacts import (
     MAX_PRESET_ARTIFACT_BYTES,
     SIBLING_INDEX_SHARD_ENTRIES,
+    canonical_preset_artifact_json,
 )
 from domain.presentation.reach import FREQUENCY_DECLARED_PERIODS, OVERLAP_DECLARED_PERIODS
 from domain.presentation.retail_health import RETAIL_HEALTH_MAX_ROWS
 from domain.presentation.retention import ARP_PATH, STANDARD_PATH
 from domain.presentation.temporal import preset_days
 from domain.producer.models import DEFAULT_CADENCE_LAG_DAYS
+from domain.saturation.store import (
+    CurveEvidence,
+    CurveState,
+    StoredCurve,
+    curve_shard_payload,
+    shard_search_cap,
+)
+from domain.saturation.weekly import WEEK_DAYS
 from domain.semantics.amc_instance import AmcInstanceKind
 from domain.semantics.analytical_resolution import AuthorizedAnalyticalScope
 from domain.semantics.calendar_periods import (
@@ -196,6 +210,7 @@ if TYPE_CHECKING:  # pragma: no cover
     from domain.data_contracts.contract import DataContract
     from domain.measurement.planning import QueryPlan
     from domain.presentation.page_schemas import PresentationPageSchemaSet
+    from domain.saturation.policy import SpendResponsePolicy
 
 __all__ = [
     "BAKER_LAMBDA_TIMEOUT_SECONDS",
@@ -270,15 +285,16 @@ def _with_index(pair_objects: int) -> int:
     return pair_objects + sibling_index_shard_count(pair_objects // 2 - 1)
 
 
-def campaign_bake_object_count(filter_populations: tuple[int, ...]) -> int:
+def campaign_bake_object_count(filter_populations: tuple[int, ...], curve_shards: int = 0) -> int:
     """Count the immutable objects one Campaigns variant writes for its filters' populations.
 
     Each filter writes every ordering's segments and its name roster's shards, each a public
     body and a private custody; its canonical first segment is the filter's own parent (the
     pointer's body for All channels), so a filter of S segments and R roster shards writes
-    2 x (orderings x S + R) objects. Every pair but the parent's is a sibling, and the stage
-    indexes them in shards of `SIBLING_INDEX_SHARD_ENTRIES` (ADR-145). The local estate
-    acceptance holds this count equal to a real seven-sibling bake's.
+    2 x (orderings x S + R) objects. The bake's `curve_shards` spend-response shards are one
+    pair each (ADR-164). Every pair but the parent's is a sibling, and the stage indexes them in
+    shards of `SIBLING_INDEX_SHARD_ENTRIES` (ADR-145). The local estate acceptance holds this
+    count equal to a real seven-sibling bake's.
     """
     return _with_index(
         sum(
@@ -289,7 +305,14 @@ def campaign_bake_object_count(filter_populations: tuple[int, ...]) -> int:
             )
             for count in filter_populations
         )
+        + 2 * curve_shards
     )
+
+
+@functools.cache
+def spend_response_policy(root: pathlib.Path) -> SpendResponsePolicy:
+    """Return the spend-response policy the Campaigns bake fits with (ADR-164)."""
+    return load_spend_response_policy(root / SPEND_RESPONSE_POLICY_PATH).policy
 
 
 def audiences_bake_object_count(listed: int, campaign_pages: int, path_items: Iterable[int]) -> int:
@@ -372,11 +395,22 @@ class ResidentModel:
     render: int
     memory_bytes: int
     records: int = 0
+    slots: int = 0
+    curves: int = 0
 
     @property
     def total(self) -> int:
         """`resident(row)`: the sum of every term."""
-        return self.writes + self.raw + self.shaped + self.kept + self.render + self.records
+        return (
+            self.writes
+            + self.raw
+            + self.shaped
+            + self.kept
+            + self.render
+            + self.records
+            + self.slots
+            + self.curves
+        )
 
     @property
     def limit(self) -> int:
@@ -392,7 +426,8 @@ class ResidentModel:
         """Print every term, so the gate's number is derived in the open, never typed."""
         return (
             f"W {self.writes} + raw {self.raw} + shaped {self.shaped} + kept {self.kept} + "
-            f"render {self.render} + records {self.records} = {self.total} B <= {self.limit} B "
+            f"render {self.render} + records {self.records} + slots {self.slots} + curves "
+            f"{self.curves} = {self.total} B <= {self.limit} B "
             f"({BAKE_RESIDENT_SHARE:g} x {self.memory_bytes}) at ceiling {self.ceiling}"
         )
 
@@ -412,6 +447,8 @@ def resident(  # noqa: PLR0913 -- one row's certified widths, the ceiling, terms
         resident(row) = W + Q x max_held x B_raw + sum(held widths) x B_shaped
                         + sum(fold max_kept) x B_kept + max_held x B_render
                         + sum(record stores' max_kept) x B_record
+                        + sum(slotted folds' per_key_slots) x V x B_slot
+                        + sum(held curve records) x B_curve
 
     A slot certified at `BAKE_MAX_ROWS` is counted at `ceiling`, so the probe can ask what each
     candidate value means; a slot with its own smaller bound (a fixed axis, the ranked 50)
@@ -428,6 +465,7 @@ def resident(  # noqa: PLR0913 -- one row's certified widths, the ceiling, terms
         for item in (*certificate.kept, *certificate.retained)
     )
     records = tuple(ceiling if item == BAKE_MAX_ROWS else item for item in certificate.records)
+    curves = tuple(ceiling if item == BAKE_MAX_ROWS else item for item in certificate.curves)
     held = max(widths, default=0)
     return ResidentModel(
         key=key,
@@ -439,6 +477,9 @@ def resident(  # noqa: PLR0913 -- one row's certified widths, the ceiling, terms
         render=held * terms.render,
         memory_bytes=memory_bytes,
         records=sum(records) * terms.record,
+        # A slotted fold keeps one key per authorized campaign, which the bake caps at V.
+        slots=sum(certificate.slotted) * ceiling * terms.slot,
+        curves=sum(curves) * terms.curve,
     )
 
 
@@ -463,13 +504,19 @@ def longest_daily_window_days(rows: tuple[tuple[str, RowCertificate], ...]) -> i
     A daily series (grouped by `date_key`) spans at most its window's days. A periodic read is
     one row set per complete period whatever its length (a quarter, a vintage), and a read that
     sums its window into one row per key (Reach's quarter campaign count) multiplies nothing.
+    A plan a slotted fold reduces keeps fixed slots per key, never a row per day, so it is
+    counted in `resident` instead (ADR-164 amends ADR-152).
     """
     return max(
         (
             plan.window.days
             for _key, certificate in rows
-            for plan in certificate.plans
-            if not plan.periodic and _DAYS in plan.group_by
+            for plan, slots in zip(
+                certificate.plans,
+                certificate.per_key_slots or (None,) * len(certificate.plans),
+                strict=True,
+            )
+            if slots is None and not plan.periodic and _DAYS in plan.group_by
         ),
         default=0,
     )
@@ -657,7 +704,9 @@ def ceiling_objects(page: str, ceiling: int) -> int:
     absent ones (the roster held to the ceiling).
     """
     if page == "campaigns":
-        return campaign_bake_object_count((ceiling, ceiling, ceiling))
+        # The shard search's cap at the ceiling: the most curve shards the bake can write.
+        cap = shard_search_cap(ceiling, spend_response_policy(pathlib.Path.cwd()))
+        return campaign_bake_object_count((ceiling, ceiling, ceiling), cap)
     if page == "audiences":
         paths = sum(len(items) for items in DELIVERY_PATHS.values())
         return audiences_bake_object_count(ceiling, ceiling, (2 * ceiling,) * paths)
@@ -1057,6 +1106,7 @@ def main() -> int:
         *d2_contract_findings(root),
         *memory_findings(root),
         *write_width_findings(root),
+        *spend_response_findings(root),
     )
     if findings:
         for finding in sorted(findings, key=lambda item: (item.page_id, item.rule, item.message)):
@@ -1078,7 +1128,8 @@ def main() -> int:
         f"  BAKE_MAX_ROWS={BAKE_MAX_ROWS}, BAKE_LONGEST_WINDOW_DAYS={BAKE_LONGEST_WINDOW_DAYS}, "
         f"BAKE_MAX_STREAMED_ROWS={BAKE_LONGEST_WINDOW_DAYS * BAKE_MAX_ROWS}; terms "
         f"B_raw {BAKE_MEMORY_TERMS.raw}, B_shaped {BAKE_MEMORY_TERMS.shaped}, B_kept "
-        f"{BAKE_MEMORY_TERMS.kept}, B_render {BAKE_MEMORY_TERMS.render} B "
+        f"{BAKE_MEMORY_TERMS.kept}, B_render {BAKE_MEMORY_TERMS.render}, B_slot "
+        f"{BAKE_MEMORY_TERMS.slot}, B_curve {BAKE_MEMORY_TERMS.curve} B "
         f"({BAKE_MEMORY_TERMS.measured}); W {WRITES_IN_FLIGHT_BYTES} B"
     )
     for model in models:
@@ -1103,9 +1154,18 @@ def main() -> int:
             f"  write {page}#{row['variant']}: write_seconds "
             f"{float(BAKE_TASKS['write_seconds'][page]):g} s <= {WRITE_ALLOWANCE_SECONDS:g} s"
         )
+    policy = spend_response_policy(root)
+    print(
+        f"  campaigns curve shard: at most {policy.store.entries_max} entries, "
+        f"{worst_case_curve_shard_bytes(policy)} B at their widest <= "
+        f"{MAX_PRESET_ARTIFACT_BYTES} B"
+    )
     for campaigns in CAMPAIGN_SIZING_ESTATES:
-        # At most: All channels, Sponsored ads and one channel each holding every campaign.
-        objects = campaign_bake_object_count((campaigns, campaigns, campaigns))
+        # At most: All channels, Sponsored ads and one channel each holding every campaign,
+        # and the curve shard search's cap.
+        objects = campaign_bake_object_count(
+            (campaigns, campaigns, campaigns), shard_search_cap(campaigns, policy)
+        )
         print(
             f"  campaigns at {campaigns} campaigns: at most {objects} objects per variant over "
             f"up to {CAMPAIGN_MAX_FILTER_SIBLINGS} filter siblings; the write term budgets "
@@ -1162,6 +1222,13 @@ class RowCertificate:
     records: tuple[int, ...] = field(default=(), compare=False, repr=False)
     """Each compact per-entity store's bound (`KeyedColumns.max_kept`), counted once however
     many slots fold into it: Campaigns' one record per campaign (ADR-152)."""
+    per_key_slots: tuple[int | None, ...] = field(default=(), compare=False, repr=False)
+    """Aligned with `plans`: the slots per key of the slotted fold reducing each plan, or None
+    (ADR-164). Empty when no plan is slotted."""
+    slotted: tuple[int, ...] = field(default=(), compare=False, repr=False)
+    """Each slotted fold's slots per key; it keeps one key per campaign, up to the ceiling."""
+    curves: tuple[int, ...] = field(default=(), compare=False, repr=False)
+    """Each spend-response fit's held records bound: one per campaign (ADR-164)."""
 
     def __post_init__(self) -> None:
         if self.count < 1 or not self.phases or sum(self.phases) != self.count:
@@ -1296,6 +1363,8 @@ class _WidthTerms(TypedDict):
     widths: tuple[int, ...]
     kept: tuple[int, ...]
     records: tuple[int, ...]
+    per_key_slots: tuple[int | None, ...]
+    slotted: tuple[int, ...]
 
 
 def _width_terms(*batches: PreparedMeasurementBatch) -> _WidthTerms:
@@ -1307,10 +1376,13 @@ def _width_terms(*batches: PreparedMeasurementBatch) -> _WidthTerms:
     widths: list[int] = []
     kept: list[int] = []
     stores: dict[int, int] = {}
+    aligned: list[int | None] = []
+    slotted: list[int] = []
     for prepared in batches:
         for operation in prepared.operations:
             reduction = operation.request.reduction
             for item in operation.plans:
+                slots: int | None = None
                 if reduction is None:
                     widths.append(item.max_rows)
                 elif isinstance(reduction, SinkSlot):
@@ -1320,8 +1392,21 @@ def _width_terms(*batches: PreparedMeasurementBatch) -> _WidthTerms:
                     # Every column of one store is one record per entity: counted once.
                     stores[id(reduction.store)] = reduction.store.max_kept
                 else:
-                    kept.append(reduction().max_kept)
-    return _WidthTerms(widths=tuple(widths), kept=tuple(kept), records=tuple(stores.values()))
+                    fold = reduction()
+                    if isinstance(fold, SlottedFold):
+                        # Fixed slots per key (ADR-164): counted per campaign, not per day.
+                        slots = fold.per_key_slots
+                        slotted.append(slots)
+                    else:
+                        kept.append(fold.max_kept)
+                aligned.append(slots)
+    return _WidthTerms(
+        widths=tuple(widths),
+        kept=tuple(kept),
+        records=tuple(stores.values()),
+        per_key_slots=tuple(aligned) if slotted else (),
+        slotted=tuple(slotted),
+    )
 
 
 def _symbols(*builders: Callable[..., object]) -> tuple[str, ...]:
@@ -1338,10 +1423,12 @@ _COUNTING_ROSTERS = ("roster_port", "counting port answering an empty roster")
 
 
 def _campaigns_row(root: pathlib.Path, variant: str) -> RowCertificate:
-    """Return the real portfolio bake batch, through a counting roster port (ADR-152).
+    """Return the real portfolio bake batch and its spend-response reads (ADR-152, ADR-164).
 
-    Its 26 reads fold into one compact record per campaign and seven filters' daily sums, so
-    the certificate is the same at any population; the store's bound is `BAKE_MAX_ROWS`.
+    Its 26 portfolio reads fold into one compact record per campaign and seven filters' daily
+    sums, and its 3 spend-response reads into two weekly folds and the overlap groups, all in
+    one execution, so the certificate is the same at any population; the stores' bound is
+    `BAKE_MAX_ROWS`, and the fit holds one record per campaign.
     """
     days = preset_days(TemporalPresetId(variant))
     period, prior = representative_windows(days)
@@ -1357,18 +1444,26 @@ def _campaigns_row(root: pathlib.Path, variant: str) -> RowCertificate:
         )
     )
     batch = representative_bake_batch(service, bridge, days, CAMPAIGN_MAX_FILTER_SIBLINGS)
-    plans = _distinct_plans(batch.prepared)
+    policy = spend_response_policy(root)
+    spend = representative_spend_response_batch(service, bridge, policy)
+    plans = (*_distinct_plans(batch.prepared), *_distinct_plans(spend))
     phases = (len(rosters.read), len(plans)) if rosters.read else (len(plans),)
     return RowCertificate(
         sum(phases),
         phases,
         f"portfolio bake batch over {variant} and its equal prior, at any campaign count: "
         f"22 compares into one compact record per campaign, 4 daily sums over "
-        f"{CAMPAIGN_MAX_FILTER_SIBLINGS} filters; {len(rosters.read)} spend-roster reads",
+        f"{CAMPAIGN_MAX_FILTER_SIBLINGS} filters, {len(spend.plans)} spend-response reads over "
+        f"{policy.weeks.max_weeks} weeks in the same execution; {len(rosters.read)} "
+        f"spend-roster reads",
         plans,
         tuple(rosters.read),
-        builder=_symbols(CampaignArtifactMeasurementService.portfolio_batch),
-        **_width_terms(batch.prepared),
+        builder=_symbols(
+            CampaignArtifactMeasurementService.portfolio_batch,
+            CampaignArtifactMeasurementService.spend_response_batch,
+        ),
+        **_width_terms(batch.prepared, spend),
+        curves=(BAKE_MAX_ROWS,),
         fixture=(
             _REFERENCE_FIXTURE,
             ("window", _range(period)),
@@ -1377,6 +1472,7 @@ def _campaigns_row(root: pathlib.Path, variant: str) -> RowCertificate:
             ("selection_marketplaces", "1"),
             ("filters", str(CAMPAIGN_MAX_FILTER_SIBLINGS)),
             ("sort", "spend desc"),
+            ("spend_response_span", _range(longest_spend_response_span(policy).window)),
             _COUNTING_ROSTERS,
         ),
     )
@@ -1915,6 +2011,14 @@ def page_source_horizons(
         derived[page] = HorizonDerivation(
             window, comparison, lookback, tuple(item.contract_id for item in contributing)
         )
+        if page == "campaigns":
+            # The spend-response span (ADR-164): up to `max_weeks` complete weeks, a partial
+            # week before the first Monday, all settled `lookback` days before the last data day.
+            weeks = spend_response_policy(root).weeks.max_weeks
+            spend = replace(
+                derived[page], window_days=WEEK_DAYS * weeks + WEEK_DAYS - 1, comparison_days=0
+            )
+            derived[page] = max(derived[page], spend, key=lambda item: item.days)
     return derived
 
 
@@ -1987,6 +2091,89 @@ def source_horizon_findings(root: pathlib.Path) -> tuple[BakeabilityFinding, ...
                     f"policy derives {derived[page].days}.",
                 )
             )
+    return tuple(findings)
+
+
+_WIDEST_STORED_FLOAT = -1.2345e-100
+"""A 5-significant-digit float at its widest JSON form, 12 characters."""
+_WIDEST_MONEY = 999_999_999.99
+"""Spend at the route's `max_weekly_amount` bound, to cents."""
+
+
+def worst_case_curve_shard_bytes(policy: SpendResponsePolicy) -> int:
+    """Return the bytes of a curve shard of `entries_max` published entries at their widest.
+
+    Every entry is a published curve over `max_weeks` usable weeks, with every draw, residual
+    and ratio at the widest stored float and every spend at the largest weekly amount.
+    """
+    weeks = policy.weeks.max_weeks
+    span = longest_spend_response_span(policy)
+    widest = _WIDEST_STORED_FLOAT
+
+    def entry(index: int) -> StoredCurve:
+        evidence = CurveEvidence(
+            f"campaign:worst-{index:03d}",
+            "amazon_us",
+            span,
+            "USD",
+            weeks,
+            weeks,
+            span.start,
+            span.end,
+            _WIDEST_MONEY,
+            _WIDEST_MONEY,
+            _WIDEST_MONEY,
+            widest,
+            _WIDEST_MONEY * weeks,
+            2**53,
+        )
+        draws = array("d", [widest] * policy.fit.draws)
+        return StoredCurve(
+            evidence,
+            CurveState.STILL_RISING,
+            widest,
+            widest,
+            draws,
+            draws,
+            array("d", [widest] * weeks),
+        )
+
+    payload = curve_shard_payload(
+        tuple(entry(index) for index in range(policy.store.entries_max)),
+        shard_search_cap(BAKE_MAX_ROWS, policy),
+        "f" * 64,
+    )
+    return len(canonical_preset_artifact_json(payload).encode())
+
+
+def spend_response_findings(root: pathlib.Path) -> tuple[BakeabilityFinding, ...]:
+    """Refuse a curve shard that could pass the artifact cap and so refuse the page (ADR-164).
+
+    Its custody holds one row per entry, as a ranked segment's does, so `entries_max` within a
+    segment's rows bounds the custody by one that already bakes.
+    """
+    policy = spend_response_policy(root)
+    findings: list[BakeabilityFinding] = []
+    size = worst_case_curve_shard_bytes(policy)
+    if size > MAX_PRESET_ARTIFACT_BYTES:
+        findings.append(
+            BakeabilityFinding(
+                "campaigns",
+                "spend-response-shard-size",
+                f"a curve shard of {policy.store.entries_max} published entries at their widest "
+                f"is {size} B, over the {MAX_PRESET_ARTIFACT_BYTES} B artifact cap; lower "
+                "store.entries_max.",
+            )
+        )
+    if policy.store.entries_max > CAMPAIGN_PORTFOLIO_MAX_ROWS:
+        findings.append(
+            BakeabilityFinding(
+                "campaigns",
+                "spend-response-shard-custody",
+                f"store.entries_max {policy.store.entries_max} exceeds a segment's "
+                f"{CAMPAIGN_PORTFOLIO_MAX_ROWS} custody rows.",
+            )
+        )
     return tuple(findings)
 
 

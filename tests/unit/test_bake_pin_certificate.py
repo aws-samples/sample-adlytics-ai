@@ -21,7 +21,10 @@ prefetch families, each whole-scope read at the row's declared horizon:
 
 It encodes each list with the real `encode_reads`, builds the exact pin transaction with the real
 store's `_bake_pin_members` over all 20 blobs, and measures every item and the aggregate with
-`Stage1DynamoByteOracle.validate_envelope` and `graph_transaction_bytes`. A scope's history is
+`Stage1DynamoByteOracle.validate_envelope` and `graph_transaction_bytes`. Since ADR-164's owner
+decision D-5 each blob is a content-addressed object in the artifact bucket and its item names
+it by digest, so the items stay small whatever the reads; the certificate measures each object
+too, and the horizons still bound the objects' bytes. A scope's history is
 grown from a governed fixture shape (one CURRENT bucket per period), with pins that carry the
 stored shape and entropy. The certified figures are taken at saturation: once history is longer
 than every row's horizon footprint, more history leaves the pin byte-identical (invariance). The
@@ -118,8 +121,6 @@ from ports.outbound.served_periods import ServedPeriodsRequest
 from ports.outbound.source_coverage import SourceCoverageRequest
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
-
     from adapters.outbound.dynamodb.graph_transactions import Member
     from domain.measurement.planning import QueryPlan
     from domain.semantics.publication import PartitionIdentity, PublicationScope
@@ -141,9 +142,6 @@ PHASE_B_SPAN_DAYS = 463
 """The approved full-history load (`synthetic-entity-catalog.yaml` `fixture_span`)."""
 INVARIANCE_DAYS = (2_000, 3_650, 7_300)
 """History depths past every row's horizon footprint: the pin must be byte-identical at each."""
-PREVIOUS_CERTIFIED_AGGREGATE = 1_214_959
-PREVIOUS_CERTIFIED_LARGEST_ITEM = 93_533
-"""The first S0 run's unbounded pin at the measured 85 days (the figure this remedy answers)."""
 _COVERAGE_PAGES = frozenset({"campaigns", "retail-health", "scorecard", "new-customers"})
 _SERVED_CONTRACTS = {
     "reach": (EXPOSURE_CONTRACT, FREQUENCY_PLATFORM, FREQUENCY_CHANNEL),
@@ -513,6 +511,7 @@ class PinMeasure:
 
     reads: tuple[int, ...]
     blobs: tuple[int, ...]
+    """Each row's reads object, in bytes (D-5)."""
     items: tuple[tuple[str, int], ...]
     oracle_aggregate: int
     aggregate: int
@@ -521,6 +520,11 @@ class PinMeasure:
     def largest(self) -> tuple[str, int]:
         """Return the largest resulting item's `sk` and conservative bytes."""
         return max(self.items, key=lambda item: item[1])
+
+    @property
+    def object_bytes(self) -> int:
+        """Every row's reads object together: what one bake reads back."""
+        return sum(self.blobs)
 
 
 def _members(
@@ -624,32 +628,10 @@ def saturation_days() -> int:
     return footprint
 
 
-def unbounded_crossings() -> tuple[int, int]:
-    """Negative control: the unbounded pin's first history depths over 400,000 / 4,000,000."""
-
-    def first(predicate: Callable[[PinMeasure], bool]) -> int:
-        low, high = MEASURED_HISTORY_DAYS, MEASURED_HISTORY_DAYS
-        while not predicate(measure_pin(high, bounded=False)):
-            low, high = high, high * 2
-        while high - low > 1:
-            middle = (low + high) // 2
-            if predicate(measure_pin(middle, bounded=False)):
-                high = middle
-            else:
-                low = middle
-        return high
-
-    return (
-        first(lambda found: found.largest[1] > MAX_CONSERVATIVE_SERVICE_ITEM_BYTES),
-        first(lambda found: found.aggregate > MAX_AGGREGATE_TARGET_UPPER_BOUND_BYTES),
-    )
-
-
 def certificate_pin_section() -> dict[str, Any]:
     """Return the pin-size section `d2-certificate.json` commits, measured at saturation."""
     saturated = saturation_days()
     measured = measure_pin(saturated)
-    item_over, aggregate_over = unbounded_crossings()
     rows: list[dict[str, Any]] = []
     for figure, reads, blob, (sk, size) in zip(
         figures(), measured.reads, measured.blobs, measured.items, strict=False
@@ -685,16 +667,17 @@ def certificate_pin_section() -> dict[str, Any]:
         "largest_item": {"sk": largest_sk, "bytes": largest},
         "aggregate_bytes": measured.aggregate,
         "oracle_aggregate_bytes": measured.oracle_aggregate,
+        "object_bytes": measured.object_bytes,
+        "largest_object_bytes": max(measured.blobs),
         "headroom": {
             "item_bytes": MAX_CONSERVATIVE_SERVICE_ITEM_BYTES - largest,
             "aggregate_bytes": MAX_AGGREGATE_TARGET_UPPER_BOUND_BYTES - measured.aggregate,
-            "vs_previous_aggregate_bytes": PREVIOUS_CERTIFIED_AGGREGATE - measured.aggregate,
-            "vs_previous_largest_item_bytes": PREVIOUS_CERTIFIED_LARGEST_ITEM - largest,
         },
         "by_history_days": {
             str(days): {
                 "largest_item_bytes": measure_pin(days).largest[1],
                 "aggregate_bytes": measure_pin(days).aggregate,
+                "object_bytes": measure_pin(days).object_bytes,
             }
             for days in (MEASURED_HISTORY_DAYS, PHASE_B_SPAN_DAYS, 731, saturated)
         },
@@ -702,16 +685,15 @@ def certificate_pin_section() -> dict[str, Any]:
             "history_days": [saturated, *INVARIANCE_DAYS],
             "byte_identical": all(
                 measure_pin(days).items == measured.items
-                and measure_pin(days).aggregate == measured.aggregate
+                and measure_pin(days).blobs == measured.blobs
                 for days in INVARIANCE_DAYS
             ),
         },
         "negative_control_unbounded": {
-            "item_over_400000_at_history_days": item_over,
-            "aggregate_over_4000000_at_history_days": aggregate_over,
-            "aggregate_bytes_at_measured_history": measure_pin(
-                MEASURED_HISTORY_DAYS, bounded=False
-            ).aggregate,
+            "object_bytes_by_history_days": {
+                str(days): measure_pin(days, bounded=False).object_bytes
+                for days in (MEASURED_HISTORY_DAYS, PHASE_B_SPAN_DAYS, 731)
+            },
         },
         "over_cap_plans": [list(item) for item in over_cap_plans()],
     }
@@ -771,34 +753,37 @@ def test_the_recorded_roster_output_digest_reproduces_on_this_tree() -> None:
 
 
 def test_pin_bytes_are_invariant_once_history_passes_every_horizon() -> None:
-    """T1: past the horizon footprint, more history leaves every item and the aggregate fixed."""
+    """T1: past the horizon footprint, more history leaves every item and object fixed."""
     saturated = measure_pin(saturation_days())
     for days in INVARIANCE_DAYS:
         assert measure_pin(days).items == saturated.items
-        assert measure_pin(days).aggregate == saturated.aggregate
-    # Paired control: with the horizons removed the same pin grows with history.
-    unbounded = [measure_pin(days, bounded=False).aggregate for days in (85, 463, 731)]
+        assert measure_pin(days).blobs == saturated.blobs
+    # Paired control: with the horizons removed the same objects grow with history.
+    unbounded = [measure_pin(days, bounded=False).object_bytes for days in (85, 463, 731)]
     assert unbounded == sorted(unbounded)
     assert unbounded[0] < unbounded[-1]
 
 
-def test_the_saturated_pin_is_within_the_envelope_and_at_most_the_first_certificate() -> None:
-    """T2: the certified (saturated) pin passes the oracle and is no larger than S0's first."""
+def test_the_saturated_pin_is_within_the_envelope_and_its_items_hold_no_reads() -> None:
+    """T2: the certified pin passes the oracle, and its items no longer carry the reads (D-5).
+
+    With the 52-week spend-response reads the Campaigns reads lists are far past the 400,000 B
+    item limit at one marketplace; only their digests are in the items.
+    """
     saturated = saturation_days()
     validate_pin(saturated)
     measured = measure_pin(saturated)
-    assert measured.largest[1] <= PREVIOUS_CERTIFIED_LARGEST_ITEM
-    assert measured.aggregate <= PREVIOUS_CERTIFIED_AGGREGATE
-    # Paired control: horizons inflated to 1,000 days fail the same bound.
+    campaigns = next(
+        blob
+        for figure, blob in zip(figures(), measured.blobs, strict=True)
+        if figure.key == "campaigns#30d"
+    )
+    assert campaigns > 100_000
+    assert measured.largest[1] < 10_000  # 4,238 B measured (retail-health#14d), was 71,062 B
+    # Paired control: horizons inflated to 1,000 days grow the objects, never the items.
     inflated = measure_pin(3_650, horizon_days=1_000)
-    assert inflated.aggregate > PREVIOUS_CERTIFIED_AGGREGATE
-
-
-def test_the_unbounded_control_crosses_the_ceilings_the_first_certificate_found() -> None:
-    """The negative control is the stop this remedy answers: an unbounded pin breaks."""
-    item_over, aggregate_over = unbounded_crossings()
-    assert aggregate_over < PHASE_B_SPAN_DAYS
-    assert item_over < 3_650
+    assert inflated.object_bytes > measured.object_bytes
+    assert inflated.largest[1] == measured.largest[1]
 
 
 def test_the_committed_pin_section_is_the_measured_one() -> None:

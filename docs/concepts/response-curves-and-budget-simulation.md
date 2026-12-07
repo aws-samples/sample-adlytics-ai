@@ -6,6 +6,8 @@
 | **Status** | Proposed. Not accepted or implemented. The design was approved on the owner's behalf on 2026-10-07, under authority the owner delegated; the owner hasn't reviewed the final design yet. The ADRs in §5 are Proposed. |
 | **Last updated** | 2026-10-07 |
 | **Owns** | How campaign response curves, the baseline forecast and the read-only budget simulator fit together: what each needs, how each is checked, how they combine, and what every label means. |
+
+> **Deferred by [ADR-164](../decisions/adr-164-ship-a-gated-power-curve-spend-response-before-the-hierarchical-model.md), 2026-12-03.** A gated per-campaign power curve ships first; this design and its ADRs stay Proposed and deferred.
 | **Applied by** | [Saturation](../capabilities/saturation/README.md) · [Forecasting](../capabilities/forecasting/README.md) · [Source Acquisition](../capabilities/source-acquisition/README.md) · [Load Path](../capabilities/load-path/README.md) · [Data Layer](../capabilities/data-layer/README.md) · [Operational Data-Flow Status](../capabilities/operational-data-flow-status/README.md) |
 | **Conventions** | [Documentation conventions](../conventions.md) |
 

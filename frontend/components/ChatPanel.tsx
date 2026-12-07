@@ -87,8 +87,10 @@ export const TOOL_STEP_LABELS: Readonly<Record<string, string>> = {
   forecast_list_asins: 'Listed the products in the demand forecast',
   forecast_query_asins: "Read products' demand forecasts",
   forecast_summarize_asin: "Read one product's forecast beside its recent weeks",
+  measurement_campaign_spend_response: "Read a campaign's stored spend-response curve",
   measurement_compare_windows: 'Compared a metric across two windows',
   measurement_metric_by_grain: "Read a metric's breakdown or trend",
+  measurement_simulate_spend_change: 'Projected a change in weekly campaign spend',
   measurement_top_n: 'Ranked a metric',
 };
 export function toolStepLabel(toolName: string): string {

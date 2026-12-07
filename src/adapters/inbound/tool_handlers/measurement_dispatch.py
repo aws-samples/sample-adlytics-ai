@@ -18,6 +18,7 @@ from adapters.inbound.tool_handlers.resolved_measurement import (
     SemanticMeasurementContext,
     request_from_semantic_intent,
 )
+from adapters.inbound.tool_handlers.spend_response import SpendResponseTool
 from adapters.outbound.catalog import MetricWindowDefaults
 from domain.catalog.capability import Catalog
 from domain.data_contracts.contract import DataContract
@@ -43,21 +44,27 @@ class MeasurementDispatch:
     """Coverage-derived governed window defaulting; None keeps the explicit-window refusal."""
 
     @staticmethod
-    def tool(name: str) -> MeasurementTool:
-        """Resolve the declared tool name or return a classified boundary refusal."""
-        try:
-            return MeasurementTool(name)
-        except ValueError:
-            raise ValidationError(
-                code=gateway.BAD_INVOCATION,
-                description=(
-                    "The requested tool is not implemented by this measurement target. "
-                    "Available tools: "
-                    + ", ".join(sorted(member.value for member in MeasurementTool))
-                    + "."
-                ),
-                context={"available": sorted(member.value for member in MeasurementTool)},
-            ) from None
+    def tool(name: str) -> MeasurementTool | SpendResponseTool:
+        """Resolve the declared tool name or return a classified boundary refusal.
+
+        The spend-response tools share this target (ADR-164) and answer from stored curves.
+        """
+        for tools in (MeasurementTool, SpendResponseTool):
+            try:
+                return tools(name)
+            except ValueError:
+                continue
+        available = sorted(
+            member.value for tools in (MeasurementTool, SpendResponseTool) for member in tools
+        )
+        raise ValidationError(
+            code=gateway.BAD_INVOCATION,
+            description=(
+                "The requested tool is not implemented by this measurement target. "
+                "Available tools: " + ", ".join(available) + "."
+            ),
+            context={"available": available},
+        )
 
     def request_from(
         self,
