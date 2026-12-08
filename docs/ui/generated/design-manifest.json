@@ -76,11 +76,11 @@
         },
         {
           "path": "docs/ui/retail-health/operational-design.md",
-          "sha256_prefix": "bbb718d0"
+          "sha256_prefix": "e0f71f43"
         },
         {
           "path": "docs/ui/retail-health/low-level-design.md",
-          "sha256_prefix": "9557da14"
+          "sha256_prefix": "b244fdd8"
         },
         {
           "path": "docs/ui/retail-health/mockup.html",

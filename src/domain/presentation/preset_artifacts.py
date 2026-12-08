@@ -85,9 +85,10 @@ MAX_PRESET_ARTIFACT_BYTES = 256_000
 
 It is at most ``artifacts.MAX_ARTIFACT_BYTES`` minus the serve growth G (22,799 B), so a body
 under it always serves. The platform limit behind it is DynamoDB's 400,000 B item: a 50-row
-served parent's item adds 37,109 B of framing and escapes, so the item allows a body of about
+served parent's item adds 37,011 B of framing and escapes, so the item allows a body of about
 340,000 B. 256,000 B is kept under that ceiling because it also bounds the bake write buffer W
-(``bake_memory.py``), and dev's measured bodies fit it (largest 228,374 B, 2026-11).
+(``bake_memory.py``). A Retail health parent's terms are bounded except its titles and figure
+widths (``docs/ui/preset-artifact-publisher.md``, "The body cap").
 """
 MAX_PRESET_POINTER_ROSTER = 4
 PRESET_ARTIFACT_POINTER_CONFLICT = ErrorCode("PRESET_ARTIFACT", 1)

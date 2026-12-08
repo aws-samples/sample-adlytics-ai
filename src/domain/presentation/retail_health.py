@@ -55,7 +55,7 @@ from domain.shared_kernel.provenance import MeasurementBasis
 from domain.shared_kernel.values import DateRange, Grain
 
 RETAIL_HEALTH_ARTIFACT_TYPE = "RetailHealthArtifact"
-RETAIL_HEALTH_ARTIFACT_VERSION = 3
+RETAIL_HEALTH_ARTIFACT_VERSION = 4
 RETAIL_HEALTH_MAX_ROWS = 50
 RETAIL_HEALTH_TOTAL_GRAIN = Grain(("period", "marketplace"))
 RETAIL_HEALTH_ROW_GRAIN = Grain(("period", "product", "marketplace"))
@@ -541,6 +541,8 @@ class RetailHealthArtifact:
             or self.total_count <= self.truncation
         ):
             raise ValueError("Retail Health truncation is invalid.")
+        if len({row.freshness_qualifiers for row in self.rows}) > 1:
+            raise ValueError("Retail Health rows share the page's freshness qualifiers.")
         comparisons = (*self.totals, *(item for row in self.rows for item in row.comparisons))
         self._require_coverage(comparisons)
         require_change_blocks(
@@ -677,7 +679,6 @@ def retail_health_artifact_payload(artifact: RetailHealthArtifact) -> dict[str, 
                 "shipped_revenue_spark": _series_payload(
                     row.shipped_revenue_spark, "retail row spark"
                 ),
-                "freshness_qualifiers": list(row.freshness_qualifiers),
                 **(
                     {}
                     if row.selection_reference is None
@@ -686,6 +687,10 @@ def retail_health_artifact_payload(artifact: RetailHealthArtifact) -> dict[str, 
             }
             for row in artifact.rows
         ],
+        # Render format 14: the page-wide qualifiers once, not on each of up to 50 rows.
+        "freshness_qualifiers": list(artifact.rows[0].freshness_qualifiers)
+        if artifact.rows
+        else [],
         "total_count": artifact.total_count,
         "truncation": artifact.truncation,
         "reconciliation": None
@@ -963,25 +968,29 @@ _ARTIFACT_FIELDS = frozenset(
         "truncation",
         "reconciliation",
         "boundary",
+        "freshness_qualifiers",
     }
 )
+_ROW_QUALIFIED_FIELDS = _ARTIFACT_FIELDS - {"freshness_qualifiers"}
+"""A format-12 or format-13 body's fields: each row carried the page's qualifiers."""
 
 
 def retail_health_artifact_superseded(value: object) -> bool:
-    """Whether a decoded body is a Retail Health artifact baked before render format 13.
+    """Whether a decoded body is a Retail Health artifact baked before render format 14.
 
-    Such a body has every current field but a list of per-day trend points, and is never
-    decoded: a deploy that bumps the format leaves the retained body in place until the page's
-    next bake, and until then the preset is its not-yet-published absence. Any other shape is
-    not superseded; it stays malformed.
+    A format-12 body has a list of per-day trend points, and a format-13 body states the
+    page-wide freshness qualifiers on each row rather than once. Neither is decoded: a deploy
+    that bumps the format leaves the retained body in place until the page's next bake, and
+    until then the preset is its not-yet-published absence. Any other shape is not superseded;
+    it stays malformed.
     """
     if not isinstance(value, dict):
         return False
     item = cast("dict[str, object]", value)
     return (
-        frozenset(item) == _ARTIFACT_FIELDS
+        frozenset(item) == _ROW_QUALIFIED_FIELDS
         and item.get("kind") == "retail_health"
-        and isinstance(item.get("trend"), list)
+        and isinstance(item.get("trend"), (list, dict))
     )
 
 
@@ -996,6 +1005,8 @@ def retail_health_artifact_from_payload(value: object) -> RetailHealthArtifact:
     From render format 13 the trend and each row's spark are daily series that carry their
     basis, grain, units and span once; a format-12 body is refused here, and the serve path
     reads it as unpublished (`retail_health_artifact_superseded`), never through this decoder.
+    From render format 14 the page-wide freshness qualifiers are stated once and expanded into
+    each row here; a format-13 body is refused the same way.
     """
     item = _object(value, set(_ARTIFACT_FIELDS), "retail health artifact")
     # Every displayed comparison value carries the key or none does; a mix is a writer bug.
@@ -1021,7 +1032,13 @@ def retail_health_artifact_from_payload(value: object) -> RetailHealthArtifact:
         for raw in _items(item["absences"], "retail absences")
     )
     trend = _trend(item["trend"])
-    rows = tuple(_row(raw) for raw in _items(item["rows"], "retail rows"))
+    qualifiers = tuple(
+        _text(entry, "retail freshness")
+        for entry in _items(item["freshness_qualifiers"], "retail freshness")
+    )
+    rows = tuple(_row(raw, qualifiers) for raw in _items(item["rows"], "retail rows"))
+    if not rows and qualifiers:
+        raise ValueError("a Retail Health body without rows states no row qualifiers.")
     check_retail_fixed_statuses(item, "retail health artifact")
     reconciliation_value = item["reconciliation"]
     reconciliation = None
@@ -1087,13 +1104,15 @@ _ROW_FIELDS = frozenset(
         "title",
         "comparisons",
         "shipped_revenue_spark",
-        "freshness_qualifiers",
     }
 )
 
 
-def _row(value: object) -> RetailProductRow:
-    """Decode one product row; a served row also carries its opaque selection reference."""
+def _row(value: object, qualifiers: tuple[str, ...]) -> RetailProductRow:
+    """Decode one product row, giving it the page's freshness qualifiers.
+
+    A served row also carries its opaque selection reference.
+    """
     served = isinstance(value, dict) and "selection_reference" in value
     row = _object(
         value, {*_ROW_FIELDS, *(("selection_reference",) if served else ())}, "retail row"
@@ -1107,10 +1126,7 @@ def _row(value: object) -> RetailProductRow:
             for entry in _items(row["comparisons"], "retail row comparisons")
         ),
         _series_values(row["shipped_revenue_spark"], "retail row spark"),
-        tuple(
-            _text(entry, "retail row freshness")
-            for entry in _items(row["freshness_qualifiers"], "retail row freshness")
-        ),
+        qualifiers,
         _text(row["selection_reference"], "retail row selection reference") if served else None,
     )
 

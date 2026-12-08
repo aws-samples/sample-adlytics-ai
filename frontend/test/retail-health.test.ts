@@ -12,7 +12,7 @@ const FIXED_STATUSES = {
   return_reasons: { reason: 'Fictional return-reasons absence.' },
 } as const;
 function artifact(): Record<string, unknown> {
-  return { kind: 'retail_health', outcome: 'empty', period, prior_period: prior, distributor_view: 'MANUFACTURING', totals: [], absences: [], insights: [['demand-shape', 'perspective', 'not-generated'], ['returns-pressure', 'perspective', 'not-generated'], ['ordered-vs-shipped', 'perspective', 'not-generated'], ['retail-movers', 'observed', 'deterministic-v1']].map(([id, output_class, prompt_version]) => ({ id, output_class, prompt_version, artifact_revision: 'unpublished', state: 'unavailable', text: null, evidence_line: null })), trend: { current: [], prior: [] }, rows: [], total_count: 0, truncation: null, reconciliation: null, boundary: 'Retail actuals do not establish advertising attribution.', evidence_status: null, ...FIXED_STATUSES };
+  return { kind: 'retail_health', outcome: 'empty', period, prior_period: prior, distributor_view: 'MANUFACTURING', freshness_qualifiers: [], totals: [], absences: [], insights: [['demand-shape', 'perspective', 'not-generated'], ['returns-pressure', 'perspective', 'not-generated'], ['ordered-vs-shipped', 'perspective', 'not-generated'], ['retail-movers', 'observed', 'deterministic-v1']].map(([id, output_class, prompt_version]) => ({ id, output_class, prompt_version, artifact_revision: 'unpublished', state: 'unavailable', text: null, evidence_line: null })), trend: { current: [], prior: [] }, rows: [], total_count: 0, truncation: null, reconciliation: null, boundary: 'Retail actuals do not establish advertising attribution.', evidence_status: null, ...FIXED_STATUSES };
 }
 test('Retail Health decoder accepts a typed closed state and rejects altered fields', () => {
   assert.equal(parseRetailHealthArtifact(artifact()).outcome, 'empty');
@@ -85,7 +85,6 @@ function completeArtifact(): Record<string, unknown> {
       child_asin: 'b0fictional', parent_asin: 'b0fictionp', title: 'Fictional product',
       comparisons: ROW_METRICS.map((metric) => comparisonFixture(metric)),
       shipped_revenue_spark: series('retail_revenue_shipped', '2026-08-15', ['1']),
-      freshness_qualifiers: [],
     }],
     total_count: 1,
     reconciliation: { outcome: 'reconciled', as_of: '2026-08-21', product_revenue: null, reported_revenue: null, product_units: null, reported_units: null },
@@ -257,4 +256,15 @@ test('productName shows an ASIN-as-title once, upper case, captioned; any other 
   // A null title or ASIN keeps today's output.
   assert.deepEqual(productName(null, 'B0FIXTUR36'), { caption: 'B0FIXTUR36', name: null, unnamed: false });
   assert.deepEqual(productName('B0FIXTUR36', null), { caption: null, name: 'B0FIXTUR36', unnamed: false });
+});
+test('Retail Health decoder gives every row the page-wide qualifiers and refuses a format-13 body that states them per row', () => {
+  const served: Record<string, unknown> = { ...completeArtifact(), freshness_qualifiers: ['Latest day is preliminary'] };
+  const decoded = parseRetailHealthArtifact(served);
+  assert.deepEqual(decoded.rows.map((row) => row.freshness_qualifiers), [['Latest day is preliminary']]);
+  // Render format 13 repeated the list on each row and had no page key.
+  const { freshness_qualifiers: qualifiers, ...rest } = served;
+  const format13 = { ...rest, rows: (rest.rows as Record<string, unknown>[]).map((row) => ({ ...row, freshness_qualifiers: qualifiers })) };
+  assert.throws(() => parseRetailHealthArtifact(format13), /malformed/);
+  // A body with no rows states no row qualifiers.
+  assert.throws(() => parseRetailHealthArtifact({ ...artifact(), freshness_qualifiers: ['Latest day is preliminary'] }), /malformed/);
 });

@@ -194,6 +194,9 @@ DEEP_INPUT_REVISIONS: Final[tuple[tuple[str, str], ...]] = (
     # Saturation v1 final review pass 2 (ADR-164, F1): a curve shard count leaves no shard empty;
     # deep inputs are unchanged. Deploys with 2026-12-03.2 to 2026-12-04.2.
     ("2026-12-04.3", "bc8905d84e3cba4514b0825677e2b3b1f28ee266df1c7f5a0d9e6bfbd20aabcf"),
+    # Retail health render format 14: the body states its page-wide freshness qualifiers once
+    # and the decoder expands them back into each row; deep inputs are unchanged.
+    ("2026-12-08.1", "f7f45368e60cf9b4514abb400aeff9f80b6d26ca4a63935f669fea009a11e10e"),
 )
 DEEP_INPUT_REVISION: Final[str] = DEEP_INPUT_REVISIONS[-1][0]
 """The revision every deep cache key carries (``#DEEPINPUT#<revision>``)."""

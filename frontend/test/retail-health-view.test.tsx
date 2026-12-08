@@ -53,6 +53,7 @@ function completePayload(revenue?: Record<string, unknown>): Record<string, unkn
     absences: [],
     boundary: 'Retail actuals do not establish advertising attribution.',
     distributor_view: 'MANUFACTURING',
+    freshness_qualifiers: [],
     insights: [
       { artifact_revision: 'revision', evidence_line: 'Shipped revenue rose while glance views were flat.', id: 'demand-shape', output_class: 'perspective', prompt_version: 'v2', state: 'filled', text: 'The gain came from conversion of existing traffic.' },
       { absence_class: 'evaluated-quiet', absence_reason: 'Returns moved with shipped units this window.', artifact_revision: 'revision', evidence_line: null, id: 'returns-pressure', output_class: 'perspective', prompt_version: 'deterministic-gate1', state: 'silent', text: null },
@@ -67,7 +68,6 @@ function completePayload(revenue?: Record<string, unknown>): Record<string, unkn
     rows: [{
       child_asin: 'b0fictional',
       comparisons: ROW_METRICS.map((metric) => comparisonFixture(metric)),
-      freshness_qualifiers: [],
       parent_asin: 'b0fictionp',
       shipped_revenue_spark: series('retail_revenue_shipped', '2026-08-15', ['1']),
       title: 'Fictional product',
