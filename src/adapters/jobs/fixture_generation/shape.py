@@ -9,7 +9,7 @@ no other code computes an event date.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Final, Literal, cast
@@ -406,18 +406,56 @@ class CampaignChecks:
 
 
 @dataclass(frozen=True, slots=True)
-class SaturationShape:
-    """The dev spend-response shape (ADR-164): stepped weekly spend with a declared elasticity.
+class BudgetPlanShape:
+    """The budget plan a planted campaign's spend follows over `weeks` (ADR-164, dev seeding §2).
 
-    Each listed campaign's traffic is multiplied by `spend_steps[k]` in step block `k`, which
-    lasts `step_weeks` ISO weeks counted from the Monday of `shape_anchor`, so spend follows the
-    step; its conversion rate is multiplied by `step ** (b - 1)`, so attributed sales follow
-    `step ** b` for the campaign's elasticity `b`.
+    `weeks` are ISO-week offsets from the Monday of `shape_anchor`, both ends included. Steps of
+    `step_weeks[0]..step_weeks[1]` weeks move spend up or down in turn by a factor in
+    `step_size`, with `weekly_noise`; weeks whose Thursday falls in `steady_months` hold at 1.
+    Every draw uses `seed`, keyed by the catalog path `saturation.budget_plan.*`.
+    """
+
+    seed: str
+    weeks: tuple[int, int]
+    steady_months: frozenset[int]
+    step_weeks: tuple[int, int]
+    step_size: tuple[Decimal, Decimal]
+    weekly_noise: Decimal
+
+
+@dataclass(frozen=True, slots=True)
+class SaturationShape:
+    """The dev spend-response shape (ADR-164): planted curves with a declared elasticity.
+
+    Each campaign in `elasticity` has its conversion rate multiplied by `step ** (b - 1)`, so its
+    attributed sales follow `step ** b` for its elasticity `b`. Inside `budget_plan.weeks` its
+    step makes spend follow the budget plan rather than demand; outside them a `saturating`
+    campaign's step is `spend_steps[k]` in step block `k`, which lasts `step_weeks` ISO weeks
+    counted from the Monday of `shape_anchor`, and every other campaign's step is 1. A paused
+    campaign delivers nothing in its `pauses` week. A `steady_spend` campaign keeps linear sales
+    and holds its traffic at its pre-story mean demand on plan days before the story window.
     """
 
     spend_steps: tuple[Decimal, ...]
     step_weeks: int
     elasticity: dict[str, Decimal]
+    budget_plan: BudgetPlanShape | None = None
+    pauses: dict[str, int] = field(default_factory=dict[str, int])
+    steady_spend: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class AttributionShape:
+    """The product family each campaign's attributed sales spread over (owner decision 4).
+
+    Each campaign in `families` names one parent ASIN; each day its attributed-conversion
+    purchases split over that parent's children whose forecast shape is in `family_shapes`,
+    in proportion to each child's Vendor ordered revenue that day. Families are the overlap
+    groups a spend move reads (ADR-164 D-4).
+    """
+
+    family_shapes: tuple[str, ...]
+    families: dict[str, str]
 
 
 @dataclass(frozen=True, slots=True)
@@ -595,6 +633,7 @@ class CatalogShape:
     campaign_spread: CampaignSpread
     conversion_shape: dict[str, Band]
     saturation: SaturationShape
+    attribution: AttributionShape
     campaign_checks: CampaignChecks
     retail: RetailShape
     events: tuple[ShapeEvent, ...]
@@ -749,6 +788,7 @@ _TOP_KEYS = frozenset(
         "campaign_spread",
         "conversion_shape",
         "saturation",
+        "attribution",
         "campaign_checks",
         "retail",
         "events",
@@ -1151,7 +1191,8 @@ def load_catalog_shape(value: object, context: ShapeContext) -> CatalogShape:
         for key in sorted(context.shaped_campaign_scenarios)
     }
     checks = _checks(raw["campaign_checks"])
-    saturation = _saturation(raw["saturation"], context)
+    saturation = _saturation(raw["saturation"], context, shape_anchor)
+    attribution = _attribution(raw["attribution"], context)
     _check_funnel(spread, (conversion_shape, saturation), checks)
 
     events = tuple(
@@ -1195,6 +1236,7 @@ def load_catalog_shape(value: object, context: ShapeContext) -> CatalogShape:
         campaign_spread=spread,
         conversion_shape=conversion_shape,
         saturation=saturation,
+        attribution=attribution,
         campaign_checks=checks,
         retail=_retail(raw["retail"], frozenset(context.product_scenarios.values())),
         events=events,
@@ -2012,7 +2054,13 @@ def _check_funnel(
     shapes: tuple[dict[str, Band], SaturationShape],
     checks: CampaignChecks,
 ) -> None:
-    """Refuse a declared funnel whose highest daily conversion rate could reach daily_cvr_max."""
+    """Refuse a declared funnel whose highest daily conversion rate could reach daily_cvr_max.
+
+    A load-time screen over static factors: it bounds the `saturating` step cycle only. The
+    budget plan's step depends on each day's demand, so no static bound covers it; the binding
+    guard for a planted campaign is `checks.check_generated_shape`, which enforces
+    daily_cvr_max on every generated day at `make generate-fixtures` and `make check-fixtures`.
+    """
     conversion_shape, saturation = shapes
     largest_shape = max(
         max(band.low, band.high) * (_largest_rate_factor(saturation) if key == SATURATING else 1)
@@ -2029,13 +2077,99 @@ def _check_funnel(
         )
 
 
-def _saturation(value: object, context: ShapeContext) -> SaturationShape:
-    """Narrow `saturation`: positive steps and one elasticity per saturating campaign.
+_SATURATION_KEYS = frozenset(
+    {"spend_steps", "step_weeks", "elasticity", "budget_plan", "pauses", "steady_spend"}
+)
+_BUDGET_PLAN_KEYS = frozenset(
+    {"seed", "weeks", "steady_months", "step_weeks", "step_size", "weekly_noise"}
+)
+_FAMILY_SHAPES = ("regular", "trend_seasonal")
+"""The forecast shapes a family child may have: a Vendor row on every AMC day, measured to fit
+under the attributed sales (plan OP-1; `low_volume` and `stockout` were never measured)."""
+_MONTHS = 12
 
-    The elasticity mapping names exactly the visible campaigns whose scenario is `saturating`,
-    each in (0, 1).
+
+def _keyed_campaigns(
+    value: object, path: str, scope: tuple[frozenset[str], frozenset[str]]
+) -> RawMapping:
+    """Narrow a campaign-keyed mapping: every `required` key, and no key outside `allowed`."""
+    required, allowed = scope
+    if not isinstance(value, dict):
+        raise _fail(path, "must be a mapping.")
+    raw = cast("RawMapping", value)
+    missing = sorted(required - set(raw))
+    unknown = sorted(str(key) for key in set(raw) - allowed)
+    if missing:
+        raise _fail(path, f"missing {', '.join(missing)}.")
+    if unknown:
+        raise _fail(path, f"unknown key {', '.join(unknown)}.")
+    return raw
+
+
+def _int_pair(value: object, path: str) -> tuple[int, int]:
+    items = _list(value, path)
+    if len(items) != 2:  # noqa: PLR2004 -- a pair
+        raise _fail(path, "must be a [low, high] pair.")
+    low, high = (_integer(item, f"{path}[{index}]") for index, item in enumerate(items))
+    return low, high
+
+
+def _budget_plan(value: object, shape_anchor: date) -> BudgetPlanShape:
+    """Narrow `saturation.budget_plan` (dev seeding §2)."""
+    path = "saturation.budget_plan"
+    raw = _mapping(value, path, _BUDGET_PLAN_KEYS)
+    weeks = _int_pair(raw["weeks"], f"{path}.weeks")
+    if not weeks[0] <= weeks[1] < 0:
+        raise _fail(f"{path}.weeks", "must satisfy first <= last < 0.")
+    step_weeks = _int_pair(raw["step_weeks"], f"{path}.step_weeks")
+    if not 1 <= step_weeks[0] <= step_weeks[1]:
+        raise _fail(f"{path}.step_weeks", "must satisfy 1 <= shortest <= longest.")
+    sizes = _list(raw["step_size"], f"{path}.step_size")
+    if len(sizes) != 2:  # noqa: PLR2004 -- a pair
+        raise _fail(f"{path}.step_size", "must be a [low, high] pair.")
+    step_size = (
+        _decimal(sizes[0], f"{path}.step_size[0]"),
+        _decimal(sizes[1], f"{path}.step_size[1]"),
+    )
+    if not 1 < step_size[0] <= step_size[1]:
+        raise _fail(f"{path}.step_size", "must satisfy 1 < smallest <= largest.")
+    noise = _decimal(raw["weekly_noise"], f"{path}.weekly_noise")
+    if not 0 <= noise < 1:
+        raise _fail(f"{path}.weekly_noise", "must lie in [0, 1).")
+    months = [
+        _integer(item, f"{path}.steady_months[{index}]")
+        for index, item in enumerate(_list(raw["steady_months"], f"{path}.steady_months"))
+    ]
+    for index, month in enumerate(months):
+        if not 1 <= month <= _MONTHS:
+            raise _fail(f"{path}.steady_months[{index}]", "must be a month from 1 to 12.")
+    if len(set(months)) != len(months):
+        raise _fail(f"{path}.steady_months", "must not repeat a month.")
+    monday = shape_anchor - timedelta(days=shape_anchor.weekday())
+    if all(
+        (monday + timedelta(days=7 * week + 3)).month in months
+        for week in range(weeks[0], weeks[1] + 1)
+    ):
+        raise _fail(f"{path}.steady_months", "must leave at least one plan week moving.")
+    return BudgetPlanShape(
+        seed=_text(raw["seed"], f"{path}.seed"),
+        weeks=weeks,
+        steady_months=frozenset(months),
+        step_weeks=step_weeks,
+        step_size=step_size,
+        weekly_noise=noise,
+    )
+
+
+def _saturation(value: object, context: ShapeContext, shape_anchor: date) -> SaturationShape:
+    """Narrow `saturation`: positive steps, the planted elasticities and the budget plan.
+
+    The elasticity mapping names every visible `saturating` campaign and may name any other
+    visible campaign that converts, each b in (0, 1). Each pause names a campaign with an
+    elasticity at a week offset in [weeks[0], weeks[1]); each steady-spend campaign is a
+    distinct visible campaign that converts and has no elasticity.
     """
-    raw = _mapping(value, "saturation", frozenset({"spend_steps", "step_weeks", "elasticity"}))
+    raw = _mapping(value, "saturation", _SATURATION_KEYS)
     steps = tuple(
         _positive_decimal(item, f"saturation.spend_steps[{index}]")
         for index, item in enumerate(_list(raw["spend_steps"], "saturation.spend_steps"))
@@ -2045,16 +2179,83 @@ def _saturation(value: object, context: ShapeContext) -> SaturationShape:
     saturating = frozenset(
         key for key, scenario in context.campaign_scenarios.items() if scenario == SATURATING
     )
-    elasticity_raw = _mapping(raw["elasticity"], "saturation.elasticity", saturating)
+    converting = frozenset(
+        key for key, scenario in context.campaign_scenarios.items() if scenario != "zero_conversion"
+    )
+    elasticity_raw = _keyed_campaigns(
+        raw["elasticity"], "saturation.elasticity", (saturating, converting)
+    )
     elasticity = {
         key: _open_interval(
             _decimal(elasticity_raw[key], f"saturation.elasticity.{key}"),
             (Decimal(0), Decimal(1)),
             f"saturation.elasticity.{key}",
         )
-        for key in sorted(saturating)
+        for key in sorted(str(item) for item in elasticity_raw)
     }
-    return SaturationShape(steps, _positive(raw["step_weeks"], "saturation.step_weeks"), elasticity)
+    plan = _budget_plan(raw["budget_plan"], shape_anchor)
+    pauses_raw = raw["pauses"]
+    if not isinstance(pauses_raw, dict):
+        raise _fail("saturation.pauses", "must be a mapping.")
+    pauses: dict[str, int] = {}
+    for key, offset in cast("RawMapping", pauses_raw).items():
+        path = f"saturation.pauses.{key}"
+        if key not in elasticity:
+            raise _fail(path, "must name a campaign in saturation.elasticity.")
+        week = _integer(offset, path)
+        if not plan.weeks[0] <= week < plan.weeks[1]:
+            raise _fail(path, f"must be a week offset in [{plan.weeks[0]}, {plan.weeks[1]}).")
+        pauses[key] = week
+    steady: list[str] = []
+    for index, item in enumerate(_list(raw["steady_spend"], "saturation.steady_spend")):
+        path = f"saturation.steady_spend[{index}]"
+        key = _campaign(item, path, context)
+        if key in elasticity:
+            raise _fail(path, f"{key} must not have an elasticity.")
+        if key not in converting:
+            raise _fail(path, f"{key} must not be a zero-conversion campaign.")
+        if key in steady:
+            raise _fail(path, f"{key} is listed twice.")
+        steady.append(key)
+    return SaturationShape(
+        steps,
+        _positive(raw["step_weeks"], "saturation.step_weeks"),
+        elasticity,
+        budget_plan=plan,
+        pauses=pauses,
+        steady_spend=tuple(steady),
+    )
+
+
+def _attribution(value: object, context: ShapeContext) -> AttributionShape:
+    """Narrow `attribution`: the family shapes and one parent ASIN per converting campaign.
+
+    The products behind each parent are checked against the catalog's products by
+    `catalog._check_attribution`, before the value functions are built.
+    """
+    raw = _mapping(value, "attribution", frozenset({"family_shapes", "families"}))
+    shapes: list[str] = []
+    for index, item in enumerate(_list(raw["family_shapes"], "attribution.family_shapes")):
+        path = f"attribution.family_shapes[{index}]"
+        name = _text(item, path)
+        if name not in _FAMILY_SHAPES:
+            raise _fail(path, f"must be one of: {', '.join(_FAMILY_SHAPES)}.")
+        if name in shapes:
+            raise _fail(path, f"{name} is listed twice.")
+        shapes.append(name)
+    if not shapes:
+        raise _fail("attribution.family_shapes", "must list at least one shape.")
+    converting = frozenset(
+        key for key, scenario in context.campaign_scenarios.items() if scenario != "zero_conversion"
+    )
+    families_raw = _keyed_campaigns(
+        raw["families"], "attribution.families", (converting, converting)
+    )
+    families = {
+        str(key): _text(parent, f"attribution.families.{key}")
+        for key, parent in families_raw.items()
+    }
+    return AttributionShape(tuple(shapes), families)
 
 
 def _largest_rate_factor(saturation: SaturationShape) -> Decimal:

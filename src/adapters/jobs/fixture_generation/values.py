@@ -15,12 +15,13 @@ from __future__ import annotations
 
 import decimal
 import hashlib
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import ROUND_FLOOR, ROUND_HALF_EVEN, Decimal
 
 from adapters.jobs.fixture_generation.shape import (
+    SATURATING,
     BudgetShift,
     CampaignDay,
     CatalogShape,
@@ -91,6 +92,41 @@ def _context() -> decimal.Context:
     return decimal.Context(prec=28, rounding=ROUND_HALF_EVEN)
 
 
+def largest_remainder(total: int, weights: Sequence[Decimal]) -> tuple[int, ...]:
+    """Split a non-negative integer over positive-sum weights: floors, then +1 by remainder.
+
+    The units left after the floors go to the largest fractions, ties to the lower index, so the
+    parts always sum to `total`.
+    """
+    with decimal.localcontext(_context()):
+        weight = sum(weights, Decimal(0))
+        exact = [total * item / weight for item in weights]
+        parts = [floored(item) for item in exact]
+        order = sorted(range(len(exact)), key=lambda index: (-(exact[index] - parts[index]), index))
+        for index in order[: total - sum(parts)]:
+            parts[index] += 1
+        return tuple(parts)
+
+
+def split_part(value: Decimal | int, parts: tuple[int, ...], slot: int) -> Decimal | int:
+    """Return slot `slot`'s share of a campaign-day measure split by `parts` (dev seeding §2).
+
+    An integer splits as is; a Decimal splits in units of its own exponent and keeps it; a zero
+    value is unchanged. Every slot's shares sum to `value`.
+    """
+    weights = [Decimal(part) for part in parts]
+    if isinstance(value, int):
+        return largest_remainder(value, weights)[slot] if value else 0
+    exponent = value.as_tuple().exponent
+    if not isinstance(exponent, int):
+        raise ShapeError(f"cannot split the non-finite value {value}.")
+    quantum = Decimal(1).scaleb(exponent)
+    units = int(value.scaleb(-exponent))
+    if units == 0:
+        return value
+    return (Decimal(largest_remainder(units, weights)[slot]) * quantum).quantize(quantum)
+
+
 @dataclass(frozen=True, slots=True)
 class CampaignDayValues:
     """One campaign-day's generated measures, all zero on a zero-delivery day."""
@@ -132,6 +168,12 @@ class ShapeValues:
     visible_campaigns: frozenset[str]
     forecast_shapes: dict[str, str] = field(default_factory=dict[str, str])
     """Each product's demand-forecast shape (K-4); a product absent here is `regular`."""
+    campaign_scenarios: dict[str, str] = field(default_factory=dict[str, str])
+    """Each visible campaign's scenario, which the budget plan's demand reads."""
+    family_children: dict[str, tuple[tuple[str, str], ...]] = field(
+        default_factory=dict[str, tuple[tuple[str, str], ...]]
+    )
+    """Each campaign's attributed products: its family's (ASIN, scenario) pairs in catalog order."""
     _campaign_cache: dict[tuple[str, str, date], CampaignDayValues] = field(
         default_factory=dict[tuple[str, str, date], CampaignDayValues]
     )
@@ -140,6 +182,15 @@ class ShapeValues:
     )
     _product_cache: dict[tuple[str, str, date], ProductDayValues] = field(
         default_factory=dict[tuple[str, str, date], ProductDayValues]
+    )
+    _plan_cache: dict[str, dict[int, Decimal]] = field(
+        default_factory=dict[str, dict[int, Decimal]]
+    )
+    _demand_cache: dict[tuple[str, str], Decimal] = field(
+        default_factory=dict[tuple[str, str], Decimal]
+    )
+    _parts_cache: dict[tuple[str, date], tuple[int, ...]] = field(
+        default_factory=dict[tuple[str, date], tuple[int, ...]]
     )
 
     # --- shared positions and seasonality -------------------------------------------------
@@ -234,18 +285,133 @@ class ShapeValues:
         story = Decimal(self.story(on)) / Decimal(self.story_span)
         return pair.low + (pair.high - pair.low) * story
 
+    # --- the spend response (ADR-164) -------------------------------------------------------
+
+    def week_offset(self, on: date) -> int:
+        """Return k(t): ISO weeks from the Monday of shape_anchor to the Monday of `on`."""
+        anchor = self.shape.shape_anchor - timedelta(days=self.shape.shape_anchor.weekday())
+        return ((on - timedelta(days=on.weekday())) - anchor).days // 7
+
+    def steady_week(self, week: int) -> bool:
+        """Whether plan week `week` holds at 1: its Thursday falls in a steady month."""
+        plan = self.shape.saturation.budget_plan
+        anchor = self.shape.shape_anchor - timedelta(days=self.shape.shape_anchor.weekday())
+        return plan is not None and (
+            (anchor + timedelta(days=7 * week + 3)).month in plan.steady_months
+        )
+
+    def plan_level(self, campaign: str, week: int) -> Decimal:
+        """Return the budget plan's level for `campaign` in plan week `week` (dev seeding §2).
+
+        From the last plan week back: steps of a drawn length move by a drawn factor, up and
+        down in turn from a drawn direction, each week with its noise; normalised to mean 1
+        over the weeks that aren't steady, and 1 on a steady week.
+        """
+        cached = self._plan_cache.get(campaign)
+        if cached is None:
+            cached = self._plan(campaign)
+            self._plan_cache[campaign] = cached
+        return cached[week]
+
+    def _plan(self, campaign: str) -> dict[int, Decimal]:
+        plan = self.shape.saturation.budget_plan
+        if plan is None:
+            raise ShapeError("saturation.budget_plan is not declared.")
+        first, last = plan.weeks
+        shortest, longest = plan.step_weeks
+        with decimal.localcontext(_context()):
+            low, high = (size.ln() for size in plan.step_size)
+            direction = unit(plan.seed, campaign, "saturation.budget_plan.direction")
+            sign = 1 if direction < Decimal("0.5") else -1
+            raw: dict[int, Decimal] = {}
+            week, step = last, 0
+            while week >= first:
+                length = shortest + int(
+                    (longest - shortest + 1)
+                    * unit(plan.seed, campaign, "saturation.budget_plan.step_weeks", step)
+                )
+                level = (
+                    sign
+                    * (
+                        low
+                        + (high - low)
+                        * unit(plan.seed, campaign, "saturation.budget_plan.step_size", step)
+                    )
+                ).exp()
+                for item in range(week, max(week - length, first - 1), -1):
+                    noise = unit(plan.seed, campaign, "saturation.budget_plan.weekly_noise", item)
+                    raw[item] = level * (1 + plan.weekly_noise * (2 * noise - 1))
+                week -= length
+                step += 1
+                sign = -sign
+            moving = [level for item, level in raw.items() if not self.steady_week(item)]
+            mean = sum(moving, Decimal(0)) / len(moving)
+            return {
+                item: Decimal(1) if self.steady_week(item) else level / mean
+                for item, level in raw.items()
+            }
+
+    def demand(self, campaign: str, on: date) -> Decimal:
+        """Return D(c, t) = trend x month factor: what the campaign's traffic would follow."""
+        with decimal.localcontext(_context()):
+            scenario = self.campaign_scenarios[campaign]
+            return self.trend(campaign, scenario, on) * self.month_factor(campaign, on)
+
+    def _plan_days(self) -> list[date]:
+        plan = self.shape.saturation.budget_plan
+        if plan is None:
+            return []
+        anchor = self.shape.shape_anchor - timedelta(days=self.shape.shape_anchor.weekday())
+        first = anchor + timedelta(days=7 * plan.weeks[0])
+        return [first + timedelta(days=i) for i in range(7 * (plan.weeks[1] - plan.weeks[0] + 1))]
+
+    def _mean_demand(self, campaign: str, *, pre_story: bool) -> Decimal:
+        """Mean D(c, t) over the plan days, or over those before the story window."""
+        key = (campaign, "pre_story" if pre_story else "plan")
+        cached = self._demand_cache.get(key)
+        if cached is None:
+            days = [day for day in self._plan_days() if not pre_story or self.story(day) == 0]
+            with decimal.localcontext(_context()):
+                cached = sum((self.demand(campaign, day) for day in days), Decimal(0)) / len(days)
+            self._demand_cache[key] = cached
+        return cached
+
     def saturation_step(self, campaign: str, on: date) -> Decimal:
         """Return the declared spend step on `on`; 1 for a campaign `saturation` doesn't list.
 
-        Step block = floor(ISO weeks from the Monday of shape_anchor / step_weeks) mod steps.
+        Inside the plan weeks a planted campaign's step is plan x mean demand / demand, so its
+        spend follows the plan; a steady-spend campaign's is pre-story mean demand / demand
+        before the story window. Outside them a `saturating` campaign keeps its step cycle:
+        block = floor(ISO weeks from the Monday of shape_anchor / step_weeks) mod steps.
         """
         saturation = self.shape.saturation
-        if campaign not in saturation.elasticity:
+        if campaign not in self.visible_campaigns:
             return Decimal(1)
-        anchor = self.shape.shape_anchor - timedelta(days=self.shape.shape_anchor.weekday())
-        monday = on - timedelta(days=on.weekday())
-        block = ((monday - anchor).days // 7) // saturation.step_weeks
-        return saturation.spend_steps[block % len(saturation.spend_steps)]
+        week = self.week_offset(on)
+        plan = saturation.budget_plan
+        if plan is not None and plan.weeks[0] <= week <= plan.weeks[1]:
+            return self._plan_step(campaign, on, week)
+        if (
+            campaign in saturation.elasticity
+            and self.campaign_scenarios.get(campaign) == SATURATING
+        ):
+            block = week // saturation.step_weeks
+            return saturation.spend_steps[block % len(saturation.spend_steps)]
+        return Decimal(1)
+
+    def _plan_step(self, campaign: str, on: date, week: int) -> Decimal:
+        """Return the step on a plan day: planted spend follows the plan, steady spend holds."""
+        saturation = self.shape.saturation
+        with decimal.localcontext(_context()):
+            if campaign in saturation.steady_spend and self.story(on) == 0:
+                return self._mean_demand(campaign, pre_story=True) / self.demand(campaign, on)
+            if campaign in saturation.elasticity:
+                return (
+                    self.plan_level(campaign, week)
+                    * self._mean_demand(campaign, pre_story=False)
+                    / self.demand(campaign, on)
+                )
+        return Decimal(1)
 
     def _saturation_rate(self, campaign: str, step: Decimal) -> Decimal:
         """Return step ** (b - 1), so a listed campaign's sales follow step ** b."""
@@ -253,10 +419,16 @@ class ShapeValues:
         return Decimal(1) if elasticity is None else step ** (elasticity - 1)
 
     def delivering(self, campaign: str, on: date) -> bool:
-        """Whether the campaign delivers on `on`: not before the launch, not on a pause day."""
+        """Whether the campaign delivers on `on`: not before the launch, not on a pause day.
+
+        A pause is a declared pause event or the campaign's `saturation.pauses` week.
+        """
         if campaign not in self.visible_campaigns:
             return True
         if campaign == self.shape.launch.campaign and on < self.shape.launch.first_delivery:
+            return False
+        paused = self.shape.saturation.pauses.get(campaign)
+        if paused is not None and self.week_offset(on) == paused:
             return False
         return not any(
             isinstance(event, Pause)
@@ -264,6 +436,35 @@ class ShapeValues:
             and event.first <= on <= event.last
             for event in self.shape.events
         )
+
+    def attributed_parts(self, campaign: str, scenario: str, on: date) -> tuple[int, ...]:
+        """Return one campaign-day's attributed purchases split over its family's children.
+
+        In proportion to each child's Vendor ordered revenue that day (largest remainder), so
+        a product's attributed sales follow its own sales (owner decision 4). A day with no
+        purchases gives its one row to the child with the most ordered revenue.
+        """
+        key = (campaign, on)
+        cached = self._parts_cache.get(key)
+        if cached is None:
+            children = self.family_children[campaign]
+            weights = [
+                max(Decimal(0), self.product_day(asin, product_scenario, on).ordered_revenue)
+                for asin, product_scenario in children
+            ]
+            purchases = self.campaign_day(campaign, scenario, on).purchases
+            if purchases == 0:
+                top = max(range(len(weights)), key=lambda index: (weights[index], -index))
+                cached = tuple(1 if index == top else 0 for index in range(len(weights)))
+            elif sum(weights, Decimal(0)) == 0:
+                raise ShapeError(
+                    f"{campaign} {on}: its family's children have no ordered revenue to split "
+                    f"{purchases} purchases over."
+                )
+            else:
+                cached = largest_remainder(purchases, weights)
+            self._parts_cache[key] = cached
+        return cached
 
     def event_factor(self, campaign: str, on: date) -> Decimal:
         """Return the traffic multiplier of every promotion and budget shift on this day."""
