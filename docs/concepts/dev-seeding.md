@@ -109,6 +109,17 @@ others to 1. Their reload selects those feeds with `--fixtures` under a new oper
 with `--classes cadence --run-days-from <last_day − 55>`, then phase B with `--classes backfill`.
 Retail, Vendor and the campaign dimensions are not re-landed.
 
+**The budget-plan reload (2026-12-08, ADR-164).** The budget plan and the product families (§2)
+change 13 AMC feeds at the same 2026-11-12 span: deduplicated attribution goes to generation 3 and
+the 12 others (`amc-attributed-conversion`, `-audience-performance`, `-dsp-clicks`,
+`-dsp-impressions`, `-dsp-views`, `-exposure-frequency-channel`, `-exposure-frequency-platform`,
+`-exposure-groups`, `-new-to-brand-buyers-campaign`, `-new-to-brand-buyers-channel`,
+`-new-to-brand-buyers-platform`, `-reach-frequency`) to 2; `amc-dsp-reach` doesn't change and stays
+at 1. They reload as the saturating reload did, phase A then phase B, under a new operation id.
+Generation 3 is the scheme's cap, so the deduplicated feed's reload at this span is one-shot: a
+defect found after it lands needs a new `last_day` or a new key scheme, never a second landing at
+generation 3.
+
 ## 2. Declared per-entity scenario shapes
 
 Every seeded entity carries a **declared scenario shape** in the governed synthetic entity
@@ -128,19 +139,54 @@ The catalog's `shape` section declares the rest (ADR-086 owns the reasons):
 - Vendor revenue net of returns, returns lagging shipments by 3, 7, 14 and 21 days, and served
   revenue per unit shipped inside 12.00–42.50;
 - a price shift on one product, which moves its revenue per unit while units hold;
-- a spend-response shape on 4 visible campaigns (`scenario: saturating`, `shape.saturation`,
-  added 2026-12-03 for ADR-164). Their weekly spend steps through 0.6, 1.0, 1.5 and 0.8, two
-  ISO weeks per step from the Monday of `shape_anchor`. Their attributed sales follow
-  step^b, with b of 0.55 (`northstar-dsp-04`), 0.60 (`-dsp-18`), 0.70 (`-dsp-21`) and 0.65
-  (`northstar-sponsored-10`). Traffic scales by the step and the conversion rate by
-  step^(b − 1). These are the only dev campaigns whose spend-response curve publishes; the
-  others have linear sales and stay withheld;
+- a spend-response shape (`shape.saturation`, ADR-164; 4 campaigns on 2026-12-03, 40 since
+  2026-12-08). Each campaign in `elasticity` has a planted curve: its traffic scales by a step
+  and its conversion rate by step^(b − 1), so its attributed sales follow step^b.
+  - **Budget plan.** Over the fitted span's 52 ISO weeks (2025-10-13 to 2026-10-11) a planted
+    campaign's spend follows a seeded plan instead of demand: budget steps of 2 to 4 weeks, up
+    and down in turn by 1.15× to 1.70×, with 6% weekly noise, averaging 1 over the moving weeks.
+    Trend and seasonality then move its sales through the curve, not its spend.
+  - **Steady peak weeks.** Weeks whose Thursday falls in November or December hold the plan at 1,
+    so the holiday peak doesn't confound spend with demand.
+  - **Pauses.** Six planted campaigns deliver nothing for one ISO week each (`pauses`).
+  - **Steady spend.** Five growth campaigns (`steady_spend`) hold their traffic at their
+    pre-story mean demand until the story window starts on 2026-09-18, keep linear sales and
+    are withheld for too little spend variation.
+  - **Tail unchanged.** From 2026-10-12 every campaign keeps its 2026-12-03 values: the four
+    `saturating` campaigns step through 0.6, 1.0, 1.5 and 0.8, two ISO weeks per step from the
+    Monday of `shape_anchor`, and the others don't step. So the 1-, 7- and 14-day campaign
+    figures don't move; only `amc-attributed-conversion` changes there, split over products.
+  - **Seed.** `adlytics-dev-spend-response-2026-12-08-r26`, the first of `-r1` to `-r40`
+    (searched 2026-12-08) where all 40 planted curves publish, each within 5% of its planted
+    curve, at least 28 hold their planted b inside the published range, and every 7-day band
+    holds. A generator change reruns that search.
+  - **Window totals.** Each changed campaign's fitted-span spend stays within 5% of its
+    2026-12-03 value and the portfolio's spend and sales within 2% (measured −3.19% to +4.27%,
+    and −0.13% and −1.06%). Single older months move more, because planned spend no longer
+    follows seasonality: November 2025 spend −8.3%, December −8.0%, February 2026 +13.7%,
+    July −6.6%. No document figure, screenshot or pinned test reads a month before September
+    2026 (accepted 2026-12-08).
+  - The planted-truth test, `test_each_planted_curve_is_recovered_over_its_fitted_range`, holds
+    the fit to these curves;
+- attributed products in product families (`shape.attribution`, owner decision 4, 2026-12-08).
+  Each converting campaign names one parent ASIN. Each day its attributed-conversion purchases
+  split over that parent's `regular` and `trend_seasonal` children, in proportion to each child's
+  Vendor ordered revenue that day (largest remainder); every other measure follows the purchases,
+  so campaign-day totals don't change. The families are the overlap groups a spend move reads.
+  The generator and `test_attributed_sales_stay_under_vendor_ordered_revenue` refuse any
+  product-day whose non-halo attributed sales exceed its Vendor ordered revenue for the same day,
+  marketplace and currency. Two readings stay above it on dev: halo-inclusive attributed sales
+  exceed ordered revenue on 716 product-days, and on Products and ads, which shows shipped sales,
+  one product's all-channel credit for Nov 6–12, 2026 is 3.2% above its shipped sales. A
+  campaign joins the family whose worst day of load against ordered revenue stays lowest,
+  largest campaign first; Flight 04 and 18 share a family and Flight 21 sits in another, so the
+  page shows both a refused and a running move;
 - a demand-forecast shape per Vendor product (`forecast_shape`, added 2026-11-11 for the demand
   forecast). It is declared in `shape.forecast`:
 
   | Shape | Products | What it declares |
   |---|---|---|
-  | `regular` | 27 | The values the product had before the shapes existed; the seven AMC-role products are all `regular`, so no AMC fixture changed |
+  | `regular` | 27 | The values the product had before the shapes existed; the seven AMC-role products are all `regular` |
   | `trend_seasonal` | 12 | A steeper trend and a stronger monthly seasonality |
   | `low_volume` | 6 | A small fraction of the regular level |
   | `intermittent` | 6 | A row only on days whose seeded draw is below `presence`, so some whole weeks have no row |
@@ -149,7 +195,8 @@ The catalog's `shape` section declares the rest (ADR-086 owns the reasons):
   | `delisted` | 2 | No row in the last 20 weeks |
 
   A day with no row is declared by the shape, never random. The 53 products after `B0FIXTUR06`
-  carry `roles: []`, and AMC fixtures name only products with a role.
+  carry `roles: []`. AMC fixtures name only products with a role, except attributed conversion,
+  which names each campaign's family children.
 
 **Vendor-only history.** `shape.forecast.vendor_history_start` is `fixture_span.first_day` − 266
 days (2024-10-08), so the Vendor fixtures hold at least 104 weeks of history to `last_day`. The

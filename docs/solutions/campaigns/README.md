@@ -52,7 +52,7 @@ The screenshots come from a development deployment with synthetic data, in the l
 **Trend chart.** Daily spend plotted from zero, with the exact values one click away for anyone who needs to cite them.
 
 ### Spend response
-Live on dev with synthetic data since 2026-12-04, and not merged. On dev, 4 of 60 campaigns have a published curve: the four given a saturating spend shape in the synthetic data ([validation results](../../../validation/RESULTS.md#campaign-spend-response-adr-164-on-dev--2026-12-04)).
+Merged 2026-12-07 (PR #50); live on dev with synthetic data since 2026-12-04. It reads how a campaign's attributed sales flatten as its weekly spend rises, and projects a spend change within the spend it was fitted on; it is not a marketing-mix model, an incrementality measure or an optimiser ([what v1 does and doesn't, and its known gaps](../../capabilities/saturation/README.md#1-purpose-and-scope)). On dev, 4 of 60 campaigns have a published curve: the four given a saturating spend shape in the synthetic data ([validation results](../../../validation/RESULTS.md#campaign-spend-response-adr-164-on-dev--2026-12-04)).
 ![Spend response dialog for All channels, fitted on settled weeks 13 Oct 2025 to 11 Oct 2026, labelled Attributed, not incremental and Projection: 4 campaigns with a curve covering 4% of fitted spend, a Published curves table of four flattening campaigns with next-dollar ROAS and its range, observed average ROAS and recent weekly spend, each with the weekly spend range it was fitted on, and a Not shown list giving each withheld reason with its count and next step](../../images/spend-response-dialog.png)
 **On Campaigns**, the "Spend response" action shows which campaigns have a published curve, how much of the fitted spend they cover, and why the others are withheld, each reason once with its next step. Here 34 campaigns are withheld because their weekly spend hasn't varied enough, and 19 because a curve didn't beat their average ROAS on held-out weeks.
 ![Spend response dialog for one Sponsored Products campaign: next-dollar ROAS 1.78× (1.73× to 1.84×) beside observed average ROAS 2.45×, recent weekly spend 1,423.84 USD, a flattening curve fitted on weekly spend of 792.01 to 2,859.58 USD, then an add of 100 USD a week for 4 weeks: weekly spend change, 0.00 USD not projected, an attributed sales change of 660.25 USD (129.18 to 1,276.74 USD), modelled ROAS 2.57× to 2.52× with both ranges, a week-by-week table and the no-carryover and range notes](../../images/spend-response-simulation.png)
@@ -69,7 +69,7 @@ Live on dev with synthetic data since 2026-12-04, and not merged. On dev, 4 of 6
 | Which Sponsored Products campaigns have the highest attributed return? | Pick the channel, then sort the table by attributed ROAS |
 | Did this campaign get more expensive, or stop converting? | Campaign detail: cost per click and per thousand impressions beside purchases |
 | How is spend split across campaigns? | Insight cards, and the assistant on this page |
-| Is this campaign flattening, and what would 500 USD more a week project? | Campaign detail: Spend response, or ask the assistant (live on dev, not merged) |
+| Is this campaign flattening, and what would 500 USD more a week project? | Campaign detail: Spend response, or ask the assistant (merged 2026-12-07, live on dev) |
 
 What it won't do:
 

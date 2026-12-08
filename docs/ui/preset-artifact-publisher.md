@@ -359,7 +359,9 @@ null while the bake fits no curve, and the bake writes its stored records as cur
 (`all/spend-response/segment-N`) whose custody rows name each entry's campaign. A format-14 or
 format-13 body is the page's window absence until the next bake, exactly as the format-14 update
 above describes. A change to `contracts/saturation/campaign-spend-response.yaml` also bumps the
-format, because a policy change alone never re-bakes.
+format, because a policy change alone never re-bakes. Format 17 rewords the withheld reasons so
+each reads after its count (2026-12-08); a format-16 body is the page's window absence until the
+next bake, as for 16.
 **Bake-source reads in the artifact bucket (ADR-164, owner decision D-5, 2026-12-03).** The `GRAPH`
 bake's fan-out records each roster row's CURRENT reads once and its tasks replay them. Each row's
 encoded reads list is a create-once object `bake-reads/v1/<sha256>.json.gz` in the preset artifact
