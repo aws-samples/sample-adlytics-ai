@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Level** | L2 — capability overview |
-| **Status** | Campaign spend response v1: merged 2026-12-07 (PR #50); live on dev with synthetic data since 2026-12-04 and accepted there ([validation results](../../../validation/RESULTS.md#campaign-spend-response-adr-164-on-dev--2026-12-04)). The realistic dev data of 2026-12-08 (40 planted curves, [dev seeding §2](../../concepts/dev-seeding.md#2-declared-per-entity-scenario-shapes)) is generated locally; its dev landing is pending. Every Campaigns bake fits the curves; the bake-source reads they add are stored as objects (owner decision D-5). |
+| **Status** | Campaign spend response v1: merged 2026-12-07 (PR #50); live on dev with synthetic data since 2026-12-04 and accepted there ([validation results](../../../validation/RESULTS.md#campaign-spend-response-adr-164-on-dev--2026-12-04)). The realistic dev data of 2026-12-08 (40 planted curves, [dev seeding §2](../../concepts/dev-seeding.md#2-declared-per-entity-scenario-shapes)) landed on dev that day: 40 of 60 campaigns publish a curve, 68.6% of fitted-span spend ([validation results](../../../validation/RESULTS.md#realistic-campaign-data-on-dev--2026-12-08)). Every Campaigns bake fits the curves; the bake-source reads they add are stored as objects (owner decision D-5). |
 | **Owns** | The gated per-campaign spend-response curve, its stored records per Campaigns bake revision, the readout and spend-change simulation, and their page route and chat tools. |
 | **Conventions** | [Documentation conventions](../../conventions.md) |
 

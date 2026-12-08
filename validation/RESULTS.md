@@ -4,6 +4,27 @@ Publication-safe conclusions from live source probes and deployed development ac
 account, entity, instance, user, resource, execution, workflow, and invalidation identifiers remain
 in ignored `RESULTS.local.md` and `findings/`; neither is publication content. A conclusion appears
 here only after its exact local evidence was read and folded into the owning contract or design doc.
+## Realistic campaign data on dev — 2026-12-08
+Times are UTC. Synthetic data only: the budget plan and product families of
+[dev seeding §2](../docs/concepts/dev-seeding.md#2-declared-per-entity-scenario-shapes) plant a
+spend response in 40 of the 60 dev campaigns. The 13 changed AMC feeds were reloaded at the
+unchanged 2026-11-12 span; Retail, Vendor and campaign dimensions were not. Checked in the browser
+as the synthetic persona and in chat. The feature branch is not merged.
+| Check | Verdict | What it showed |
+|---|---|---|
+| Coverage, Campaigns 7 days, All channels | **Measured** | 40 of 60 campaigns publish a curve (37 flattening, 3 still rising), 68.6% of fitted-span spend. Withheld: 9 too little spend variation, 8 no better than constant ROAS on held-out weeks, 2 no attributed sales, 1 too few settled weeks. Amazon DSP filter: 22 of 30, 72.9%. Recomputed from dev's governed reads: the same counts |
+| Planted-curve recovery | **PASS** | 37 of 40 fitted exponents within 0.05 of the planted one (bound 36); 30 planted exponents inside the published 80% range (bound 28); worst curve 3.47% from its planted curve (bound 5%). Equal to the local fit |
+| Header dialog, detail readout, add, cut, past the fitted range | **PASS** | As on 2026-12-04; each withheld reason reads correctly after its count |
+| Move between campaigns with disjoint products; between overlapping ones | **PASS** | Page and chat show each campaign on its own line with the same figures and no combined sales total; a move between campaigns sharing products is refused with its reason |
+| Text and layout | **PASS** | 43 of 43 page checks |
+| Chat figures match the page | **PASS** | The saturation family of the agent regression attested and matched 9 of 9 |
+| Products and ads, Amazon DSP, 7 days | **PASS** | The top products show sales and purchases credited to Amazon DSP ads, where the earlier data credited none |
+| Attributed sales stay under Vendor sales | **PASS** | Non-halo attributed revenue ≤ Vendor ordered revenue per product, day, marketplace and currency, 2025-07-01 to 2026-11-12: 19,500 product-days, 0 breaches. The earlier data breached on all 3,500 |
+| AMC current invariants probe | **PASS** | 0 violations in every check over 2025-07-01 to 2026-11-12 |
+| Retail health 14 days | **Open** | The new 14-day body is 257,460 bytes, over the page's 256,000-byte cap, so the page keeps serving its 2026-12-04 revision; owner decision pending |
+The conclusion is folded into [Saturation](../docs/capabilities/saturation/README.md), the
+[Campaigns solution](../docs/solutions/campaigns/README.md#spend-response) and
+[dev seeding](../docs/concepts/dev-seeding.md).
 ## Campaign spend response (ADR-164) on dev — 2026-12-04
 Times are UTC. Synthetic data only: four dev campaigns carry a declared saturating spend shape
 (three Amazon DSP, one Sponsored Products), landed through the fixture generator at the unchanged

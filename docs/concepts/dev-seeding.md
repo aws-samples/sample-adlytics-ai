@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Type** | Environment concept — the fictional development data estate |
-| **Status** | Local fixture and bulk-scale implementation complete 2026-09-18; the declared shape and the 2025-07-01 span (ADR-086) generated locally 2026-10-05, dev landing pending. The earlier generation was landed and probed in development ([validation results](../../validation/RESULTS.md), 2026-09-22 and 2026-09-24). Observation of each §4 designed state on a served page is not yet recorded. |
+| **Status** | Local fixture and bulk-scale implementation complete 2026-09-18; the declared shape and the 2025-07-01 span (ADR-086) generated locally 2026-10-05. The current generation, with the budget plan and product families of 2026-12-08, is landed on dev and accepted there ([validation results](../../validation/RESULTS.md#realistic-campaign-data-on-dev--2026-12-08)); earlier generations were landed and probed 2026-09-22 and 2026-09-24. Observation of each §4 designed state on a served page is not yet recorded. |
 | **Owns** | What the dev lake must contain, how it is generated and landed, and what a seeded environment must prove |
 | **Parent** | [Architecture](../architecture.md) · fixture provenance: [ADR-051](../decisions/adr-051-classify-fixture-provenance-and-evidentiary-status.md) |
 
