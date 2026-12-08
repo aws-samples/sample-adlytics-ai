@@ -19,6 +19,7 @@ import dataclasses
 import functools
 import itertools
 import json
+import math
 import pathlib
 import re
 from collections.abc import Callable
@@ -65,8 +66,11 @@ from adapters.jobs.fixture_generation.values import band, unit
 from adapters.outbound.saturation_policy import POLICY_PATH, load_policy
 from domain.data_contracts.contract import DataContract, FieldMapping, NullMeaning, SourceFormat
 from domain.data_contracts.schema import CanonicalType, ColumnRegistry, RegisteredColumn
+from domain.measurement.figures import Figure
 from domain.saturation.fit import fit_campaign
-from domain.saturation.store import StoredCurve
+from domain.saturation.overlap import AttributedProductOverlap
+from domain.saturation.policy import WithheldReason
+from domain.saturation.store import CurveState, StoredCurve, Withheld
 from domain.saturation.weekly import CampaignWeeklySeries, resolve_span
 from domain.shared_kernel.provenance import MeasurementBasis
 from domain.shared_kernel.values import DateRange
@@ -2964,11 +2968,50 @@ def test_the_cross_source_check_returns_each_product_day_over_its_vendor_revenue
     assert attributed_over_vendor({_KEY: attributed}, vendor) == breaches
 
 
-@pytest.mark.covers("ADR-164")
-def test_the_spend_response_fit_recovers_each_declared_elasticity_and_only_those() -> None:
-    # The dev data exists to give the spend-response gate curves to publish: each saturating
-    # campaign must publish with b within 0.05 of its declared elasticity, and no linear
-    # campaign may publish, over the span the bake reads at the committed last_day.
+_STRAIGHT_LINE = frozenset(
+    {
+        "campaign:northstar-dsp",
+        "campaign:northstar-dsp-06",
+        "campaign:northstar-dsp-11",
+        "campaign:northstar-dsp-16",
+        "campaign:northstar-sponsored-03",
+        "campaign:northstar-sponsored-08",
+        "campaign:northstar-sponsored-13",
+        "campaign:northstar-sponsored-30",
+    }
+)
+_STEADY = frozenset(
+    {
+        "campaign:northstar-dsp-15",
+        "campaign:northstar-sponsored-16",
+        "campaign:northstar-sponsored-23",
+        "campaign:northstar-sponsored-27",
+        "campaign:northstar-dsp-24",
+        "campaign:northstar-dsp-26",
+        "campaign:northstar-sponsored-18",
+        "campaign:northstar-sponsored-21",
+        "campaign:northstar-sponsored-28",
+    }
+)
+_NO_SALES = frozenset({"campaign:missing-name-sponsored", "campaign:northstar-sponsored-26"})
+_TOO_FEW_WEEKS = frozenset({"campaign:northstar-dsp-29"})
+_STILL_RISING = frozenset(
+    {
+        "campaign:northstar-dsp-09",
+        "campaign:northstar-sponsored-15",
+        "campaign:northstar-sponsored-29",
+    }
+)
+
+
+def _nearest_rank(values: list[float], share: float) -> float:
+    ordered = sorted(values)
+    return ordered[max(1, math.ceil(share * len(ordered))) - 1]
+
+
+@functools.cache
+def _span_records() -> dict[str, Any]:
+    """Each visible campaign's record over the span the bake reads at the committed last_day."""
     catalog = _catalog()
     policy = load_policy(ROOT / POLICY_PATH).policy
     span = resolve_span(
@@ -2978,22 +3021,256 @@ def test_the_spend_response_fit_recovers_each_declared_elasticity_and_only_those
     )
     assert span is not None
     assert (span.start, span.end, span.weeks) == (date(2025, 10, 13), date(2026, 10, 11), 52)
-    published: dict[str, float] = {}
+    records: dict[str, Any] = {"span": span}
     for campaign in catalog.campaigns:
         weeks = [_weekly(catalog, campaign, span.week_start(w)) for w in range(span.weeks)]
-        record = fit_campaign(
-            CampaignWeeklySeries(
-                campaign.key,
-                catalog.marketplace_key,
-                span,
-                tuple(spend for _, spend, _ in weeks),
-                tuple(sales for _, _, sales in weeks),
-                "USD",
+        records[campaign.key] = (
+            weeks,
+            fit_campaign(
+                CampaignWeeklySeries(
+                    campaign.key,
+                    catalog.marketplace_key,
+                    span,
+                    tuple(spend for _, spend, _ in weeks),
+                    tuple(sales for _, _, sales in weeks),
+                    "USD",
+                ),
+                policy,
             ),
-            policy,
         )
-        if isinstance(record, StoredCurve):
-            published[campaign.key] = record.b
-    assert set(published) == set(_SATURATING)
-    for key, b in published.items():
-        assert b == pytest.approx(_SATURATING[key], abs=0.05), key
+    return records
+
+
+@pytest.mark.covers("ADR-164", "ADR-086")
+def test_each_planted_curve_is_recovered_over_its_fitted_range() -> None:
+    """The dev data exists to give the spend-response gate curves to publish (ADR-164).
+
+    Each of the 40 planted campaigns must publish, its stored point curve within 5% of the
+    planted curve sales = a_p x spend ** b_p at 21 spends spaced evenly in log over its fitted
+    range, where ln a_p is the mean of ln sales - b_p ln spend over its weeks with both
+    positive. Across the 40: |fitted b - planted b| <= 0.05 for at least 36 (v1's bound kept,
+    applied to 90% of curves; measured 37), and the planted b and the planted next-dollar ROAS
+    each inside the published 10th-90th percentile range of the stored draws (nearest rank)
+    for at least 28. An 80% range misses about 1 in 5 by design, so 32 of 40 is nominal; 28 is
+    70%, about 1.6 binomial standard deviations (sigma = 2.53) below it; measured 30. The four
+    v1 campaigns also keep v1's own check, |fitted b - planted b| <= 0.05 each. The 20 others
+    are withheld for the four reasons the page lists, 8, 9, 2 and 1 (plan OP-2, OP-4).
+    """
+    catalog = _catalog()
+    planted = catalog.shape.saturation.elasticity
+    assert len(planted) == 40
+    records = _span_records()
+    within_b = inside_b = inside_roas = 0
+    for key, b_value in planted.items():
+        weeks, record = records[key]
+        assert isinstance(record, StoredCurve), (key, record)
+        b_p = float(b_value)
+        both = [(spend, sales) for _, spend, sales in weeks if spend > 0 and sales > 0]
+        ln_a_p = sum(math.log(sales) - b_p * math.log(spend) for spend, sales in both) / len(both)
+        low, high = record.evidence.fitted_spend_min, record.evidence.fitted_spend_max
+        assert low is not None and high is not None and low < high, key
+        for step in range(21):
+            spend = low * (high / low) ** (step / 20)
+            fitted = math.exp(record.ln_a + record.b * math.log(spend))
+            truth = math.exp(ln_a_p + b_p * math.log(spend))
+            assert abs(fitted / truth - 1) <= 0.05, (key, spend)
+        within_b += abs(record.b - b_p) <= 0.05
+        draws_b = list(record.draws_b)
+        inside_b += _nearest_rank(draws_b, 0.1) <= b_p <= _nearest_rank(draws_b, 0.9)
+        reference = record.evidence.reference_spend
+        assert reference is not None, key
+        roas = [
+            b * math.exp(ln_a) * reference ** (b - 1)
+            for ln_a, b in zip(record.draws_ln_a, record.draws_b, strict=True)
+        ]
+        truth_roas = b_p * math.exp(ln_a_p) * reference ** (b_p - 1)
+        inside_roas += _nearest_rank(roas, 0.1) <= truth_roas <= _nearest_rank(roas, 0.9)
+        expected_state = CurveState.STILL_RISING if key in _STILL_RISING else CurveState.FLATTENING
+        assert record.state is expected_state, key
+    assert within_b >= 36
+    assert inside_b >= 28
+    assert inside_roas >= 28
+    for key, b_v1 in _SATURATING.items():
+        _, record = records[key]
+        assert isinstance(record, StoredCurve)
+        assert record.b == pytest.approx(b_v1, abs=0.05), key
+    withheld = {
+        campaign.key: record.reason
+        for campaign in catalog.campaigns
+        if isinstance(record := records[campaign.key][1], Withheld)
+    }
+    assert withheld == {
+        **dict.fromkeys(_STRAIGHT_LINE, WithheldReason.NO_BETTER_THAN_STRAIGHT_LINE),
+        **dict.fromkeys(_STEADY, WithheldReason.TOO_LITTLE_SPEND_VARIATION),
+        **dict.fromkeys(_NO_SALES, WithheldReason.NO_ATTRIBUTED_SALES),
+        **dict.fromkeys(_TOO_FEW_WEEKS, WithheldReason.TOO_FEW_SETTLED_WEEKS),
+    }
+
+
+@functools.cache
+def _committed_attributed_rows() -> tuple[dict[str, str], ...]:
+    path = ROOT / "tests/fixtures/generated/amc-attributed-conversion.csv"
+    with path.open(newline="") as handle:
+        return tuple(csv.DictReader(handle))
+
+
+@pytest.mark.covers("ADR-164")
+def test_planted_pairs_keep_their_overlap_groups() -> None:
+    # A move runs only between campaigns whose attributed products in the fitted span are
+    # disjoint (ADR-164 D-4). The families make the groups: Flight 04 and 18 share
+    # B0PARENT05, so a move between them is refused; Flight 21 (B0PARENT08) is apart.
+    catalog = _catalog()
+    span = _span_records()["span"]
+    ids = {next(iter(c.source_aliases.values())): c.key for c in catalog.campaigns}
+    converting = frozenset(
+        (c.key, catalog.marketplace_key) for c in catalog.campaigns if c.key in ids.values()
+    )
+    fold = AttributedProductOverlap(
+        converting,
+        key_columns=("campaign", "marketplace"),
+        product_column="product",
+        max_kept=100,
+    )
+    for row in _committed_attributed_rows():
+        if span.start.isoformat() <= row["conversion_event_date_utc"] <= span.end.isoformat():
+            fold.add(
+                Figure(
+                    (
+                        ("campaign", ids[row["campaign_id_string"]]),
+                        ("marketplace", catalog.marketplace_key),
+                        ("product", row["tracked_asin"]),
+                    ),
+                    int(row["purchases"]),
+                )
+            )
+    value = fold.value()
+    assert value.grain_matched
+    assert not fold.overflowed
+    group = {key[0]: number for key, number in value.groups.items()}
+    assert group["campaign:northstar-dsp-04"] == group["campaign:northstar-dsp-18"]
+    assert group["campaign:northstar-dsp-04"] != group["campaign:northstar-dsp-21"]
+    # The launch campaign (Flight 29) first delivers after the span, so it has no row in it.
+    in_span = {key for key in group if key not in _NO_SALES | _TOO_FEW_WEEKS}
+    assert len(in_span) == 57
+    assert len({group[key] for key in in_span}) == 10
+
+
+@pytest.mark.covers("ADR-086")
+def test_attributed_sales_stay_under_vendor_ordered_revenue() -> None:
+    """Owner decision 4 on the OP-1 basis, read from the committed fixtures, not the generator.
+
+    Each product-day's non-halo attributed sales (`product_sales`) stay at or under its Vendor
+    ordered revenue for the same day, marketplace and currency: 19,500 product-days, USD,
+    daily grain, 2025-07-01 to 2026-11-12.
+    """
+    catalog = _catalog()
+    aliases = catalog.marketplace_aliases
+    marketplaces = {
+        aliases["amc.marketplace_name"]: catalog.marketplace_key,
+        aliases["amazon.marketplace_id"]: catalog.marketplace_key,
+    }
+    attributed: dict[tuple[date, str, str, str], Decimal] = {}
+    for row in _committed_attributed_rows():
+        key = (
+            date.fromisoformat(row["conversion_event_date_utc"]),
+            row["tracked_asin"],
+            marketplaces[row["conversion_event_marketplace_name"]],
+            row["purchase_currency"],
+        )
+        attributed[key] = attributed.get(key, Decimal(0)) + Decimal(row["product_sales"])
+    document = json.loads(
+        (ROOT / "tests/fixtures/generated/vendor-sales-by-asin.json").read_text(),
+        parse_float=Decimal,
+    )
+    (marketplace_id,) = document["reportSpecification"]["marketplaceIds"]
+    vendor = {
+        (
+            date.fromisoformat(row["startDate"]),
+            row["asin"],
+            marketplaces[marketplace_id],
+            row["orderedRevenue"]["currencyCode"],
+        ): Decimal(row["orderedRevenue"]["amount"])
+        for row in document["salesByAsin"]
+    }
+    assert len(attributed) == 19_500
+    assert {key[3] for key in attributed} == {"USD"}
+    assert attributed_over_vendor(attributed, vendor) == ()
+
+
+_FITTED_SPEND_B1F31EA5 = {
+    "campaign:fieldwork-sponsored": Decimal("163386.014"),
+    "campaign:harbor-dsp": Decimal("59189.1377"),
+    "campaign:northstar-dsp-03": Decimal("93354.9644"),
+    "campaign:northstar-dsp-04": Decimal("47382.6822"),
+    "campaign:northstar-dsp-05": Decimal("83861.8658"),
+    "campaign:northstar-dsp-07": Decimal("98471.7981"),
+    "campaign:northstar-dsp-08": Decimal("69743.1321"),
+    "campaign:northstar-dsp-09": Decimal("128326.0689"),
+    "campaign:northstar-dsp-10": Decimal("164216.7925"),
+    "campaign:northstar-dsp-12": Decimal("107495.4015"),
+    "campaign:northstar-dsp-13": Decimal("150742.4582"),
+    "campaign:northstar-dsp-14": Decimal("90050.0258"),
+    "campaign:northstar-dsp-17": Decimal("89070.4755"),
+    "campaign:northstar-dsp-18": Decimal("60432.1208"),
+    "campaign:northstar-dsp-19": Decimal("100100.5555"),
+    "campaign:northstar-dsp-20": Decimal("71146.5755"),
+    "campaign:northstar-dsp-21": Decimal("47328.5536"),
+    "campaign:northstar-dsp-22": Decimal("154194.872"),
+    "campaign:northstar-dsp-23": Decimal("200826.8018"),
+    "campaign:northstar-dsp-24": Decimal("139015.7252"),
+    "campaign:northstar-dsp-25": Decimal("79353.6714"),
+    "campaign:northstar-dsp-26": Decimal("107719.5343"),
+    "campaign:northstar-dsp-27": Decimal("32947.837"),
+    "campaign:northstar-dsp-28": Decimal("73257.2475"),
+    "campaign:northstar-dsp-30": Decimal("94170.1889"),
+    "campaign:northstar-sponsored-04": Decimal("116594.9086"),
+    "campaign:northstar-sponsored-05": Decimal("101277.0949"),
+    "campaign:northstar-sponsored-06": Decimal("72745.1534"),
+    "campaign:northstar-sponsored-07": Decimal("157810.7202"),
+    "campaign:northstar-sponsored-09": Decimal("157316.8593"),
+    "campaign:northstar-sponsored-10": Decimal("83361.5773"),
+    "campaign:northstar-sponsored-11": Decimal("169598.1512"),
+    "campaign:northstar-sponsored-12": Decimal("107069.4659"),
+    "campaign:northstar-sponsored-14": Decimal("81494.3186"),
+    "campaign:northstar-sponsored-15": Decimal("74957.5981"),
+    "campaign:northstar-sponsored-17": Decimal("146844.12"),
+    "campaign:northstar-sponsored-18": Decimal("62576.8789"),
+    "campaign:northstar-sponsored-19": Decimal("103406.8492"),
+    "campaign:northstar-sponsored-20": Decimal("128387.3218"),
+    "campaign:northstar-sponsored-21": Decimal("264464.2992"),
+    "campaign:northstar-sponsored-22": Decimal("125698.7606"),
+    "campaign:northstar-sponsored-24": Decimal("62248.5868"),
+    "campaign:northstar-sponsored-25": Decimal("103447.2173"),
+    "campaign:northstar-sponsored-28": Decimal("111218.9354"),
+    "campaign:northstar-sponsored-29": Decimal("128331.7727"),
+}
+
+
+@pytest.mark.covers("ADR-164")
+def test_the_budget_plan_keeps_each_changed_campaigns_fitted_spend_and_the_portfolio_totals() -> (
+    None
+):
+    """Owner decision 3: each campaign's total over the window stays roughly the same.
+
+    Bands fixed before coding (plan PD-18) over the 364 fitted days, 2025-10-13 to
+    2026-10-11, USD, campaign grain: each of the 45 changed campaigns' spend within 5% of
+    today's, the portfolio's spend and attributed sales within 2%. Today's figures are pinned
+    from `fitted_window_b1f31ea5.json` (the committed generator at b1f31ea5, run 2026-12-08):
+    portfolio 6,092,205.94 USD spend and 18,046,750.67 USD sales.
+    """
+    catalog = _catalog()
+    values = catalog.values
+    days = [date(2025, 10, 13) + timedelta(days=i) for i in range(364)]
+    changed = {*catalog.shape.saturation.elasticity, *catalog.shape.saturation.steady_spend}
+    assert changed == set(_FITTED_SPEND_B1F31EA5)
+    spend_total = sales_total = Decimal(0)
+    for campaign in catalog.campaigns:
+        series = [values.campaign_day(campaign.key, campaign.scenario, day) for day in days]
+        spend = sum((item.spend for item in series), Decimal(0))
+        spend_total += spend
+        sales_total += sum((item.revenue for item in series), Decimal(0))
+        if campaign.key in changed:
+            today = _FITTED_SPEND_B1F31EA5[campaign.key]
+            assert abs(spend / today - 1) <= Decimal("0.05"), campaign.key
+    assert abs(spend_total / Decimal("6092205.9368") - 1) <= Decimal("0.02")
+    assert abs(sales_total / Decimal("18046750.6655") - 1) <= Decimal("0.02")
