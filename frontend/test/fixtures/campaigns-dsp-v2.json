@@ -139,7 +139,7 @@
         {
           "absence_class": "generation-pending",
           "absence_reason": "This insight could not be generated just now; it retries automatically and appears on a later view.",
-          "artifact_revision": "sha256:153e8d545509562a833395ddcb0721fbf25daaf8eb6a95fa79be00b56157611f",
+          "artifact_revision": "sha256:62cf33801c7efe0ab1851533b5637e8c6fd72b1fc816b8e29dd8de4db0c24fc6",
           "evidence_line": null,
           "id": "contribution",
           "output_class": "perspective",
@@ -150,7 +150,7 @@
         {
           "absence_class": "evaluated-quiet",
           "absence_reason": "No campaign moved against the portfolio's direction enough to call out in this view.",
-          "artifact_revision": "sha256:153e8d545509562a833395ddcb0721fbf25daaf8eb6a95fa79be00b56157611f",
+          "artifact_revision": "sha256:62cf33801c7efe0ab1851533b5637e8c6fd72b1fc816b8e29dd8de4db0c24fc6",
           "evidence_line": null,
           "id": "divergence",
           "output_class": "perspective",
@@ -161,7 +161,7 @@
         {
           "absence_class": "generation-pending",
           "absence_reason": "This insight could not be generated just now; it retries automatically and appears on a later view.",
-          "artifact_revision": "sha256:153e8d545509562a833395ddcb0721fbf25daaf8eb6a95fa79be00b56157611f",
+          "artifact_revision": "sha256:62cf33801c7efe0ab1851533b5637e8c6fd72b1fc816b8e29dd8de4db0c24fc6",
           "evidence_line": null,
           "id": "exposure",
           "output_class": "perspective",
@@ -170,7 +170,7 @@
           "text": null
         },
         {
-          "artifact_revision": "sha256:153e8d545509562a833395ddcb0721fbf25daaf8eb6a95fa79be00b56157611f",
+          "artifact_revision": "sha256:62cf33801c7efe0ab1851533b5637e8c6fd72b1fc816b8e29dd8de4db0c24fc6",
           "evidence_line": "Server-ranked absolute changes.",
           "id": "movers",
           "output_class": "observed",
@@ -391,7 +391,7 @@
         ]
       },
       "roster": {
-        "revision": "a9d7341bf0ce29e2f03acac84f25fd06caf51211f0e013f559540f1aeeec6abc",
+        "revision": "953b35a2358536b7f7dd2a31b14d647133f12102e4d7f609b2719db3a41c5ec6",
         "shards": 1
       },
       "rows": [

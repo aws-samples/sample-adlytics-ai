@@ -79,9 +79,8 @@ def test_a_served_block_names_campaigns_by_display_signature_and_never_by_key() 
         {
             "code": "no_better_than_straight_line",
             "count": 1,
-            "next_step": "Use average ROAS for this campaign, and check back as more weeks settle.",
-            "text": "A curve didn't predict held-out weeks better than the campaign's average "
-            "ROAS does.",
+            "next_step": "Use average ROAS instead, and check back as more weeks settle.",
+            "text": "A curve didn't predict held-out weeks better than average ROAS does.",
         }
     ]
     assert (payload["status"], payload["revision"], payload["shards"]) == ("available", "rev-1", 2)

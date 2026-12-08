@@ -196,7 +196,8 @@ SUPERSEDED_HISTORY_RETENTION = timedelta(days=30)
 # format too (`test_the_render_format_pins_the_spend_response_policy`).
 # Format 16 carries the policy's two ROAS captions in the block's labels (2026-12-04): a policy
 # change alone leaves the source unchanged and would never re-bake. Format 15 reached dev only.
-CAMPAIGN_PRESET_RENDER_FORMAT = 16
+# Format 17 rewords the withheld reasons so they read after a count (2026-12-08).
+CAMPAIGN_PRESET_RENDER_FORMAT = 17
 
 
 _COUNTER_INSTANT = datetime(2026, 3, 2, tzinfo=UTC)
