@@ -1839,7 +1839,23 @@ def test_1b_monthly_seasonality_has_no_boundary_step_and_year_over_year_shows_gr
             if days[index - 1].day != 15:
                 second = factors[index] - 2 * factors[index - 1] + factors[index - 2]
                 assert abs(second) <= Decimal("1e-20"), days[index]
-    quiet = [c for c in _quiet_campaigns() if c.key != shape.launch.campaign]
+    # Planted and steady-spend campaigns follow the budget plan by declaration, not demand
+    # (ADR-164), so only the others show the declared seasonality and growth.
+    planned = {*shape.saturation.elasticity, *shape.saturation.steady_spend}
+    quiet = [
+        c for c in _quiet_campaigns() if c.key != shape.launch.campaign and c.key not in planned
+    ]
+    assert {c.key for c in quiet} == {
+        "campaign:northstar-dsp",
+        "campaign:missing-name-sponsored",
+        "campaign:northstar-dsp-06",
+        "campaign:northstar-dsp-15",
+        "campaign:northstar-sponsored-03",
+        "campaign:northstar-sponsored-16",
+        "campaign:northstar-sponsored-23",
+        "campaign:northstar-sponsored-26",
+        "campaign:northstar-sponsored-27",
+    }
     monthly: dict[tuple[int, int], list[int]] = {}
     for campaign in quiet:
         for day in days:
