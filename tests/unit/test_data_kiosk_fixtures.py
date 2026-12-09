@@ -161,7 +161,7 @@ def test_both_deliveries_share_one_query_week_and_retrieval(name: str) -> None:
     shape = load_synthetic_entity_catalog(ROOT).shape
     context = bundle._plan_context(ROOT, shape)  # pyright: ignore[reportPrivateUsage]
     (planned,) = bundle._plan_fixture(context, f"generated/{name}.jsonl")  # pyright: ignore[reportPrivateUsage]
-    assert planned.manifest.retrieved_at == datetime(2026, 11, 12, 0, 0, 1, tzinfo=UTC)
+    assert planned.manifest.retrieved_at == datetime(2026, 11, 12, 0, 0, 2, tzinfo=UTC)
 
 
 def test_the_hierarchy_gains_exactly_the_four_new_products(catalog: SyntheticEntityCatalog) -> None:

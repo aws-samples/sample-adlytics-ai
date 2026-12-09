@@ -509,7 +509,7 @@ shape:
   # 28 products are forecast: a bounded dev roster, because one forecast delivery is one Stage-1
   # unit (48 weeks x products records); the rest are manufactured but not forecast.
   data_kiosk:
-    retrieval_generation: 1            # 2026-12-09: the nested hierarchy and the first Data Kiosk facts land at fresh keys
+    retrieval_generation: 2            # 1 (2026-12-09): the nested hierarchy and the first Data Kiosk facts at fresh keys; 2: re-land after the facts were blocked by the suppression check (fixed in curation)
     horizon_weeks: 48                  # weeks 0-47 [verified, vendor analytics dataset guide]
     band_profile: {p70: "1.10", p80: "1.20", p90: "1.35"}
     weekly_growth_pct: "0.50"
