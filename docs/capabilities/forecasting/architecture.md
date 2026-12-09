@@ -19,13 +19,28 @@ artifact; neither invokes a model.
 
 ### Read layer
 
-The weekly retail demand forecast is read through one service
+**Amazon's forecast, the default** ([ADR-165](../../decisions/adr-165-default-the-demand-forecast-to-amazons-data-kiosk-forecast.md)).
+A daily publisher ([`amazon_forecast_publisher`](../../../src/adapters/jobs/amazon_forecast_publisher/handler.py)),
+in its own destroyable stack, reads the newest Data Kiosk forecast and sourcing snapshots from the lake,
+computes every served figure once ([`amazon_generation.py`](../../../src/domain/forecasting/amazon_generation.py)),
+and writes one immutable generation under `ASET#`/`AGEN#` in the same retained forecast table. The same
+two read functions serve it through [`amazon_service.py`](../../../src/adapters/inbound/forecast_read/amazon_service.py)
+behind `GET /api/amazon-forecast` and `/api/amazon-forecast/status`, and through four Amazon tools
+([`forecast_amazon.py`](../../../src/adapters/inbound/tool_handlers/forecast_amazon.py)).
+
+**The Adlytics model (Chronos-2), off by default.** With `ADLYTICS_DEMAND_FORECAST_CHRONOS_ENABLED`
+unset or `false`, its compute stack is not composed, and both read functions refuse its routes and
+tools. Switched on, it is served as below. A chat turn whose succeeded tool calls span both sources is
+refused (`FORECAST_SOURCE_MIXED`).
+
+The Adlytics model's weekly retail demand forecast is read through one service
 ([`forecast_read/service.py`](../../../src/adapters/inbound/forecast_read/service.py)) behind two `GET` routes on the
 authenticated HTTP API (`/api/demand-forecast` and `/api/demand-forecast/status`) and four
 `forecast_` Gateway tools ([`forecast.py`](../../../src/adapters/inbound/tool_handlers/forecast.py)). The page
 ([`DemandForecastView.tsx`](../../../frontend/components/DemandForecastView.tsx)) calls the routes; the tools run the same service in their own
-Lambda. Both functions may only `GetItem` the `SET#` and `GEN#` keys of the forecast table, and
-every item a request reads is keyed by the one `CURRENT` read. Writes stay operator commands.
+Lambda. Both functions may only `GetItem` the `ASET#` and `AGEN#` keys of the forecast table, and
+the `SET#` and `GEN#` keys only when the Adlytics model is switched on; every item a request reads is
+keyed by the one `CURRENT` read. Writes stay operator commands.
 Decided by [ADR-163](../../decisions/adr-163-serve-demand-forecasts-and-status-through-a-read-api.md);
 the contract is in the [low-level design](low-level-design.md#read-api).
 
@@ -33,6 +48,7 @@ the contract is in the [low-level design](low-level-design.md#read-api).
 
 | Stack/boundary | Resources | Lifecycle and responsibility |
 |---|---|---|
+| **AmazonDemandForecastStack** | Amazon forecast publisher Lambda, its daily EventBridge Scheduler schedule, role and function error alarm | DESTROY. Always composed. Writes only `ASET#`/`AGEN#` items in the retained forecast table. |
 | **ForecastDataStack** | Forecast artifact DynamoDB table, private forecast-processing S3 bucket, and typed SSM publication parameters | RETAIN. Holds immutable accepted generations, current pointers, bounded run receipts, and processing input/candidate evidence under explicit lifecycle policy. It is never deleted with model operations. |
 | **MlStack** | EventBridge Scheduler, Scheduler DLQ/retry policy, Standard Step Functions state machine, Processing definition/roles, coordinator/publisher Lambdas, explicit log groups, alarms, and model-package configuration | DESTROY. Owns daily work and operational failure handling, not durable forecast authority. |
 | **ApiStack extension** | Dedicated `ForecastPresentationFunction`, exact protected route, and its narrow reader role | Reads forecast artifacts and returns only a closed page response. It receives no Athena, Glue, or model-execution authority. |

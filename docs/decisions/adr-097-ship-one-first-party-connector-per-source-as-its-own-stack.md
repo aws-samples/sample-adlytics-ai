@@ -30,6 +30,12 @@ The Amazon Ads API is a new required source, and its read-only boundary depends 
 | Customers build their own producers to the published contracts | The read-only pre-send check is untested here, and every customer repeats the same work |
 | One extractor inside the application | Couples the application's deployment and dependencies to every source's API client and credentials |
 | **One first-party connector per source, each its own deployable and stack, joined only through the governed handoff** | **Chosen** (owner, 2026-10-06) |
+## Note 2026-12-09: Data Kiosk queries
+The Vendor Central connector runs Data Kiosk queries Q0 (product hierarchy), Q1 (Amazon's demand
+forecast) and Q2 (sourcing and stock) weekly for the manifest's marketplace, as
+[Vendor Central §10](../sources/vendor-central.md#10-open-items) defines them
+([ADR-165](adr-165-default-the-demand-forecast-to-amazons-data-kiosk-forecast.md)). Until it ships, no
+customer deployment lands them; dev lands synthetic deliveries.
 ## Open questions
 - The Viewer-grant probe for each account type (vendor, seller, DSP advertiser) must pass before that account type is enabled.
 ## Evidence

@@ -3,9 +3,18 @@
 | | |
 |---|---|
 | **Level** | L2 — capability overview |
-| **Status** | Weekly retail demand forecast: built, and accepted in dev on synthetic data on 2026-11-19; not yet deployed outside dev. Ad-attributed baseline: proposed, review required before implementation |
-| **Owns** | The weekly retail demand forecast and its read API; offline baseline forecast artifacts for ad-attributed purchases and ad-attributed revenue. For both: the serving contract, freshness, uncertainty, and quality gates. |
+| **Status** | Amazon's Data Kiosk demand forecast, the default: built and unit-tested on synthetic deliveries (2026-12-09); its infrastructure change awaits owner approval, then dev acceptance. Adlytics model (Chronos-2) weekly retail demand forecast: built, accepted in dev on synthetic data on 2026-11-19, and off by default behind a deploy-time switch. Ad-attributed baseline: proposed, review required before implementation |
+| **Owns** | Amazon's weekly demand forecast as served, the 1P sell-in estimate and their read API; the Adlytics model's weekly retail demand forecast and its read API; offline baseline forecast artifacts for ad-attributed purchases and ad-attributed revenue. For both: the serving contract, freshness, uncertainty, and quality gates. |
 | **Conventions** | [Documentation conventions](../../conventions.md) |
+
+> **Revision, 2026-12-09: Amazon's forecast is the default.** The Demand forecast page and four
+> `forecast_` chat tools serve Amazon's own weekly forecast from Vendor Central's Data Kiosk (mean,
+> P70, P80 and P90 units), labelled "accuracy not yet measured", with a 1P sell-in estimate and a
+> stream label on every figure. A daily publisher computes every served figure once. The Adlytics
+> model (Chronos-2) below is off unless `ADLYTICS_DEMAND_FORECAST_CHRONOS_ENABLED` is `true`; one
+> answer never uses both sources
+> ([ADR-165](../../decisions/adr-165-default-the-demand-forecast-to-amazons-data-kiosk-forecast.md)).
+> Built for dev on synthetic data; no customer deployment loads Data Kiosk until the connector ships.
 
 > **Revision, 2026-11-17: the read API, page and tools are built.** Slice 3 serves the weekly retail
 > demand forecast through two read-only routes on the authenticated API, the Retail hub's Demand
@@ -26,7 +35,12 @@
 
 ## 1. Purpose and scope
 
-The **weekly retail demand forecast** gives a supply planner each product's expected demand on the
+**Amazon's demand forecast**, the default, gives a supply planner Amazon's own weekly forecast of
+1P sell-through units per manufactured product (mean, P70, P80 and P90, 13 of its 48 weeks served),
+the 4-, 8- and 13-week totals of each band, and a 1P sell-in estimate over the vendor's lead time.
+It is read through the [Amazon read API](low-level-design.md#amazon-forecast-read-api) only.
+
+The **Adlytics model's weekly retail demand forecast**, off by default, gives a supply planner each product's expected demand on the
 Vendor Central basis: ordered units, shipped units, shipped revenue and Amazon wholesale cost
 (`cogs_shipped`), 13 weeks ahead, with p10, p50 and p90 for every week. It runs offline, shows Chronos-2 only where it
 beats both simple models on a backtest, and keeps the last good generation when a run fails or is
@@ -57,9 +71,9 @@ them through a purpose-built forecast page and governed read interface.
 
 | | |
 |---|---|
-| **Responsibility** | Build and validate forecasts offline; retain the last valid generation; serve them by exact governed identity. Weekly retail demand: one fenced `CURRENT` per forecast set, read through two `GET` routes, the Demand forecast page and four `forecast_` chat tools. |
+| **Responsibility** | Build and validate forecasts offline; retain the last valid generation; serve them by exact governed identity. Amazon's forecast: one fenced `CURRENT` per marketplace under `ASET#`, read through `GET /api/amazon-forecast` and its status route, the Demand forecast page and four `forecast_` chat tools. Adlytics model weekly retail demand, when switched on: one fenced `CURRENT` per forecast set, read through two `GET` routes, the Demand forecast page and four `forecast_` chat tools. |
 | **Inbound** | Selected daily canonical history, metric/basis/grain identity, coverage/suppression/restatement state, and model configuration. |
-| **Outbound** | Weekly retail demand: per product and target, 13 weekly p10/p50/p90, the shown model and its backtest accuracy or the reason none is shown, recent weeks, and the generation's freshness and status. Ad-attributed (proposed): a daily p10/p50/p90 path with coverage end, generation time, model version and quality state. Both carry a typed unavailable or stale state. |
+| **Outbound** | Amazon's forecast: per product, 13 weekly mean, P70, P80 and P90 units, their 4-, 8- and 13-week totals, the sell-in estimate per band with its inputs or withheld reason, each figure's stream, `accuracy: not_yet_measured`, and the generation's freshness. Adlytics model weekly retail demand: per product and target, 13 weekly p10/p50/p90, the shown model and its backtest accuracy or the reason none is shown, recent weeks, and the generation's freshness and status. Ad-attributed (proposed): a daily p10/p50/p90 path with coverage end, generation time, model version and quality state. Both carry a typed unavailable or stale state. |
 | **Owner** | Offline forecast job, forecast-artifact store, read adapter, and dedicated forecast page. |
 | **Guarantee** | The product distinguishes forecast from observed evidence, attributes every path to a governed historical series, and never represents a baseline as causal budget advice. |
 
@@ -71,6 +85,10 @@ them through a purpose-built forecast page and governed read interface.
 - [ADR-001](../../decisions/adr-001-chronos-deployment.md) owns the offline-batch decision rationale.
 - [Read API](low-level-design.md#read-api) and [Demand forecast page](low-level-design.md#demand-forecast-page)
   in the low-level design own the weekly forecast's routes, error codes, deadlines and page copy.
+- Amazon's forecast: [ADR-165](../../decisions/adr-165-default-the-demand-forecast-to-amazons-data-kiosk-forecast.md)
+  (default source, sell-in estimate, streams, the switch), and the 2026-12-09 amendments of
+  [ADR-157](../../decisions/adr-157-show-chronos-2-only-where-it-beats-both-simple-models.md) (scoring it)
+  and [ADR-163](../../decisions/adr-163-serve-demand-forecasts-and-status-through-a-read-api.md) (its routes).
 - Weekly retail demand decisions: [ADR-156](../../decisions/adr-156-classify-forecast-weeks-as-observed-inferred-zero-or-unknown.md)
   (missing weeks), [ADR-157](../../decisions/adr-157-show-chronos-2-only-where-it-beats-both-simple-models.md)
   (model shown), [ADR-158](../../decisions/adr-158-store-demand-forecasts-as-immutable-generations-under-one-fenced-current.md)

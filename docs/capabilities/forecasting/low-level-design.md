@@ -131,6 +131,46 @@ Dev acceptance requires more than a successful deploy:
 Raw model input/output remains ignored local evidence. Published acceptance records only sanitized
 conclusions and typed outcome counts.
 
+### Amazon forecast read API
+
+Decided by [ADR-165](../../decisions/adr-165-default-the-demand-forecast-to-amazons-data-kiosk-forecast.md)
+and the 2026-12-09 amendment of [ADR-163](../../decisions/adr-163-serve-demand-forecasts-and-status-through-a-read-api.md).
+Amazon's forecast, the default source, has its own routes and four tools over the `ASET#`/`AGEN#`
+items. The contract is [`amazon_read_api.py`](../../../src/domain/forecasting/amazon_read_api.py); its
+schema, route keys and closed enums are generated into
+[`amazon-forecast-api.json`](../../../contracts/generated/amazon-forecast-api.json) by
+`make generate-forecast-schemas`. The policy is
+[`amazon-demand-forecast.yaml`](../../../contracts/forecasting/amazon-demand-forecast.yaml).
+
+| Route | Query | Response |
+|---|---|---|
+| `GET /api/amazon-forecast` | `page` | `AmazonForecastListV1`: one stored page of the roster ranked by 13-week mean, each row's band totals per view |
+| `GET /api/amazon-forecast` | `asin` alone | `AmazonForecastDetailV1`: `found`, `withheld` (`AMAZON_WEEKS_INVALID`, `AMAZON_BAND_INVALID`) or `not_in_forecast` |
+| `GET /api/amazon-forecast/status` | none | `AmazonForecastStatusV1`: generation, both snapshots, freshness, last run, next check |
+
+- **Figures.** Each is the publisher's stored `{value, display, stream}`; `stream` is `1p_sell_through`,
+  `1p_sell_in` or `amazon_inventory`.
+- **Every response** carries `source: amazon_data_kiosk`, `accuracy: not_yet_measured` and
+  `chronos_available`. With no generation the outcome is `no_generation`, and the page shows ABS-DF-4.
+- **Freshness** ages from the forecast snapshot's observed day: `stale` past `stale_after_days` (16) or
+  when the last run ended `failed` or `roster_too_large`.
+- **Sell-in.** Per band in {P70, P80, P90}, default P80: the band summed over `ceil(lead time days / 7)`
+  weeks, minus sellable on-hand, minus open purchase-order units. In-transit is shown, never
+  subtracted. The withheld reasons, first match wins: `SOURCING_SNAPSHOT_MISALIGNED`,
+  `SOURCING_ROW_ABSENT`, `LEAD_TIME_UNAVAILABLE`, `LEAD_TIME_BEYOND_HORIZON`, `ON_HAND_UNAVAILABLE`,
+  `OPEN_PO_UNAVAILABLE`.
+- **Qualifiers.** Bands and totals carry `ACCURACY_NOT_MEASURED`; percentile totals and sell-in carry
+  `BAND_SUM`; sell-in carries `ESTIMATE`; every figure carries `STREAM`.
+- **Tools.** `forecast_amazon_list_asins`, `forecast_amazon_query_asins`,
+  `forecast_amazon_compare_asins` and `forecast_sell_in_estimate`. Arguments: ASINs trimmed and
+  upper-cased, no duplicates, `view_weeks` in {4, 8, 13}, `band` in {p70, p80, p90}. No generation is
+  the typed `NO_AMAZON_FORECAST`.
+- **Read plan, codes, deadlines and budgets** are the Adlytics model's below: one strongly consistent
+  `CURRENT` read, then one concurrent round keyed by its generation, and the same
+  `ADLY-FORECAST_READ` codes.
+- **Gate.** The Adlytics model's routes and tools are refused `ROUTE_UNKNOWN` (404) unless
+  `ADL_DEMAND_FORECAST_CHRONOS_ENABLED` is `true` in the reading function.
+
 ### Read API
 
 Decided by [ADR-163](../../decisions/adr-163-serve-demand-forecasts-and-status-through-a-read-api.md)
@@ -210,6 +250,18 @@ ASINs. The item count per request doesn't change with catalogue size. Both are m
 deploy run (P3-1); a budget missed at 50,000 ASINs returns the slice to design.
 
 ### Demand forecast page
+The page opens on Amazon's forecast ([`AmazonForecastView.tsx`](../../../frontend/components/AmazonForecastView.tsx)).
+Its scope card shows the source pill "Amazon forecast (Vendor Central)", "Accuracy not yet measured",
+freshness and the 4/8/13-week control; Check these first, search and Browse all work as below. The
+product view has the mean line with the P70 to P90 band, a weekly table and a totals table with Mean,
+P70, P80 and P90 columns, and the sell-in panel: a band control (P80 default) with the band-sum note
+beside it, every input with its stream chip and as-of day, "An estimate, not what Amazon will order",
+and withheld copy. The source control appears only when the status says `chronos_available`; the
+chosen source is kept in `localStorage['adlytics.forecast-source']`. Absence copy is ABS-DF-4 to
+ABS-DF-6 in [page absence copy](../../ui/page-absence-copy.md). The Adlytics model's view, below, shows
+a "1P sell-through" chip.
+
+#### Adlytics model view
 The Retail hub's Demand forecast tab (`/demand-forecast/`) is an `api_routes` navigation entry: it
 has no artifact and calls the read API. The shell draws the one h1; the view draws none. Owner
 decisions D1 to D7 of the 2026-11-20 design review (approved 2026-11-21) shape it:

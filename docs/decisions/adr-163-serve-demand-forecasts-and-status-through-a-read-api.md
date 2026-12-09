@@ -66,3 +66,13 @@ served must be one the publisher stored.
 - Two more Lambda functions (HTTP and tool), each with `dynamodb:GetItem` on the `SET#` and `GEN#`
   leading keys of the forecast table only.
 - Designs and limits are owned by the [forecasting low-level design](../capabilities/forecasting/low-level-design.md#read-api).
+## Amendment 2026-12-09: two sources, separate routes
+- Amazon's forecast, the default source, has its own routes, `GET /api/amazon-forecast` and
+  `GET /api/amazon-forecast/status`, its own read service and four tools (three `forecast_amazon_*` and
+  `forecast_sell_in_estimate`) over the `ASET#`/`AGEN#` items. Points 2 to 7 apply to it unchanged.
+- The routes above and the four Chronos-2 tools serve only where the Adlytics model is switched on
+  (`ADLYTICS_DEMAND_FORECAST_CHRONOS_ENABLED`). Switched off, the handler refuses them `ROUTE_UNKNOWN`
+  and the tool function refuses them, whatever routes or targets are deployed.
+- Every response of both sources says whether the Adlytics model is served (`chronos_available`), so
+  the page shows its source control only where it is.
+- No route or tool blends the two sources.
