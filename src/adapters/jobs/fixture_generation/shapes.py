@@ -167,6 +167,7 @@ class Fixture:
             SourceFormat.CSV: "csv",
             SourceFormat.JSON_DUAL_ARRAY: "json",
             SourceFormat.JSONL: "jsonl",
+            SourceFormat.JSONL_RECORDS: "jsonl",
         }[self.source_format]
 
 

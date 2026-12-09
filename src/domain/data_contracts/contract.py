@@ -46,6 +46,11 @@ VALID_FROM_COLUMN = "valid_from"
 """An SCD2 dimension's version start; a dimension writing it folds rows into a history."""
 
 
+def _arrays_of(path: str) -> tuple[str, ...]:
+    """Name each array a source path passes through, in order."""
+    return tuple(part.lstrip(".") for part in path.split(ARRAY_MARKER)[:-1])
+
+
 class ContractError(Exception):
     """A contract is structurally malformed. Raised at construction."""
 
@@ -65,7 +70,14 @@ class SourceFormat(StrEnum):
     """Vendor Central reports: two sibling arrays at two different grains per document."""
 
     JSONL = "jsonl"
-    """Vendor Data Kiosk."""
+    """Flat JSON lines: one record per line."""
+    JSONL_RECORDS = "jsonl_records"
+    """Vendor Data Kiosk: one nested view element per line, records at the contract's
+    `record_path` (ADR-089 point 5)."""
+
+
+ARRAY_MARKER = "[]"
+"""Marks a repeating array in a source path: `metrics[].groupByKey.asin`."""
 
 
 class NullMeaning(StrEnum):
@@ -708,6 +720,14 @@ class DataContract:
     group shares (design §5.4, §7a): a cohort's size on every follow-up month. The load refuses a
     delivery whose copies differ (`REPEATED_TOTAL_MISMATCH`)."""
 
+    record_path: str | None = None
+    """Where a `jsonl_records` contract's records sit in each line, `[]` after every array.
+
+    `metrics[]` for one record per product, `metrics[].metrics.forecasting[]` for one per
+    forecast week. Required for that format and refused for every other, so a flat reader never
+    meets a nested path. Paths under it resolve against the matching ancestor (`records.py`).
+    """
+
     variant_follows: str | None = None
     """The contract whose published evidence decides this contract's automatic pack variant, when
     it isn't its own (plan D10): pack 15 follows pack 14's cohort grain for the same marketplace,
@@ -768,6 +788,33 @@ class DataContract:
             )
         self._check_expected_cells()
         self._check_load_sanity()
+        self._check_record_path()
+
+    def _check_record_path(self) -> None:
+        """Require a canonical record path on exactly the nested-records format."""
+        nested = self.source_format is SourceFormat.JSONL_RECORDS
+        if not nested:
+            if self.record_path is not None:
+                raise ContractError(
+                    f"{self.contract_id}: record_path is read only by source_format jsonl_records."
+                )
+            return
+        path = self.record_path or ""
+        if not path.endswith(ARRAY_MARKER) or any(
+            not part.strip(".") for part in path.split(ARRAY_MARKER)[:-1]
+        ):
+            raise ContractError(
+                f"{self.contract_id}: a jsonl_records contract declares record_path in canonical "
+                "notation, `[]` after every array segment and at its end, e.g. `metrics[]`."
+            )
+        record_arrays = _arrays_of(path)
+        for item in self.fields:
+            arrays = _arrays_of(item.source_path)
+            if arrays and record_arrays[: len(arrays)] != arrays:
+                raise ContractError(
+                    f"{self.contract_id}: {item.source_path} passes through arrays the record "
+                    f"path {path} does not, so no ancestor of a record holds it."
+                )
 
     def _check_expected_cells(self) -> None:
         """Require expected cells on exactly the cell-state contracts, over their own columns."""

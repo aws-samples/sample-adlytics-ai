@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT-0
 """Parse a delivered file into the structure the mapper works on.
 
-Three readers because `source_format` is declared as data rather than written as code
+Four readers because `source_format` is declared as data rather than written as code
 (docs/capabilities/data-layer/architecture.md §4): adding a channel adds an enum value and a
 field-mapping table, never a new pipeline. The formats differ only in how bytes become
 records, which is why this module is thin and `domain/curation/mapping.py` is where the
@@ -34,11 +34,38 @@ from adapters.amc_csv import dict_rows
 from domain.curation.mapping import SourceDocument
 from domain.data_contracts.contract import SourceFormat
 
-__all__ = ["DeliveredFile", "ReaderError", "read"]
+__all__ = [
+    "DATA_KIOSK_ERROR_DOCUMENT",
+    "DataKioskErrorDocumentError",
+    "DeliveredFile",
+    "ReaderError",
+    "read",
+]
+
+DATA_KIOSK_ERROR_DOCUMENT = "DATA_KIOSK_ERROR_DOCUMENT"
+"""Finding code for a Data Kiosk result that is an error, not a view (a distributor's
+`manufacturingView`, for one)."""
 
 
 class ReaderError(Exception):
     """A delivered file cannot be parsed in the format its contract declares."""
+
+
+class DataKioskErrorDocumentError(ReaderError):
+    """A Data Kiosk delivery holds Amazon's error document instead of view lines.
+
+    Amazon answers a `manufacturingView` query from a vendor group that manufactures nothing with
+    an error such as `VendorGroup does not have relevant rights to perform this operation`
+    [verified, vendor analytics dataset guide, 2026-12-08]. The envelope written to the document,
+    one object with `errorMessage` and no `metrics`, is an assumed shape [unverified]: no Amazon
+    page shows it. A decided refusal, never a retry: the bytes are immutable.
+    """
+
+    def __init__(self, message: str) -> None:
+        super().__init__(f"{DATA_KIOSK_ERROR_DOCUMENT}: {message}")
+        self.finding = (
+            f"{DATA_KIOSK_ERROR_DOCUMENT}: Data Kiosk returned an error document: {message}"
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -131,6 +158,20 @@ def _read_jsonl(text: str) -> tuple[dict[str, Any], ...]:
     return tuple(rows)
 
 
+def _read_records(text: str) -> tuple[dict[str, Any], ...]:
+    """Read nested Data Kiosk output: one view element per line, each read whole.
+
+    The lines stay whole because a record sits inside `metrics[]` and its ancestors stay
+    addressable (`domain/curation/records.py`). A line that is an error object rather than a view
+    element refuses the delivery (`DataKioskErrorDocumentError`).
+    """
+    lines = _read_jsonl(text)
+    for line in lines:
+        if "errorMessage" in line and "metrics" not in line:
+            raise DataKioskErrorDocumentError(str(line.get("errorMessage")))
+    return lines
+
+
 def _read_dual_array(text: str) -> dict[str, Any]:
     """Read a Vendor Central report: two sibling arrays at two grains per document.
 
@@ -152,9 +193,11 @@ def read(payload: DeliveredFile) -> SourceDocument:
         return SourceDocument(manifest=manifest, rows=_read_csv(payload.text))
     if payload.source_format is SourceFormat.JSONL:
         return SourceDocument(manifest=manifest, rows=_read_jsonl(payload.text))
+    if payload.source_format is SourceFormat.JSONL_RECORDS:
+        return SourceDocument(manifest=manifest, rows=_read_records(payload.text))
     if payload.source_format is SourceFormat.JSON_DUAL_ARRAY:
         return SourceDocument(manifest=manifest, document=_read_dual_array(payload.text))
 
-    # Unreachable while SourceFormat has exactly the three members above, and kept so that
+    # Unreachable while SourceFormat has exactly the four members above, and kept so that
     # adding a format without a reader fails loudly rather than returning an empty document.
     raise ReaderError(f"no reader for source format {payload.source_format}.")

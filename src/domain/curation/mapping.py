@@ -26,6 +26,13 @@ from dataclasses import dataclass, field
 from decimal import ROUND_HALF_EVEN, Decimal
 from typing import Any, cast
 
+from domain.curation.paths import MappingError, resolve
+from domain.curation.records import (
+    RecordElement,
+    RecordElementsRequest,
+    record_elements,
+    resolve_in_record,
+)
 from domain.data_contracts.contract import DataContract, FieldMapping, SourceFormat
 from domain.data_contracts.schema import conformed_provenance_values
 from domain.shared_kernel.values import FOUR_PLACES
@@ -34,6 +41,7 @@ __all__ = [
     "MappingError",
     "MappingRequest",
     "SourceDocument",
+    "manifest_marketplace",
     "map_rows",
     "options_hash",
     "scaled",
@@ -49,10 +57,6 @@ HASH_LENGTH = 16
 digest is unwieldy in a path and in a query predicate. 64 bits distinguishes a handful of
 option combinations with room to spare.
 """
-
-
-class MappingError(Exception):
-    """A contract cannot be applied to the document it was given."""
 
 
 def suppression_flag(value: object) -> bool:
@@ -128,37 +132,6 @@ def delivered_name(mapping: FieldMapping) -> str:
     return mapping.delivered_name
 
 
-def _walk(current: object, segment: str) -> object:
-    """Follow one path segment, including an indexed one like `marketplaceIds[0]`."""
-    if segment.endswith("]") and "[" in segment:
-        key, _, raw_index = segment[:-1].partition("[")
-        if not isinstance(current, dict):
-            return None
-        holder = cast("dict[str, object]", current).get(key)
-        if not isinstance(holder, list):
-            return None
-        items = cast("list[object]", holder)
-        index = int(raw_index)
-        return items[index] if index < len(items) else None
-    if isinstance(current, dict):
-        return cast("dict[str, object]", current).get(segment)
-    return None
-
-
-def resolve(source: object, path: str) -> object:
-    """Read a dotted path out of a parsed document, or None where it does not exist.
-
-    None rather than raising, because absence is a legitimate outcome the contract already
-    describes — `orderedRevenue` really is missing under a SOURCING pull.
-    """
-    current = source
-    for segment in path.split("."):
-        current = _walk(current, segment)
-        if current is None:
-            return None
-    return current
-
-
 def _object_valued_paths(contract: DataContract) -> frozenset[str]:
     """Find the paths that name a whole object rather than a scalar.
 
@@ -218,6 +191,18 @@ def _value_for(mapping: FieldMapping, context: _RowContext) -> object:
     return context.element.get(delivered_name(mapping))
 
 
+def _record_value_for(
+    mapping: FieldMapping, record: RecordElement, manifest: dict[str, Any]
+) -> object:
+    """Resolve one field for one nested Data Kiosk record (`records.py`)."""
+    if mapping.is_literal:
+        return mapping.literal_value
+    path = mapping.source_path
+    if path.startswith(MANIFEST_PREFIX):
+        return resolve(manifest, path[len(MANIFEST_PREFIX) :])
+    return resolve_in_record(record, path)
+
+
 @dataclass(frozen=True, slots=True)
 class _RowContext:
     """Everything resolving one row needs, so adding one costs a field not a parameter."""
@@ -226,6 +211,7 @@ class _RowContext:
     manifest: dict[str, Any]
     object_valued: frozenset[str]
     document: dict[str, Any] | None = None
+    record: RecordElement | None = None
 
 
 def _map_one(contract: DataContract, context: _RowContext) -> dict[str, object]:
@@ -236,7 +222,11 @@ def _map_one(contract: DataContract, context: _RowContext) -> dict[str, object]:
             # The merge computes it by comparing this load against the current version, so
             # the mapper cannot know it and must not invent it. Absent here, supplied there.
             continue
-        value = _value_for(mapping, context)
+        value = (
+            _value_for(mapping, context)
+            if context.record is None
+            else _record_value_for(mapping, context.record, context.manifest)
+        )
         if (
             contract.suppression is not None
             and mapping.target_column == contract.suppression.discriminator_column
@@ -253,10 +243,46 @@ def _map_one(contract: DataContract, context: _RowContext) -> dict[str, object]:
     return row
 
 
+def manifest_marketplace(source: SourceDocument, contract: DataContract) -> str:
+    """Name the one marketplace a nested Data Kiosk delivery's manifest declares."""
+    marketplace = source.manifest.get("marketplace")
+    if not isinstance(marketplace, str) or not marketplace:
+        raise MappingError(
+            f"{contract.contract_id}: a nested Data Kiosk delivery needs its manifest's "
+            "marketplace, because one line per store arrives and only one store is loaded."
+        )
+    return marketplace
+
+
+def _map_records(contract: DataContract, source: SourceDocument) -> tuple[dict[str, object], ...]:
+    """Map each record at the contract's record path, in the order the compiler sees them."""
+    expanded = record_elements(
+        RecordElementsRequest(
+            contract=contract,
+            lines=source.rows,
+            marketplace=manifest_marketplace(source, contract),
+        )
+    )
+    return tuple(
+        _map_one(
+            contract,
+            _RowContext(
+                element={},
+                manifest=source.manifest,
+                object_valued=frozenset(),
+                record=record,
+            ),
+        )
+        for record in expanded.elements
+    )
+
+
 def map_rows(request: MappingRequest) -> tuple[dict[str, object], ...]:
     """Map a whole document into canonical rows, one per source element."""
     contract = request.contract
     source = request.source
+    if contract.source_format is SourceFormat.JSONL_RECORDS:
+        return _map_records(contract, source)
     object_valued = _object_valued_paths(contract)
 
     if contract.source_format is SourceFormat.JSON_DUAL_ARRAY:

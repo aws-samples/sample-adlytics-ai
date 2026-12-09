@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 from adapters.amc_csv import AmcCsvEscapeError
 from adapters.jobs.curation.manifests import write_manifest
-from adapters.jobs.curation.readers import DeliveredFile, read
+from adapters.jobs.curation.readers import DataKioskErrorDocumentError, DeliveredFile, read
 from adapters.jobs.ingest_delivery.semantic_sidecar import (
     PreparedProjectionPlan,
     SemanticSidecarOutcome,
@@ -124,10 +124,12 @@ def ingest_semantic_delivery(
                     manifest_text=write_manifest(delivery.manifest),
                 )
             )
-        except AmcCsvEscapeError as error:
+        except (AmcCsvEscapeError, DataKioskErrorDocumentError) as error:
             # A decided refusal, not a retryable failure: the bytes are immutable, so a retry
             # reads the same escape. Each contract is blocked with the finding, which counts in
             # IngestPartitions Action=blocked (the BlockedPartitions alarm), and nothing publishes.
+            # A Data Kiosk error document (a distributor's manufacturingView) is refused the same
+            # way, so the forecast publication it would have replaced stays CURRENT.
             parse_span.record(assessment_count=0, completed=1, outcome="blocked")
             return tuple(
                 SemanticSidecarResult(

@@ -11,8 +11,15 @@ from decimal import Decimal
 from typing import Any, cast
 
 from domain.curation.landing import Manifest
-from domain.curation.mapping import SourceDocument, resolve, suppression_flag
-from domain.data_contracts.contract import DataContract, SourceFormat
+from domain.curation.mapping import SourceDocument, suppression_flag
+from domain.curation.paths import resolve
+from domain.curation.records import (
+    RecordElement,
+    RecordElementsRequest,
+    record_elements,
+    resolve_in_record,
+)
+from domain.data_contracts.contract import ARRAY_MARKER, DataContract, SourceFormat
 from domain.semantics.identity import (
     DeliveryScope,
     ExtractionProfileKey,
@@ -80,8 +87,22 @@ def _array_name(pack: SourcePack) -> str | None:
     return next(iter(names), None)
 
 
-def _elements(request: CompileSourceRequest) -> tuple[dict[str, Any], ...]:
+_Element = dict[str, Any] | RecordElement
+"""A flat row, a nested report's array element, or a Data Kiosk record with its ancestors."""
+
+
+def _elements(request: CompileSourceRequest) -> tuple[_Element, ...]:
     document = request.document
+    if request.contract.source_format is SourceFormat.JSONL_RECORDS:
+        # The same expansion the mapper runs (`records.py`), so compiled and mapped rows pair
+        # one to one by ordinal in canonical compilation.
+        return record_elements(
+            RecordElementsRequest(
+                contract=request.contract,
+                lines=document.rows,
+                marketplace=request.manifest.marketplace,
+            )
+        ).elements
     if request.contract.source_format is not SourceFormat.JSON_DUAL_ARRAY:
         return document.rows
     if document.document is None:
@@ -96,7 +117,9 @@ def _elements(request: CompileSourceRequest) -> tuple[dict[str, Any], ...]:
     return tuple(cast("dict[str, Any]", item) for item in items if isinstance(item, dict))
 
 
-def _value(request: CompileSourceRequest, element: dict[str, Any], path: str) -> object:
+def _value(request: CompileSourceRequest, element: _Element, path: str) -> object:
+    if isinstance(element, RecordElement):
+        return resolve_in_record(element, path)
     if "[]" in path:
         _, _, remainder = path.partition("[].")
         return resolve(element, remainder)
@@ -135,6 +158,20 @@ def _flatten(value: object, prefix: str = "") -> tuple[SourceAlignedField, ...]:
     return tuple(fields)
 
 
+def _record_fields(record: RecordElement, record_path: str) -> tuple[SourceAlignedField, ...]:
+    """Flatten a record's line root and every ancestor, each under its canonical path prefix."""
+    arrays = record_path.split(ARRAY_MARKER)[:-1]
+    fields = list(_flatten(dict(record.line)))
+    prefix = ""
+    for array, ancestor in zip(arrays, record.ancestors, strict=True):
+        prefix = f"{prefix}{array}{ARRAY_MARKER}"
+        fields.extend(
+            SourceAlignedField(f"{prefix}.{item.name}", item.value)
+            for item in _flatten(dict(ancestor))
+        )
+    return tuple(fields)
+
+
 def _reference(request: CompileSourceRequest) -> SourcePublicationRef:
     evidence = request.landed_delivery
     payload = "|".join(
@@ -156,7 +193,7 @@ def _reference(request: CompileSourceRequest) -> SourcePublicationRef:
     return SourcePublicationRef(f"src-{hashlib.sha256(payload.encode()).hexdigest()}")
 
 
-def _suppressed(request: CompileSourceRequest, element: dict[str, object]) -> bool:
+def _suppressed(request: CompileSourceRequest, element: _Element) -> bool:
     suppression = request.contract.suppression
     if suppression is None:
         return False
@@ -166,7 +203,7 @@ def _suppressed(request: CompileSourceRequest, element: dict[str, object]) -> bo
 
 def _measurement_bounds(
     request: CompileSourceRequest,
-    element: dict[str, object],
+    element: _Element,
     paths: tuple[str, str],
 ) -> tuple[date, date, TimeGrain]:
     start_path, end_path = paths
@@ -270,7 +307,7 @@ def periodic_manifest_bucket(
 
 def _row_measurement(
     request: CompileSourceRequest,
-    element: dict[str, object],
+    element: _Element,
     context: _TimeContext,
 ) -> MeasurementBucket:
     time = request.pack.time
@@ -298,7 +335,7 @@ def _row_measurement(
 
 def _source_identifiers(
     request: CompileSourceRequest,
-    element: dict[str, object],
+    element: _Element,
 ) -> tuple[SourceIdentifier, ...]:
     marketplace_value = _value(request, element, request.pack.marketplace.source_path)
     identifiers: list[SourceIdentifier] = []
@@ -362,6 +399,15 @@ def compile_source_publication(request: CompileSourceRequest) -> SourceAlignedPu
     for element in _elements(request):
         measurement = _row_measurement(request, element, context)
         identifiers = _source_identifiers(request, element)
+        if isinstance(element, RecordElement):
+            rows.append(
+                SourceAlignedRow(
+                    fields=_record_fields(element, request.contract.record_path or ""),
+                    source_identifiers=identifiers,
+                    measurement=measurement,
+                )
+            )
+            continue
         fields = list(_flatten(element))
         if request.document.document is not None:
             document_root = request.document.document
