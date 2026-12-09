@@ -21,7 +21,7 @@ as the synthetic persona and in chat. The feature branch is not merged.
 | Products and ads, Amazon DSP, 7 days | **PASS** | The top products show sales and purchases credited to Amazon DSP ads, where the earlier data credited none |
 | Attributed sales stay under Vendor sales | **PASS** | Non-halo attributed revenue ≤ Vendor ordered revenue per product, day, marketplace and currency, 2025-07-01 to 2026-11-12: 19,500 product-days, 0 breaches. The earlier data breached on all 3,500 |
 | AMC current invariants probe | **PASS** | 0 violations in every check over 2025-07-01 to 2026-11-12 |
-| Retail health 14 days | **Open** | The new 14-day body is 257,460 bytes, over the page's 256,000-byte cap, so the page keeps serving its 2026-12-04 revision; owner decision pending |
+| Retail health 14 days | **PASS** | Render format 14 states the page-wide freshness qualifiers once, not on every row (they caused the overflow, not the new data). After the 2026-12-08 re-bake the 14-day body is 222,866 bytes, under the 256,000-byte cap, the 1-, 7- and 14-day pointers moved, and the page check passed 9 of 9 |
 The conclusion is folded into [Saturation](../docs/capabilities/saturation/README.md), the
 [Campaigns solution](../docs/solutions/campaigns/README.md#spend-response) and
 [dev seeding](../docs/concepts/dev-seeding.md).
