@@ -1169,6 +1169,13 @@ spans:
     allowed_attributes: [operation, outcome, series_published, series_withheld, held_category, error_type, error_class, error_code, alarms]
     propagation: remote_boundary
     purpose: Trace one demand-forecast shard publish, generation commit or outcome record by outcome and series counts, without values or ASINs.
+  - constant: AMAZON_FORECAST_PUBLISH
+    name: amazon_forecast.publish
+    parent: root
+    required_attributes: [operation]
+    allowed_attributes: [operation, outcome, product_count, error_type, error_class, error_code, alarms]
+    propagation: remote_boundary
+    purpose: Trace one Amazon Data Kiosk forecast publish by outcome and product count, without values or ASINs (ADR-165).
   - constant: DEMAND_FORECAST_READ
     name: demand_forecast.read
     parent: root
