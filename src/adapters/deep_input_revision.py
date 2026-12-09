@@ -197,6 +197,9 @@ DEEP_INPUT_REVISIONS: Final[tuple[tuple[str, str], ...]] = (
     # Retail health render format 14: the body states its page-wide freshness qualifiers once
     # and the decoder expands them back into each row; deep inputs are unchanged.
     ("2026-12-08.1", "f7f45368e60cf9b4514abb400aeff9f80b6d26ca4a63935f669fea009a11e10e"),
+    # Data Kiosk forecast (ADR-165): MeasurementBasis gains AMAZON_FORECAST and the catalog its
+    # served facts; deep inputs are unchanged.
+    ("2026-12-09.1", "db2780b9bf6e20547890407e45e4b4502d7e4b6b7605f30e2ccf94f07efcdca4"),
 )
 DEEP_INPUT_REVISION: Final[str] = DEEP_INPUT_REVISIONS[-1][0]
 """The revision every deep cache key carries (``#DEEPINPUT#<revision>``)."""

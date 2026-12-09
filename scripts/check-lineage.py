@@ -242,11 +242,11 @@ def deferred_metric_ids(dictionary: dict[str, object]) -> set[str]:
     return ids
 
 
-def modelled_metric_ids(dictionary: dict[str, object]) -> set[str]:
-    """Extract modelled metric IDs; the loader owns their exact shape (ADR-164)."""
-    modelled = dictionary.get("modelled", [])
+def modelled_metric_ids(dictionary: dict[str, object], section: str = "modelled") -> set[str]:
+    """Extract modelled (ADR-164) or served-fact (ADR-165) IDs; the loader owns their shape."""
+    modelled = dictionary.get(section, [])
     if not isinstance(modelled, list):
-        fail("metric-parity", "dictionary modelled metrics must be a list of metric mappings.")
+        fail("metric-parity", f"dictionary {section} must be a list of metric mappings.")
         return set()
     ids: set[str] = set()
     for index, entry in enumerate(cast(list[object], modelled), start=1):
@@ -256,7 +256,7 @@ def modelled_metric_ids(dictionary: dict[str, object]) -> set[str]:
             else None
         )
         if not isinstance(metric_id, str) or not metric_id.strip():
-            fail("metric-parity", f"modelled metric entry {index} has no metric_id.")
+            fail("metric-parity", f"{section} entry {index} has no metric_id.")
             continue
         ids.add(metric_id)
     return ids
@@ -270,7 +270,12 @@ def check_metric_parity(declared_in_doc: set[str], dictionary: dict[str, object]
     consumers and a reader disagree, and every number still looks plausible.
     """
     metrics = dictionary.get("metrics") or {}
-    in_dictionary = set(metrics) | deferred_metric_ids(dictionary) | modelled_metric_ids(dictionary)
+    in_dictionary = (
+        set(metrics)
+        | deferred_metric_ids(dictionary)
+        | modelled_metric_ids(dictionary)
+        | modelled_metric_ids(dictionary, "served_facts")
+    )
 
     only_doc = sorted(declared_in_doc - in_dictionary)
     only_dict = sorted(in_dictionary - declared_in_doc)

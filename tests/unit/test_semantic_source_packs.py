@@ -31,7 +31,8 @@ def test_every_legacy_contract_has_one_v2_source_pack() -> None:
     contracts = {contract.contract_id for _, contract in load_contracts(ROOT)}
     packs = load_source_packs(ROOT)
     assert {pack.contract_id for pack in packs} == contracts
-    assert len(packs) == 29
+    # ADR-165 adds the Data Kiosk forecast and sourcing packs.
+    assert len(packs) == 31
     assert {pack.registry_version for pack in packs} == {2}
 
 
@@ -382,6 +383,24 @@ def test_every_pack_matches_the_reviewed_semantic_crosswalk() -> None:
             "metrics[].groupByKey.asin",
             None,
         ),
+        "vendor-demand-forecast": (
+            "fct_vendor_demand_forecast",
+            "fact",
+            "amazon.marketplace_id",
+            "marketplaceId",
+            "vendor_data_kiosk.asin",
+            "metrics[].groupByKey.asin",
+            None,
+        ),
+        "vendor-sourcing-inventory": (
+            "fct_vendor_sourcing_inventory",
+            "fact",
+            "amazon.marketplace_id",
+            "marketplaceId",
+            "vendor_data_kiosk.asin",
+            "metrics[].groupByKey.asin",
+            None,
+        ),
         "vendor-sales-by-asin": (
             "fct_retail_sales",
             "fact",
@@ -535,6 +554,8 @@ def test_every_pack_matches_the_reviewed_semantic_crosswalk() -> None:
             "day",
         ),
         "amc-dsp-views": ("event_date_utc", "event_date_utc", "daily_additive", "day"),
+        "vendor-demand-forecast": (None, None, "snapshot", "day"),
+        "vendor-sourcing-inventory": (None, None, "snapshot", "day"),
         "vendor-product-hierarchy": (None, None, "snapshot", "day"),
         "vendor-sales-by-asin": (
             "salesByAsin[].startDate",
@@ -575,7 +596,11 @@ def test_every_pack_matches_the_reviewed_semantic_crosswalk() -> None:
 
 def test_observation_basis_is_explicit_for_every_source_pack() -> None:
     actual = {pack.contract_id: pack.time.observation_basis for pack in load_source_packs(ROOT)}
-    assert actual["vendor-product-hierarchy"] is ObservationTimeBasis.SYSTEM_FIRST_OBSERVED
-    assert {
-        basis for contract_id, basis in actual.items() if contract_id != "vendor-product-hierarchy"
-    } == {ObservationTimeBasis.SOURCE_BUSINESS_DATE}
+    # Data Kiosk exposes no business date: each retrieval is a system-first-observed snapshot.
+    snapshots = {"vendor-product-hierarchy", "vendor-demand-forecast", "vendor-sourcing-inventory"}
+    assert {actual[contract_id] for contract_id in snapshots} == {
+        ObservationTimeBasis.SYSTEM_FIRST_OBSERVED
+    }
+    assert {basis for contract_id, basis in actual.items() if contract_id not in snapshots} == {
+        ObservationTimeBasis.SOURCE_BUSINESS_DATE
+    }

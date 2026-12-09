@@ -31,6 +31,8 @@ Semantic V2 keeps five distinct immutable layers: retained raw manifest-bound by
 | `fct_conversion_path` | conversion | ✓ | ✓ | — | — | — | — | — | ✓ |
 | `fct_attributed_conversion_by_traffic_date` | conversion | ✓ | ✓ | ✓ | — | ✓ | ✓ | — | ✓ |
 | `fct_product_page_views` | retail_demand | ✓ | — | ✓ | ✓ | — | — | — | ✓ |
+| `fct_vendor_demand_forecast` | retail_demand | ✓ | — | ✓ | ✓ | — | — | — | ✓ |
+| `fct_vendor_sourcing_inventory` | retail_demand | ✓ | — | ✓ | ✓ | — | — | — | ✓ |
 | `fct_retail_purchase_amc_withheld` | retail_demand | ✓ | — | ✓ | ✓ | — | — | — | ✓ |
 | `snap_promotion_status` | retail_demand | ✓ | — | — | — | — | — | — | ✓ |
 | `snap_product_availability` | retail_availability | ✓ | — | ✓ | ✓ | — | — | — | ✓ |

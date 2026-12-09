@@ -1,0 +1,118 @@
+# vendor-demand-forecast — Amazon's weekly customer-demand forecast per ASIN, from Data Kiosk.
+#
+# Query Q1: a manufacturingView grouped by asin and releaseDate, with
+# forecasting { weekNumber startDate endDate demand { mean p70 p80 p90 } } (ADR-165,
+# docs/sources/vendor-central.md section 10). No vendorCode: it can't be combined with
+# forecasting [verified, dataset guide "Column Compatibilities", read 2026-12-08].
+#
+# WHAT IT IS. Amazon's own forecast of weekly customer demand in units, weeks 0 to 47 from the
+# week Amazon generated it, refreshed weekly. `mean` is Amazon's best estimate and excludes
+# safety stock; pNN is the probability demand is at or below that number [verified, schema].
+# It is 1P sell-through (D5), basis amazon_forecast: Amazon's projection, never ours, and never
+# summed with retail actuals.
+#
+# NO HISTORY AT THE SOURCE. Data Kiosk keeps only the current forecast and has no generation
+# date [verified, schema], so every weekly retrieval is its own system-first-observed snapshot
+# and is never overwritten (ADR-165 point 3).
+#
+# NESTED. One line per marketplace and query period; one record per forecast week at
+# metrics[].metrics.forecasting[]. A product whose forecasting is null or [] has no record: it
+# is not in Amazon's forecast. A line for another store than the manifest's is excluded and
+# counted. A distributor gets an error document, which the load refuses.
+#
+# No check_bar, currency, marketplace-filter or repeated-total check: Data Kiosk has no privacy
+# threshold and these are units, not money.
+contract_id: vendor-demand-forecast
+contract_version: 1
+source_system: vendor_data_kiosk
+source_dataset: analytics_vendorAnalytics_2024_09_30.manufacturingView
+source_format: jsonl_records
+record_path: metrics[].metrics.forecasting[]
+target_table: fct_vendor_demand_forecast
+# One row per product, store, retrieval and forecast week. valid_from is the retrieval's
+# system-first-observed instant, so two weekly snapshots of the same week never collide.
+grain:
+  - amazon_asin
+  - marketplace_key
+  - valid_from
+  - forecast_week_number
+partition_keys:
+  - marketplace_key
+measurement_basis: amazon_forecast
+# Not used for snapshot validity: the source pack is system_first_observed and compiles one
+# technical_utc day from immutable raw-manifest S3 metadata, as the hierarchy does.
+source_timezone: PST
+ecosystem_key: amazon
+platform_key: amazon_retail
+# Each retrieval is its own observed-day snapshot; a correction arrives as the next retrieval,
+# never as a restatement.
+restatement_window_days: 0
+# 16 days: one missed weekly retrieval plus two days.
+staleness_threshold_hours: 384
+source_tables: []
+fields:
+  - source_path: marketplaceId
+    target_column: marketplace_key
+    target_type: string
+  - source_path: startDate
+    target_column: query_period_start_date
+    target_type: date
+    # The query's week. "Any date range provided in the query are not applicable for these
+    # metrics" [verified, guide]: it identifies the retrieval, not the forecast weeks.
+  - source_path: endDate
+    target_column: query_period_end_date
+    target_type: date
+  - source_path: metrics[].groupByKey.asin
+    target_column: amazon_asin
+    target_type: string
+  - source_path: metrics[].groupByKey.releaseDate
+    target_column: release_date
+    target_type: date
+    nullable: true
+    null_meaning: not_yet_available
+    # A catalog attribute that can lag for a new listing, like productTitle.
+  - source_path: metrics[].metrics.forecasting[].weekNumber
+    target_column: forecast_week_number
+    target_type: int
+  - source_path: metrics[].metrics.forecasting[].startDate
+    target_column: forecast_week_start_date
+    target_type: date
+  - source_path: metrics[].metrics.forecasting[].endDate
+    target_column: forecast_week_end_date
+    target_type: date
+  # Units, Long in the schema. Nullable because GraphQL fields are nullable by default; a null
+  # withholds the product (AMAZON_BAND_INVALID), never reads as zero.
+  - source_path: metrics[].metrics.forecasting[].demand.mean
+    target_column: forecast_units_mean
+    target_type: bigint
+    nullable: true
+    null_meaning: not_yet_available
+    non_additive: true
+  - source_path: metrics[].metrics.forecasting[].demand.p70
+    target_column: forecast_units_p70
+    target_type: bigint
+    nullable: true
+    null_meaning: not_yet_available
+    non_additive: true
+  - source_path: metrics[].metrics.forecasting[].demand.p80
+    target_column: forecast_units_p80
+    target_type: bigint
+    nullable: true
+    null_meaning: not_yet_available
+    non_additive: true
+  - source_path: metrics[].metrics.forecasting[].demand.p90
+    target_column: forecast_units_p90
+    target_type: bigint
+    nullable: true
+    null_meaning: not_yet_available
+    non_additive: true
+  - target_column: valid_from
+    target_type: timestamp
+    assigned_by_load: true
+  - target_column: valid_to
+    target_type: timestamp
+    assigned_by_load: true
+tags:
+  - vendor-central
+  - data-kiosk
+  - forecast

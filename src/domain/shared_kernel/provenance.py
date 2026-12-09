@@ -44,6 +44,8 @@ class MeasurementBasis(StrEnum):
     AD_ATTRIBUTED = "ad_attributed"
     RETAIL_ACTUAL = "retail_actual"
     MODELLED = "modelled"
+    AMAZON_FORECAST = "amazon_forecast"
+    """Amazon's own Data Kiosk demand forecast (ADR-165): a projection Amazon made, not ours."""
 
 
 class FreshnessStatus(StrEnum):

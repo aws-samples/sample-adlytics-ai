@@ -52,6 +52,7 @@ from domain.catalog.capability import (
     MetricKind,
     ModelledMetric,
     RatioScale,
+    ServedFact,
     WithinDelivery,
 )
 from domain.measurement.lenses import REPORT_LENSES
@@ -889,6 +890,41 @@ def _modelled_metrics_from(value: object, *, where: str) -> tuple[ModelledMetric
     return tuple(modelled)
 
 
+_SERVED_FACT_FIELDS = frozenset(
+    {"metric_id", "label", "aliases", "basis", "canonical_datasets", "served_by", "explanation"}
+)
+
+
+def _served_facts_from(value: object, *, where: str) -> tuple[ServedFact, ...]:
+    """Read `served_facts`: every field exact, no key missing or unknown (ADR-165)."""
+    if not isinstance(value, list):
+        raise CatalogError(f"{where}: served_facts must be a list.")
+    facts: list[ServedFact] = []
+    for index, raw_fact in enumerate(cast("list[object]", value)):
+        fact_where = f"{where}[{index}]"
+        fact = _as_mapping(raw_fact, where=fact_where)
+        if frozenset(fact) != _SERVED_FACT_FIELDS:
+            raise CatalogError(f"{fact_where}: served fact has an invalid shape.")
+        try:
+            basis = MeasurementBasis(_as_str(fact["basis"], key="basis", where=fact_where))
+        except ValueError as error:
+            raise CatalogError(f"{fact_where}: served fact has an unknown basis.") from error
+        facts.append(
+            ServedFact(
+                name=_as_str(fact["metric_id"], key="metric_id", where=fact_where),
+                label=_as_str(fact["label"], key="label", where=fact_where),
+                basis=basis,
+                canonical_datasets=_as_str_tuple(
+                    fact["canonical_datasets"], key="canonical_datasets", where=fact_where
+                ),
+                served_by=_as_str_tuple(fact["served_by"], key="served_by", where=fact_where),
+                explanation=_as_str(fact["explanation"], key="explanation", where=fact_where),
+                aliases=_as_str_tuple(fact["aliases"], key="aliases", where=fact_where),
+            )
+        )
+    return tuple(facts)
+
+
 CLOUDWATCH_UNITS = frozenset(
     {
         "Seconds",
@@ -1037,7 +1073,7 @@ def load_catalog(root: Path) -> Catalog:
     reference file lives.
     """
     raw, where = _read_dictionary(root)
-    if set(raw) != {
+    if set(raw) - {"served_facts"} != {
         "version",
         "axis_defaults",
         "compatibility_defaults",
@@ -1050,7 +1086,8 @@ def load_catalog(root: Path) -> Catalog:
     }:
         raise CatalogError(
             f"{where}: expected version, axis_defaults, compatibility_defaults, units, "
-            "inventory_categories, metrics, deferred, modelled and operational_metrics."
+            "inventory_categories, metrics, deferred, modelled and operational_metrics, and "
+            "optionally served_facts."
         )
     # Validated so a malformed section fails here too, and never put into the Catalog: the
     # curation pipeline, tools and Context Engine must never see an operational counter.
@@ -1117,11 +1154,16 @@ def load_catalog(root: Path) -> Catalog:
     )
     deferred = _deferred_metrics_from(raw["deferred"], where=f"{where}: deferred")
     modelled = _modelled_metrics_from(raw["modelled"], where=f"{where}: modelled")
+    served_facts = _served_facts_from(raw.get("served_facts", []), where=f"{where}: served_facts")
     categories = _inventory_categories_from(
         raw["inventory_categories"], where=f"{where}: inventory_categories"
     )
     declared = Catalog(
-        metrics=metrics, deferred=deferred, inventory_categories=categories, modelled=modelled
+        metrics=metrics,
+        deferred=deferred,
+        inventory_categories=categories,
+        modelled=modelled,
+        served_facts=served_facts,
     )
     # ADR-106: the platforms each simple metric can come from, derived in the domain from the
     # contracts, source packs and media taxonomy. This adapter only loads the files.
@@ -1143,6 +1185,7 @@ def load_catalog(root: Path) -> Catalog:
         deferred=deferred,
         inventory_categories=categories,
         modelled=modelled,
+        served_facts=served_facts,
     )
 
 

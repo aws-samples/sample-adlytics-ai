@@ -45,6 +45,8 @@ Choosing **Data Kiosk** discards verified work. Our `[verified]` vendor field li
 >
 > The narrow-ask principle below is unchanged: this is still **one** query, and these are attributes of the entity it already returns rather than a second dataset. Writing the contract is what surfaced it — see `contracts/vendor-central/vendor-product-hierarchy.yaml`.
 
+> **Amended 2026-12-09 — Data Kiosk also supplies forecast and sourcing facts ([ADR-165](adr-165-default-the-demand-forecast-to-amazons-data-kiosk-forecast.md)).** `vendor-demand-forecast` (`manufacturingView` forecasting) writes `fct_vendor_demand_forecast` and `vendor-sourcing-inventory` (`sourcingView`) writes `fct_vendor_sourcing_inventory`. Neither dataset is read from the Reports API, so the rule below still holds: sales and traffic stay on the Reports API, and `GET_VENDOR_FORECASTING_REPORT` and `GET_VENDOR_INVENTORY_REPORT` stay unbuilt, the forecast report documented as the fallback.
+
 **Never both for the same dataset.** One dataset has one source. A contract that would write a fact another contract already writes from a different source is rejected.
 
 **The Data Kiosk ask is deliberately narrow.** One query returning child-to-parent pairs, not a second reporting pipeline. That keeps the producer's additional burden to a single GraphQL query rather than a parallel implementation, and it keeps our verified Reports API schema work valid.

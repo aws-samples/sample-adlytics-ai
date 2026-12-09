@@ -212,6 +212,19 @@ def _inventory_collections(
                 count_label="metrics",
             ),
         )
+    if catalog.served_facts:
+        available = (
+            *available,
+            GroundedCollectionV1(
+                collection_id="catalog:served_facts",
+                heading="Served by dedicated tools",
+                items=tuple(fact.label for fact in catalog.served_facts),
+                completeness=CollectionCompletenessV1.COMPLETE,
+                source_paths=("catalog.served_facts",),
+                required=True,
+                count_label="metrics",
+            ),
+        )
     if not deferred:
         return available
     pending = GroundedCollectionV1(
@@ -270,6 +283,12 @@ def list_metrics(request: ListMetricsRequest) -> ShapedResponse:
             f"Modelled projections, available from their own tools: "
             f"{', '.join(metric.label for metric in modelled)}. Each is fitted from stored "
             "weekly history and labelled a projection, attributed and not incremental."
+        )
+    if catalog.served_facts:
+        narrative.append(
+            "Stored figures served by their own tools: "
+            f"{', '.join(fact.label for fact in catalog.served_facts)}. Each is read from a "
+            "stored generation, never computed from the lake."
         )
     if deferred:
         narrative.append(

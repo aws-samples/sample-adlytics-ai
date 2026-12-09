@@ -50,3 +50,7 @@ publishers:
     publisher: canonical-curation
   - dataset: fct_shopper_acquisition_withheld
     publisher: canonical-curation
+  - dataset: fct_vendor_demand_forecast
+    publisher: canonical-curation
+  - dataset: fct_vendor_sourcing_inventory
+    publisher: canonical-curation

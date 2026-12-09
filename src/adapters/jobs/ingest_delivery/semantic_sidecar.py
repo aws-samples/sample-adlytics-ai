@@ -665,6 +665,18 @@ def _metric_semantics_result(request: _CandidateRulesRequest) -> PrepublicationR
             for table, column in references_in_definition(metric.definition)
         )
     )
+    served = request.catalog.served_fact_for_dataset(request.pack.dataset.value)
+    if not metrics and served is not None:
+        # A served fact (ADR-165) binds its datasets to the dictionary without making them
+        # summable metrics: its tools serve stored figures, and no plan reads the lake for it.
+        return _rule(
+            _RuleSpec(
+                PrepublicationRuleFamily.METRIC_SEMANTICS,
+                f"metric.{request.pack.contract_id}.v2",
+                True,
+                f"Served by its own tools: {', '.join(served.served_by)}.",
+            )
+        )
     if not metrics:
         expected = (
             request.pack.role is SourcePackRole.FACT

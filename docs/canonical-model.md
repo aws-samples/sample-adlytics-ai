@@ -86,7 +86,7 @@ Two columns are on every fact and are listed in no fact's column table below, be
 
 | Column | Type | Value | Why it cannot be derived |
 |---|---|---|---|
-| `basis_key` | string | `ad_attributed`, `retail_actual`, `modelled` — joins [`dim_measurement_basis`](#dim_measurement_basis) | No source knows it is one of several measurement systems. Two bases do not reconcile at any grain ([ADR-002](decisions/adr-002-canonical-data-model.md)), and a fact whose basis is unstored can be summed with one of another basis |
+| `basis_key` | string | `ad_attributed`, `retail_actual`, `modelled`, `amazon_forecast` — joins [`dim_measurement_basis`](#dim_measurement_basis) | No source knows it is one of several measurement systems. Two bases do not reconcile at any grain ([ADR-002](decisions/adr-002-canonical-data-model.md)), and a fact whose basis is unstored can be summed with one of another basis |
 | `source_timezone` | string | `UTC` for AMC, `PST` for Vendor Central | A pre-aggregated day bucket cannot be re-bucketed, so the boundary is stored rather than normalised ([ADR-004](decisions/adr-004-timezone-and-fx.md)) |
 | `ecosystem_key` | string | governed customer-facing ecosystem | Independent of source system: AMC can emit advertising and retail measurements |
 | `platform_key` | string | governed business service | Separates Amazon Ads from Amazon Retail without inventing a retail advertising channel ([ADR-052](decisions/adr-052-separate-ecosystem-platform-channel-and-ad-product.md)) |
@@ -227,7 +227,7 @@ The dimension that stops incompatible numbers being summed.
 
 | Column | Type | Values |
 |---|---|---|
-| `basis_key` | string | `ad_attributed`, `retail_actual`, `modelled` |
+| `basis_key` | string | `ad_attributed`, `retail_actual`, `modelled`, `amazon_forecast` |
 | `basis_name` | string | display label |
 | `attribution_window_days` | integer | null for `retail_actual` |
 | `lookback_days` | integer | for new-to-brand style windows |
@@ -281,6 +281,8 @@ Thirteen contracts, decomposed by **dataset and grain** rather than by analysis 
 | `vendor-sales-by-asin` | `salesByAsin[]` | `fct_retail_sales` | |
 | `vendor-traffic-by-asin` | `trafficByAsin[]` | `fct_product_page_views` | unblocks `conversion_rate_retail` |
 | `vendor-product-hierarchy` | Data Kiosk | `dim_product` | hierarchy **and brand**; SCD2 load |
+| `vendor-demand-forecast` | Data Kiosk `manufacturingView` | `fct_vendor_demand_forecast` | Amazon's weekly forecast; weekly snapshots, basis `amazon_forecast` ([ADR-165](decisions/adr-165-default-the-demand-forecast-to-amazons-data-kiosk-forecast.md)) |
+| `vendor-sourcing-inventory` | Data Kiosk `sourcingView` | `fct_vendor_sourcing_inventory` | open POs, lead time, on-hand and in-transit; weekly snapshots |
 | `vendor-sales-reported-total` | `salesAggregate[]` | `fct_retail_sales_reported_total` | control total |
 | `vendor-traffic-reported-total` | `trafficAggregate[]` | `fct_product_page_views_reported_total` | control total |
 | `amc-retail-purchases` | `amazon_retail_purchases` | `fct_retail_purchase_amc` | **paid feature**; cross-system control |
@@ -637,6 +639,54 @@ Revenue is **net of returns** ✓, which is why `source_watermark` matters — t
 | `source_watermark` | date | `reportSpecification.lastUpdatedDate` | ✓ |
 
 `glanceViews` is the **only** metric in the vendor traffic report ✓. The report has **no `distributorView` option** ✓ — so it cannot be rate-ed against a `SOURCING` sales pull, and conversion rate is only coherent under `MANUFACTURING`.
+
+### `fct_vendor_demand_forecast` — domain `retail_demand`
+
+**Grain:** one row per product × marketplace × retrieval (`valid_from`) × forecast week. **Basis:** `amazon_forecast`. **Stream:** 1P sell-through ([ADR-165](decisions/adr-165-default-the-demand-forecast-to-amazons-data-kiosk-forecast.md)).
+
+| Column | Type | Source | ✓ |
+|---|---|---|---|
+| `marketplace_key` | string | `marketplaceId` (line root) | ✓ |
+| `query_period_start_date` | date | `startDate` (line root) | ✓ |
+| `query_period_end_date` | date | `endDate` (line root) | ✓ |
+| `amazon_asin` | string | `metrics[].groupByKey.asin` | ✓ |
+| `release_date` | date | `metrics[].groupByKey.releaseDate`, nullable | ✓ |
+| `forecast_week_number` | int | `metrics[].metrics.forecasting[].weekNumber`, 0 to 47 | ✓ |
+| `forecast_week_start_date` | date | `metrics[].metrics.forecasting[].startDate` | ✓ |
+| `forecast_week_end_date` | date | `metrics[].metrics.forecasting[].endDate` | ✓ |
+| `forecast_units_mean` | bigint | `metrics[].metrics.forecasting[].demand.mean` | ✓ |
+| `forecast_units_p70` | bigint | `metrics[].metrics.forecasting[].demand.p70` | ✓ |
+| `forecast_units_p80` | bigint | `metrics[].metrics.forecasting[].demand.p80` | ✓ |
+| `forecast_units_p90` | bigint | `metrics[].metrics.forecasting[].demand.p90` | ✓ |
+| `valid_from` | timestamp | the retrieval's system-first-observed instant, assigned at load | ✓ |
+| `valid_to` | timestamp | open-ended, assigned at load | ✓ |
+
+- **A snapshot, never summed across retrievals.** Data Kiosk keeps no forecast history, so every weekly retrieval is kept as its own snapshot. Two retrievals forecast the same week twice.
+- **Percentiles don't add.** A sum of weekly P80s is an upper sum, not the P80 of the total.
+- Served only by the `forecast_amazon_*` tools from stored generations (`served_facts` in the dictionary); never planned over the lake.
+
+### `fct_vendor_sourcing_inventory` — domain `retail_demand`
+
+**Grain:** one row per product × marketplace × retrieval (`valid_from`). **Basis:** `retail_actual`. **Streams:** 1P sell-in for the PO and lead-time columns, Amazon inventory for on-hand and in-transit.
+
+| Column | Type | Source | ✓ |
+|---|---|---|---|
+| `marketplace_key` | string | `marketplaceId` (line root) | ✓ |
+| `query_period_start_date` | date | `startDate` (line root) | ✓ |
+| `query_period_end_date` | date | `endDate` (line root) | ✓ |
+| `amazon_asin` | string | `metrics[].groupByKey.asin` | ✓ |
+| `open_purchase_order_units` | bigint | `metrics[].metrics.sourcing.openPurchaseOrderQuantity`, nullable, may be negative | ✓ |
+| `vendor_lead_time_days` | decimal | `metrics[].metrics.sourcing.overallVendorLeadTime`, nullable | ✓ |
+| `confirmed_units` | bigint | `metrics[].metrics.sourcing.confirmedUnits`, nullable | ✓ |
+| `most_recent_submitted_units` | bigint | `metrics[].metrics.sourcing.mostRecentSubmitted`, nullable | ✓ |
+| `net_received_units` | bigint | `metrics[].metrics.sourcing.netReceived.units`, nullable | ✓ |
+| `sellable_on_hand_units` | bigint | `metrics[].metrics.productAvailability.sellableOnHandInventory.units`, nullable, negative for a backorder | ✓ |
+| `sellable_in_transit_units` | bigint | `metrics[].metrics.productAvailability.sellableInTransitInventory`, nullable | ✓ |
+| `valid_from` | timestamp | the retrieval's system-first-observed instant, assigned at load | ✓ |
+| `valid_to` | timestamp | open-ended, assigned at load | ✓ |
+
+- **Null is unavailable, zero is measured.** Data Kiosk can't tell a delayed value from no PO history, so a null reads "unavailable".
+- On-hand and in-transit are stock positions on the retrieval day, not flows, and never summed across retrievals.
 
 ### Reconciliation facts — control totals, never analytical row headers
 

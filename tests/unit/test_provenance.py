@@ -25,10 +25,11 @@ class TestMeasurementBasis:
         assert MeasurementBasis.AD_ATTRIBUTED == "ad_attributed"
         assert MeasurementBasis.RETAIL_ACTUAL == "retail_actual"
         assert MeasurementBasis.MODELLED == "modelled"
+        assert MeasurementBasis.AMAZON_FORECAST == "amazon_forecast"
 
-    def test_the_three_bases_are_distinct(self) -> None:
+    def test_the_four_bases_are_distinct(self) -> None:
         """Two bases collapsing into one is how ad and retail figures get summed."""
-        assert len(set(MeasurementBasis)) == 3
+        assert len(set(MeasurementBasis)) == 4
 
 
 class TestFreshnessStatus:

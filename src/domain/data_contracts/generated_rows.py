@@ -42,9 +42,11 @@ __all__ = [
     "AmcSegmentBuyerProfileInmarketRow",
     "AmcSegmentBuyerProfileLifestyleRow",
     "AmcSegmentMetadataRow",
+    "VendorDemandForecastRow",
     "VendorProductHierarchyRow",
     "VendorSalesByAsinRow",
     "VendorSalesReportedTotalRow",
+    "VendorSourcingInventoryRow",
     "VendorTrafficByAsinRow",
     "VendorTrafficReportedTotalRow",
 ]
@@ -1664,6 +1666,62 @@ class AmcSegmentMetadataRow(BaseModel):
     is_current: bool = Field(description="literal 'true'")
 
 
+class VendorDemandForecastRow(BaseModel):
+    """One curated row produced by `vendor-demand-forecast`.
+
+    Target table: fct_vendor_demand_forecast.
+    Grain: amazon_asin, marketplace_key, valid_from, forecast_week_number.
+    Measurement basis: amazon_forecast.
+    Source: vendor_data_kiosk · analytics_vendorAnalytics_2024_09_30.manufacturingView.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    marketplace_key: str = Field(description="marketplaceId")
+    query_period_start_date: date = Field(description="startDate")
+    query_period_end_date: date = Field(description="endDate")
+    amazon_asin: str = Field(description="metrics[].groupByKey.asin")
+    release_date: date | None = Field(
+        default=None,
+        description=(
+            "metrics[].groupByKey.releaseDate · null means: not_yet_available"
+        ),
+    )
+    forecast_week_number: int = Field(description="metrics[].metrics.forecasting[].weekNumber")
+    forecast_week_start_date: date = Field(description="metrics[].metrics.forecasting[].startDate")
+    forecast_week_end_date: date = Field(description="metrics[].metrics.forecasting[].endDate")
+    forecast_units_mean: int | None = Field(
+        default=None,
+        description=(
+            "metrics[].metrics.forecasting[].demand.mean · null means: not_yet_available"
+        ),
+    )
+    forecast_units_p70: int | None = Field(
+        default=None,
+        description=(
+            "metrics[].metrics.forecasting[].demand.p70 · null means: not_yet_available"
+        ),
+    )
+    forecast_units_p80: int | None = Field(
+        default=None,
+        description=(
+            "metrics[].metrics.forecasting[].demand.p80 · null means: not_yet_available"
+        ),
+    )
+    forecast_units_p90: int | None = Field(
+        default=None,
+        description=(
+            "metrics[].metrics.forecasting[].demand.p90 · null means: not_yet_available"
+        ),
+    )
+    valid_from: datetime = Field(description="assigned by the load")
+    valid_to: datetime = Field(description="assigned by the load")
+    basis_key: str = Field(description="literal 'amazon_forecast'")
+    source_timezone: str = Field(description="literal 'PST'")
+    ecosystem_key: str = Field(description="governed ecosystem 'amazon'")
+    platform_key: str = Field(description="governed platform 'amazon_retail'")
+
+
 class VendorProductHierarchyRow(BaseModel):
     """One curated row produced by `vendor-product-hierarchy`.
 
@@ -1829,6 +1887,76 @@ class VendorSalesReportedTotalRow(BaseModel):
             "salesAggregate[].customerReturns · null means: not_applicable_under_options"
         ),
     )
+    basis_key: str = Field(description="literal 'retail_actual'")
+    source_timezone: str = Field(description="literal 'PST'")
+    ecosystem_key: str = Field(description="governed ecosystem 'amazon'")
+    platform_key: str = Field(description="governed platform 'amazon_retail'")
+
+
+class VendorSourcingInventoryRow(BaseModel):
+    """One curated row produced by `vendor-sourcing-inventory`.
+
+    Target table: fct_vendor_sourcing_inventory.
+    Grain: amazon_asin, marketplace_key, valid_from.
+    Measurement basis: retail_actual.
+    Source: vendor_data_kiosk · analytics_vendorAnalytics_2024_09_30.sourcingView.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    marketplace_key: str = Field(description="marketplaceId")
+    query_period_start_date: date = Field(description="startDate")
+    query_period_end_date: date = Field(description="endDate")
+    amazon_asin: str = Field(description="metrics[].groupByKey.asin")
+    open_purchase_order_units: int | None = Field(
+        default=None,
+        description=(
+            "metrics[].metrics.sourcing.openPurchaseOrderQuantity · null means: "
+            "not_yet_available"
+        ),
+    )
+    vendor_lead_time_days: Decimal | None = Field(
+        default=None,
+        description=(
+            "metrics[].metrics.sourcing.overallVendorLeadTime · null means: not_yet_available"
+        ),
+        max_digits=38,
+        decimal_places=4,
+    )
+    confirmed_units: int | None = Field(
+        default=None,
+        description=(
+            "metrics[].metrics.sourcing.confirmedUnits · null means: not_yet_available"
+        ),
+    )
+    most_recent_submitted_units: int | None = Field(
+        default=None,
+        description=(
+            "metrics[].metrics.sourcing.mostRecentSubmitted · null means: not_yet_available"
+        ),
+    )
+    net_received_units: int | None = Field(
+        default=None,
+        description=(
+            "metrics[].metrics.sourcing.netReceived.units · null means: not_yet_available"
+        ),
+    )
+    sellable_on_hand_units: int | None = Field(
+        default=None,
+        description=(
+            "metrics[].metrics.productAvailability.sellableOnHandInventory.units · null means: "
+            "not_yet_available"
+        ),
+    )
+    sellable_in_transit_units: int | None = Field(
+        default=None,
+        description=(
+            "metrics[].metrics.productAvailability.sellableInTransitInventory · null means: "
+            "not_yet_available"
+        ),
+    )
+    valid_from: datetime = Field(description="assigned by the load")
+    valid_to: datetime = Field(description="assigned by the load")
     basis_key: str = Field(description="literal 'retail_actual'")
     source_timezone: str = Field(description="literal 'PST'")
     ecosystem_key: str = Field(description="governed ecosystem 'amazon'")

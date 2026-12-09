@@ -1,0 +1,261 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$comment": "Shape of contracts/forecasting/amazon-demand-forecast.yaml. make validate-contracts checks the policy's keys against this schema's properties and required lists, then loads it through the typed policy, which owns the value rules.",
+  "$id": "amazon-demand-forecast.schema.json",
+  "title": "Amazon Data Kiosk demand forecast policy (ADR-165)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "input",
+    "bands",
+    "serving",
+    "accuracy",
+    "sell_in",
+    "streams"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "forecast",
+        "sourcing",
+        "product_metadata",
+        "week_starts_on",
+        "horizon_weeks"
+      ],
+      "properties": {
+        "forecast": {
+          "type": "string"
+        },
+        "sourcing": {
+          "type": "string"
+        },
+        "product_metadata": {
+          "type": "string"
+        },
+        "week_starts_on": {
+          "type": "integer"
+        },
+        "horizon_weeks": {
+          "type": "integer"
+        }
+      }
+    },
+    "bands": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "mean",
+          "p70",
+          "p80",
+          "p90"
+        ]
+      }
+    },
+    "serving": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stale_after_days",
+        "page_rows",
+        "tool_list_max",
+        "compare_max_asins",
+        "views",
+        "default_view_weeks",
+        "served_weeks",
+        "rank_by",
+        "search",
+        "title_max_bytes",
+        "item_max_bytes",
+        "max_asins"
+      ],
+      "properties": {
+        "stale_after_days": {
+          "type": "integer"
+        },
+        "page_rows": {
+          "type": "integer"
+        },
+        "tool_list_max": {
+          "type": "integer"
+        },
+        "compare_max_asins": {
+          "type": "integer"
+        },
+        "views": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "default_view_weeks": {
+          "type": "integer"
+        },
+        "served_weeks": {
+          "type": "integer"
+        },
+        "rank_by": {
+          "const": "mean_13w"
+        },
+        "search": {
+          "const": "exact_asin"
+        },
+        "title_max_bytes": {
+          "type": "integer"
+        },
+        "item_max_bytes": {
+          "type": "integer"
+        },
+        "max_asins": {
+          "type": "integer"
+        }
+      }
+    },
+    "accuracy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "score_after_weekly_snapshots"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "not_yet_measured"
+          ]
+        },
+        "score_after_weekly_snapshots": {
+          "type": "integer"
+        }
+      }
+    },
+    "sell_in": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bands",
+        "default_band",
+        "lead_time_rounding",
+        "subtract_in_transit",
+        "open_po_source",
+        "alignment"
+      ],
+      "properties": {
+        "bands": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "p70",
+              "p80",
+              "p90"
+            ]
+          }
+        },
+        "default_band": {
+          "enum": [
+            "p70",
+            "p80",
+            "p90"
+          ]
+        },
+        "lead_time_rounding": {
+          "const": "ceil_week"
+        },
+        "subtract_in_transit": {
+          "const": false
+        },
+        "open_po_source": {
+          "const": "sourcing_view"
+        },
+        "alignment": {
+          "const": "same_marketplace_query_period_and_observed_day"
+        }
+      }
+    },
+    "streams": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "forecast",
+        "open_purchase_order_units",
+        "vendor_lead_time_days",
+        "confirmed_units",
+        "most_recent_submitted_units",
+        "net_received_units",
+        "sell_in_estimate",
+        "sellable_on_hand_units",
+        "sellable_in_transit_units"
+      ],
+      "properties": {
+        "forecast": {
+          "enum": [
+            "1p_sell_through",
+            "1p_sell_in",
+            "amazon_inventory"
+          ]
+        },
+        "open_purchase_order_units": {
+          "enum": [
+            "1p_sell_through",
+            "1p_sell_in",
+            "amazon_inventory"
+          ]
+        },
+        "vendor_lead_time_days": {
+          "enum": [
+            "1p_sell_through",
+            "1p_sell_in",
+            "amazon_inventory"
+          ]
+        },
+        "confirmed_units": {
+          "enum": [
+            "1p_sell_through",
+            "1p_sell_in",
+            "amazon_inventory"
+          ]
+        },
+        "most_recent_submitted_units": {
+          "enum": [
+            "1p_sell_through",
+            "1p_sell_in",
+            "amazon_inventory"
+          ]
+        },
+        "net_received_units": {
+          "enum": [
+            "1p_sell_through",
+            "1p_sell_in",
+            "amazon_inventory"
+          ]
+        },
+        "sell_in_estimate": {
+          "enum": [
+            "1p_sell_through",
+            "1p_sell_in",
+            "amazon_inventory"
+          ]
+        },
+        "sellable_on_hand_units": {
+          "enum": [
+            "1p_sell_through",
+            "1p_sell_in",
+            "amazon_inventory"
+          ]
+        },
+        "sellable_in_transit_units": {
+          "enum": [
+            "1p_sell_through",
+            "1p_sell_in",
+            "amazon_inventory"
+          ]
+        }
+      }
+    }
+  }
+}
