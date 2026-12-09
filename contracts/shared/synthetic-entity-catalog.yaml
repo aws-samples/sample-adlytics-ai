@@ -413,14 +413,34 @@ shape:
     spike_and_fade: ["1.00", "1.00"]
     flat_traffic_rising_conversion: ["0.85", "1.50"]
     saturating: ["1.00", "1.00"]
-  # Spend response (ADR-164): the `saturating` campaigns step their weekly spend through
-  # spend_steps, step_weeks ISO weeks per step from the Monday of shape_anchor, and their
-  # attributed sales follow step ** elasticity, so the dev bake has curves to publish. The
-  # other campaigns keep linear sales and stay withheld.
+  # Spend response (ADR-164). Every campaign in `elasticity` has a planted curve: its attributed
+  # sales follow budget ** b. Over budget_plan.weeks (ISO-week offsets from the shape_anchor week,
+  # the fitted span 2025-10-13 to 2026-10-11) its spend follows a budget plan, not demand: steps
+  # of step_weeks, each moving up or down by a factor in step_size in turn, with weekly_noise,
+  # normalised to mean 1 over the plan's moving weeks and held at 1 in steady_months (the holiday
+  # peak). Trend and seasonality then move its sales, not its spend. A paused week delivers
+  # nothing. A steady_spend campaign keeps linear sales and holds its traffic at its pre-story
+  # mean demand on plan days before the story window. After the plan the `saturating` campaigns
+  # keep the 2026-12-03 cycle spend_steps / step_weeks and every other campaign its values.
+  # Seed: the first of ...-r1 to -r40 (2026-12-08) where all 40 planted curves publish, each
+  # within 5% of its planted curve, 28 or more inside their b range and every 7-day band holds;
+  # a generator change reruns that search (dev seeding §2).
   saturation:
     spend_steps: ["0.6", "1.0", "1.5", "0.8"]
     step_weeks: 2
-    elasticity: {campaign:northstar-dsp-04: "0.55", campaign:northstar-dsp-18: "0.60", campaign:northstar-dsp-21: "0.70", campaign:northstar-sponsored-10: "0.65"}
+    elasticity: {campaign:harbor-dsp: "0.40", campaign:fieldwork-sponsored: "0.45", campaign:northstar-dsp-03: "0.35", campaign:northstar-dsp-04: "0.55", campaign:northstar-dsp-05: "0.60", campaign:northstar-dsp-07: "0.40", campaign:northstar-dsp-08: "0.70", campaign:northstar-dsp-09: "0.82", campaign:northstar-dsp-10: "0.50", campaign:northstar-dsp-12: "0.55", campaign:northstar-dsp-13: "0.45", campaign:northstar-dsp-14: "0.60", campaign:northstar-dsp-17: "0.65", campaign:northstar-dsp-18: "0.60", campaign:northstar-dsp-19: "0.55", campaign:northstar-dsp-20: "0.50", campaign:northstar-dsp-21: "0.70", campaign:northstar-dsp-22: "0.40", campaign:northstar-dsp-23: "0.55", campaign:northstar-dsp-25: "0.60", campaign:northstar-dsp-27: "0.65", campaign:northstar-dsp-28: "0.50", campaign:northstar-dsp-30: "0.70", campaign:northstar-sponsored-04: "0.75", campaign:northstar-sponsored-05: "0.40", campaign:northstar-sponsored-06: "0.50", campaign:northstar-sponsored-07: "0.70", campaign:northstar-sponsored-09: "0.45", campaign:northstar-sponsored-10: "0.65", campaign:northstar-sponsored-11: "0.45", campaign:northstar-sponsored-12: "0.55", campaign:northstar-sponsored-14: "0.60", campaign:northstar-sponsored-15: "0.85", campaign:northstar-sponsored-17: "0.65", campaign:northstar-sponsored-19: "0.50", campaign:northstar-sponsored-20: "0.70", campaign:northstar-sponsored-22: "0.55", campaign:northstar-sponsored-24: "0.60", campaign:northstar-sponsored-25: "0.35", campaign:northstar-sponsored-29: "0.85"}
+    budget_plan: {seed: adlytics-dev-spend-response-2026-12-08-r26, weeks: [-56, -5], steady_months: [11, 12], step_weeks: [2, 4], step_size: ["1.15", "1.70"], weekly_noise: "0.06"}
+    pauses: {campaign:northstar-dsp-08: -30, campaign:northstar-dsp-13: -42, campaign:northstar-dsp-23: -10, campaign:northstar-sponsored-06: -20, campaign:northstar-sponsored-11: -36, campaign:northstar-sponsored-20: -14}
+    steady_spend: [campaign:northstar-dsp-24, campaign:northstar-dsp-26, campaign:northstar-sponsored-18, campaign:northstar-sponsored-21, campaign:northstar-sponsored-28]
+  # Attributed products (owner decision 4, OP-1 basis). Each campaign with sales attributes one
+  # product family (a parent ASIN): each day its attributed-conversion purchases split over the
+  # family's children of family_shapes in proportion to each child's Vendor ordered revenue that
+  # day, and its other measures follow the purchases, so a product's attributed sales stay under
+  # its Vendor revenue (checked at generation) and campaign totals don't change. Families are the
+  # overlap groups a move needs (ADR-164 D-4). Assignment rule: dev seeding §2.
+  attribution:
+    family_shapes: [regular, trend_seasonal]
+    families: {campaign:northstar-dsp: B0PARENT03, campaign:harbor-dsp: B0PARENT07, campaign:fieldwork-sponsored: B0PARENT03, campaign:northstar-dsp-03: B0PARENT06, campaign:northstar-dsp-04: B0PARENT05, campaign:northstar-dsp-05: B0PARENT07, campaign:northstar-dsp-06: B0PARENT08, campaign:northstar-dsp-07: B0PARENT05, campaign:northstar-dsp-08: B0PARENT09, campaign:northstar-dsp-09: B0PARENT09, campaign:northstar-dsp-10: B0PARENT06, campaign:northstar-dsp-11: B0PARENT08, campaign:northstar-dsp-12: B0PARENT01, campaign:northstar-dsp-13: B0PARENT01, campaign:northstar-dsp-14: B0PARENT05, campaign:northstar-dsp-15: B0PARENT08, campaign:northstar-dsp-16: B0PARENT04, campaign:northstar-dsp-17: B0PARENT08, campaign:northstar-dsp-18: B0PARENT05, campaign:northstar-dsp-19: B0PARENT04, campaign:northstar-dsp-20: B0PARENT03, campaign:northstar-dsp-21: B0PARENT08, campaign:northstar-dsp-22: B0PARENT01, campaign:northstar-dsp-23: B0PARENT06, campaign:northstar-dsp-24: B0PARENT05, campaign:northstar-dsp-25: B0PARENT01, campaign:northstar-dsp-26: B0PARENT00, campaign:northstar-dsp-27: B0PARENT00, campaign:northstar-dsp-28: B0PARENT09, campaign:northstar-dsp-29: B0PARENT09, campaign:northstar-dsp-30: B0PARENT07, campaign:northstar-sponsored-03: B0PARENT05, campaign:northstar-sponsored-04: B0PARENT08, campaign:northstar-sponsored-05: B0PARENT04, campaign:northstar-sponsored-06: B0PARENT01, campaign:northstar-sponsored-07: B0PARENT06, campaign:northstar-sponsored-08: B0PARENT03, campaign:northstar-sponsored-09: B0PARENT09, campaign:northstar-sponsored-10: B0PARENT06, campaign:northstar-sponsored-11: B0PARENT08, campaign:northstar-sponsored-12: B0PARENT05, campaign:northstar-sponsored-13: B0PARENT06, campaign:northstar-sponsored-14: B0PARENT09, campaign:northstar-sponsored-15: B0PARENT04, campaign:northstar-sponsored-16: B0PARENT04, campaign:northstar-sponsored-17: B0PARENT00, campaign:northstar-sponsored-18: B0PARENT02, campaign:northstar-sponsored-19: B0PARENT02, campaign:northstar-sponsored-20: B0PARENT07, campaign:northstar-sponsored-21: B0PARENT03, campaign:northstar-sponsored-22: B0PARENT03, campaign:northstar-sponsored-23: B0PARENT07, campaign:northstar-sponsored-24: B0PARENT01, campaign:northstar-sponsored-25: B0PARENT08, campaign:northstar-sponsored-27: B0PARENT03, campaign:northstar-sponsored-28: B0PARENT00, campaign:northstar-sponsored-29: B0PARENT00, campaign:northstar-sponsored-30: B0PARENT05}
   campaign_checks:                     # fixed at review, never widened to pass
     daily_cvr_max: "0.30"
     window_cvr_band: ["0.04", "0.25"]
@@ -460,22 +480,24 @@ shape:
   # key is immutable, so a corrected corpus at an unchanged span lands one generation up at fresh
   # keys. Deduplicated attribution 1: the 2026-10-22 corrected corpus (every model, every channel,
   # every day). 2, and 1 on the other 13: the 2026-12-03 saturating scenario (ADR-164) on 4
-  # campaigns at the 2026-11-12 span.
+  # campaigns at the 2026-11-12 span. 3, and 2 on the 12 others that change: the 2026-12-08
+  # budget plan and product families at the same span; amc-dsp-reach doesn't change and stays 1.
+  # 3 is the cap, so the deduplicated feed's reload at this span is one-shot.
   retrieval_generations:
-    generated/amc-deduplicated-temporal-attribution.csv: 2
-    generated/amc-attributed-conversion.csv: 1
-    generated/amc-audience-performance.csv: 1
-    generated/amc-dsp-clicks.csv: 1
-    generated/amc-dsp-impressions.csv: 1
+    generated/amc-deduplicated-temporal-attribution.csv: 3
+    generated/amc-attributed-conversion.csv: 2
+    generated/amc-audience-performance.csv: 2
+    generated/amc-dsp-clicks.csv: 2
+    generated/amc-dsp-impressions.csv: 2
     generated/amc-dsp-reach.csv: 1
-    generated/amc-dsp-views.csv: 1
-    generated/amc-exposure-frequency-channel.csv: 1
-    generated/amc-exposure-frequency-platform.csv: 1
-    generated/amc-exposure-groups.csv: 1
-    generated/amc-new-to-brand-buyers-campaign.csv: 1
-    generated/amc-new-to-brand-buyers-channel.csv: 1
-    generated/amc-new-to-brand-buyers-platform.csv: 1
-    generated/amc-reach-frequency.csv: 1
+    generated/amc-dsp-views.csv: 2
+    generated/amc-exposure-frequency-channel.csv: 2
+    generated/amc-exposure-frequency-platform.csv: 2
+    generated/amc-exposure-groups.csv: 2
+    generated/amc-new-to-brand-buyers-campaign.csv: 2
+    generated/amc-new-to-brand-buyers-channel.csv: 2
+    generated/amc-new-to-brand-buyers-platform.csv: 2
+    generated/amc-reach-frequency.csv: 2
   seal_generation: 2                   # 1: tail seal lost to the missing ReportBatchItemFailures (O-SEMANTIC-WRITE-ACK-001); 2: 600 s guard stopped before a 960 s redelivery (both 2026-10-06); the dimension seal's offset generation; a re-land after a diagnosed failure uses + 1
   # Demand forecast (approval K-4). Each product's `forecast_shape` reads these. Offsets are from
   # shape_anchor, except the unlanded day, which is from fixture_span.first_day so it never moves.

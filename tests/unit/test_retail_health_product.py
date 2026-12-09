@@ -1125,9 +1125,10 @@ def test_a_255000_byte_body_with_a_long_mover_title_serves_and_fits_one_dynamodb
     item_bytes = len(
         json.dumps(items[0], ensure_ascii=False, separators=(",", ":"), sort_keys=True).encode()
     )
-    # The parent item adds 37,109 B of record framing and escapes over the served bytes, so a
-    # 50-row item reaches 400,000 B only at a served artifact of 362,891 B (a body of 340,092 B).
-    assert (served_bytes, item_bytes) == (258_891, 296_000)
+    # The parent item adds 37,011 B of record framing and escapes over the served bytes, so a
+    # 50-row item reaches 400,000 B only at a served artifact of 362,989 B (a body of 340,190 B).
+    # Format 14 dropped 49 rows' `"freshness_qualifiers"` key, 2 escaped quotes each (-98 B).
+    assert (served_bytes, item_bytes) == (258_891, 295_902)
     assert page_context.parent_capability_transaction_fits(items)
 
 
@@ -1209,6 +1210,15 @@ def test_a_publication_baked_before_render_format_12_is_the_tabs_window_absence_
     assert _serve_parent(presentation_module, pages, publication)["kind"] == "page"
 
 
+def _format_13_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    """Return the body as render format 13 baked it: each row states the page's qualifiers."""
+    qualifiers = payload["freshness_qualifiers"]
+    return {
+        **{key: value for key, value in payload.items() if key != "freshness_qualifiers"},
+        "rows": [{**row, "freshness_qualifiers": qualifiers} for row in payload["rows"]],
+    }
+
+
 def _format_12_payload(payload: dict[str, Any]) -> dict[str, Any]:
     """Return the figures as render format 12 baked them: each plotted value a full point."""
 
@@ -1248,10 +1258,12 @@ def _format_12_payload(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 @pytest.mark.covers("ADR-125", "ADR-070")
-def test_a_body_baked_before_render_format_13_is_every_retail_reads_absence_never_a_500(
+@pytest.mark.parametrize("retained_format", [12, 13])
+def test_a_body_baked_before_render_format_14_is_every_retail_reads_absence_never_a_500(
     presentation_module: _PresentationModule,  # noqa: F811
+    retained_format: int,
 ) -> None:
-    """After the deploy, the serve path reads the retained format-12 body until the re-bake.
+    """After the deploy, the serve path reads a retained format-12 or -13 body until the re-bake.
 
     Retail health, Products and ads and Overview (the same route) serve the preset's designed
     window absence; a tile focus or deep dive over it is the domain refusal. Any other drift
@@ -1270,14 +1282,16 @@ def test_a_body_baked_before_render_format_13_is_every_retail_reads_absence_neve
             event, _runtime(presentation_module, _ProductPages(tokens=_TOKENS), publication)
         )
 
-    # Paired positive control: the format-13 body serves its page.
+    # Paired positive control: the format-14 body serves its page.
     assert _serve_parent(presentation_module, _ProductPages(tokens=_TOKENS), current)["kind"] == (
         "page"
     )
-    earlier = _format_12_payload(json.loads(current.body.payload_json))
-    format_12 = retained(earlier)
+    earlier = _format_13_payload(json.loads(current.body.payload_json))
+    if retained_format == 12:
+        earlier = _format_12_payload(earlier)
+    older = retained(earlier)
     for event in (_retail_health_event({"session_id": SESSION}), _products_and_ads_event()):
-        response = serve(format_12, event)
+        response = serve(older, event)
         assert response["statusCode"] == 200
         absent = _served(response)
         assert (absent["kind"], absent["reason_code"]) == (
@@ -1298,7 +1312,7 @@ def test_a_body_baked_before_render_format_13_is_every_retail_reads_absence_neve
     )
     for event in (focus, deep):
         with pytest.raises(DomainError) as refused:
-            serve(format_12, event)
+            serve(older, event)
         assert str(refused.value.code) == "ADLY-PRESENTATION-0002"
         assert refused.value.description == "No retail results are published for this period."
     # Another drift is not an earlier format: it stays the malformed-artifact refusal.

@@ -144,7 +144,8 @@ def _product_rows() -> tuple[RetailProductRow, ...]:
                 )
                 for day in (PERIOD.start + timedelta(days=offset) for offset in range(PERIOD.days))
             ),
-            ("Latest day is preliminary",) if index == 0 else (),
+            # Every row carries the page's qualifiers, as every bake writes them (format 14).
+            ("Latest day is preliminary",),
         )
         for index, returns in enumerate(_PRODUCT_RETURNS)
     )

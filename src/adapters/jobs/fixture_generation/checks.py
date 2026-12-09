@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import decimal
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
@@ -19,12 +20,17 @@ from adapters.jobs.fixture_generation.catalog import (
     SyntheticCatalogError,
     SyntheticEntityCatalog,
 )
-from adapters.jobs.fixture_generation.values import CampaignDayValues
+from adapters.jobs.fixture_generation.values import CampaignDayValues, split_part
 
 _WINDOWS = (1, 7, 14)
 _MIN_CLICKS_FOR_DAILY_CVR = 20
 _TIE_GROUP = 3
 _CENT = Decimal("0.01")
+_CURRENCY = "USD"
+"""The one currency the generator writes on both sources (`shapes.py`, `vendor.py`)."""
+
+type ProductDayKey = tuple[date, str, str, str]
+"""(day, ASIN, marketplace, currency): the grain the cross-source rule compares at."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,6 +51,7 @@ def check_generated_shape(catalog: SyntheticEntityCatalog) -> TieReport:
     with decimal.localcontext(decimal.Context(prec=28)):
         _check_campaigns(catalog)
         _check_retail(catalog)
+        _check_attributed_under_vendor(catalog)
         return check_ties(catalog, catalog.shape.fixture_span.last_day)
 
 
@@ -134,6 +141,62 @@ def _check_windows(label: str, units: list[int], returns: list[int], span: list[
                 raise SyntheticCatalogError(
                     f"{label} {width}D ending {span[end]}: returns exceed units shipped."
                 )
+
+
+def attributed_over_vendor(
+    attributed: Mapping[ProductDayKey, Decimal], vendor: Mapping[ProductDayKey, Decimal]
+) -> tuple[ProductDayKey, ...]:
+    """Return every key whose attributed sales exceed its Vendor amount or have no Vendor row.
+
+    Owner decision 4 on the basis OP-1 settled: non-halo attributed sales never exceed the
+    product's Vendor ordered revenue for the same day, marketplace and currency. A fixture shape
+    invariant, not a reconciliation: no page or tool compares the two (ADR-002).
+    """
+    return tuple(
+        sorted(key for key, total in attributed.items() if key not in vendor or total > vendor[key])
+    )
+
+
+def _check_attributed_under_vendor(catalog: SyntheticEntityCatalog) -> None:
+    """Refuse a generated product-day whose attributed sales exceed its ordered revenue.
+
+    Sums the visible attributed-conversion rows exactly as the row plan emits them: a converting
+    campaign's delivering days, less its coverage-gap day, split over its family.
+    """
+    shape = catalog.shape
+    values = catalog.values
+    marketplace = catalog.marketplace_key
+    span = _days(shape.fixture_span.first_day, shape.fixture_span.last_day)
+    attributed: dict[ProductDayKey, Decimal] = {}
+    for campaign in catalog.campaigns:
+        children = catalog.family_products.get(campaign.key)
+        if campaign.scenario == "zero_conversion" or children is None:
+            continue
+        for day in span:
+            if not values.delivering(campaign.key, day) or values.campaign_day_event(
+                "coverage_gap", campaign.key, day
+            ):
+                continue
+            revenue = values.campaign_day(campaign.key, campaign.scenario, day).revenue
+            parts = values.attributed_parts(campaign.key, campaign.scenario, day)
+            for slot, product in enumerate(children):
+                if parts[slot] > 0:
+                    key = (day, product.asin, marketplace, _CURRENCY)
+                    share = Decimal(split_part(revenue, parts, slot))
+                    attributed[key] = attributed.get(key, Decimal(0)) + share
+    scenarios = {product.asin: product.scenario for product in catalog.products}
+    vendor = {
+        key: values.product_day(key[1], scenarios[key[1]], key[0]).ordered_revenue
+        for key in attributed
+        if values.vendor_present(key[1], key[0])
+    }
+    breaches = attributed_over_vendor(attributed, vendor)
+    if breaches:
+        day, asin, _, _ = breaches[0]
+        raise SyntheticCatalogError(
+            f"{asin} {day}: attributed sales {attributed[breaches[0]]} exceed its Vendor ordered "
+            f"revenue {vendor.get(breaches[0])} ({len(breaches)} product-days in all)."
+        )
 
 
 def _window_total(

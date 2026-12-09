@@ -319,9 +319,9 @@ def test_a_population_whose_shard_counts_leave_a_shard_empty_still_bakes_the_pag
 
 
 _POLICY_AT_FORMAT = (
-    16,
+    17,
     # pragma: allowlist nextline secret (A-ENTROPY-IDENTIFIER-001)
-    "d19e29ac8cbec9f3b3fc64b877f794e8648cf00a6225f293b8726d384e82c370",
+    "ba53612466ecb34c7243ccd0b104c829cfc1a99cb1a85be5a73b50753d08f562",
 )
 """The render format and the policy file's SHA-256 it bakes curves with (review finding 15)."""
 

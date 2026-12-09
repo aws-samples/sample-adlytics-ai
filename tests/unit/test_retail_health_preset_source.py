@@ -834,15 +834,56 @@ def test_a_14_day_body_decodes_to_its_50_rendered_rows_and_figures_exactly() -> 
 
 @pytest.mark.covers("ADR-070", "ADR-143")
 @pytest.mark.parametrize(
-    ("days", "encoded"), [(1, 217_351), (7, 218_971), (14, 220_861)], ids=["1d", "7d", "14d"]
+    ("days", "encoded"), [(1, 210_589), (7, 212_209), (14, 214_099)], ids=["1d", "7d", "14d"]
 )
 def test_a_50_row_body_publishes_under_the_cap_at_1d_7d_and_14d(days: int, encoded: int) -> None:
-    """Render format 12 put 50 rows at 7 days over the 256,000-byte cap (`body_over_cap`)."""
+    """Render format 12 put 50 rows at 7 days over the 256,000-byte cap (`body_over_cap`).
+
+    Format 14 states the page-wide qualifiers once: each of the 49 other rows drops its
+    `"freshness_qualifiers":[...]` member, 138 B here, and the page gains one (-6,762 B).
+    """
     artifact = _rendered_window(days)
     body = capped_preset_artifact_json(retail_health_artifact_payload(artifact))
 
     assert (len(artifact.rows), artifact.truncation) == (50, 50)
     assert len(body.encode()) == encoded < MAX_PRESET_ARTIFACT_BYTES == 256_000
+
+
+@pytest.mark.covers("ADR-143")
+def test_each_stale_source_load_costs_the_14_day_body_once_not_once_per_row() -> None:
+    """One more stale-load sentence costs 140 B: its text, two quotes and a comma.
+
+    Format 13 repeated the page's qualifiers on each of 50 rows, so one more stale load
+    sentence (137 B) cost 7,000 B and put dev's 14-day body over the cap (257,460 B,
+    2026-12-08). Format 14 states them once, and the decoder still gives every row the page's
+    qualifiers.
+    """
+    artifact = _rendered_window(14)
+    stale = (
+        "The most recent load finished 2026-12-03 05:04 UTC and is older than this source's "
+        "staleness threshold, so recent days may be incomplete."
+    )
+    assert len(stale.encode()) == 137
+
+    def with_qualifiers(qualifiers: tuple[str, ...]) -> int:
+        rows = tuple(replace(row, freshness_qualifiers=qualifiers) for row in artifact.rows)
+        payload = retail_health_artifact_payload(replace(artifact, rows=rows))
+        decoded = retail_health_artifact_from_payload(json.loads(json.dumps(payload)))
+        assert all(row.freshness_qualifiers == qualifiers for row in decoded.rows)
+        return len(capped_preset_artifact_json(payload).encode())
+
+    shared = artifact.rows[0].freshness_qualifiers
+    assert shared
+    assert with_qualifiers((*shared, stale)) - with_qualifiers(shared) == 140
+    # Stated once, they must be the page's: rows that disagree are refused, not merged.
+    first, *rest = artifact.rows
+    with pytest.raises(ValueError, match="share the page's freshness qualifiers"):
+        replace(artifact, rows=(replace(first, freshness_qualifiers=(stale,)), *rest))
+    # A body with no rows states none.
+    payload = retail_health_artifact_payload(artifact)
+    rowless: dict[str, object] = {**payload, "rows": [], "total_count": 0, "truncation": None}
+    with pytest.raises(ValueError, match="states no row qualifiers"):
+        retail_health_artifact_from_payload(rowless)
 
 
 @pytest.mark.covers("ADR-143")
@@ -1946,12 +1987,12 @@ def test_the_retail_decoder_refuses_a_wrong_count_mixed_or_plotted_display_value
 
 @pytest.mark.covers("ADR-084", "ADR-070")
 def test_retail_movers_are_baked_at_two_places_in_the_shipped_revenue_currency() -> None:
-    """Format 4 added display values and two-place movers; formats 5 to 13 keep them."""
+    """Format 4 added display values and two-place movers; formats 5 to 14 keep them."""
     artifact = _rendered(2).artifact
     assert artifact is not None
     movers = artifact.insights[3]
 
-    assert RETAIL_HEALTH_PRESET_RENDER_FORMAT == 13
+    assert RETAIL_HEALTH_PRESET_RENDER_FORMAT == 14
     assert movers.text is not None
     assert re.search(r"changed by -?[\d,]+\.\d{2} USD", movers.text)
 
@@ -2099,7 +2140,8 @@ def test_an_over_cap_retail_parent_is_the_pages_body_over_cap_before_any_persist
     """
     written, observed = _bake_and_persist(200)
     assert len(written.calls) == 1
-    assert observed == 228_122 <= MAX_PRESET_ARTIFACT_BYTES  # 50 rows, 200-character titles
+    # Format 14 states the qualifiers once: 49 rows x 138 B fewer (228,122 B at format 13).
+    assert observed == 221_360 <= MAX_PRESET_ARTIFACT_BYTES  # 50 rows, 200-character titles
 
     with pytest.raises(IsolatedRefusal) as refused:
         _bake_and_persist(1_000)
@@ -2108,7 +2150,8 @@ def test_an_over_cap_retail_parent_is_the_pages_body_over_cap_before_any_persist
         RefusalScope.PAGE,
     )
     assert dict(refused.value.refusal_context) == {
-        "encoded_bytes": 270_522,  # 50 rows, 1,000-character titles
+        # 50 rows, 1,000-character titles; 270,522 B at format 13, less 49 rows x 138 B.
+        "encoded_bytes": 263_760,
         "max_bytes": MAX_PRESET_ARTIFACT_BYTES,
     }
     # The last line: an over-cap body built directly is still the typed D18 defect.

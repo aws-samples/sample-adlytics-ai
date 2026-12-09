@@ -1710,6 +1710,17 @@ before the shot. The other images are still the 2026-10-23 capture.
   Demand forecast page (`feat/forecast-ui-phase1` `3d29360a` with PR #7). Exit 0. Both were
   viewed, then copied into `docs/images/`: synthetic data only, no email address, account number,
   host name or token. `docs/images/` totals 5,262,043 bytes within the 6 MiB budget.
+- **Realistic campaign data, 2026-12-08.** Captured 20:45 to 20:46 UTC with
+  `ADL_CAPTURE_ONLY=spend-response,products-and-ads,reach,audiences` and `ADL_CAPTURE_OUT`, persona
+  `probe-a`, against the dev website origin holding the
+  [realistic campaign data](RESULTS.md#realistic-campaign-data-on-dev--2026-12-08). Exit 0, 8 images.
+  All 8 were viewed: synthetic data only, no email address, account number, host name or token.
+  - Committed: `spend-response-dialog.png`, `spend-response-simulation.png`, `products-and-ads.png`,
+    `reach.png` and `reach-frequency.png`, whose figures changed. The solution READMEs' captions
+    were updated to them.
+  - Not committed: `reach-caveat.png`, `audiences.png` and `audiences-campaigns.png`, whose shown
+    text and figures are unchanged.
+  - `docs/images/` totals 5,706,251 bytes within the 6 MiB budget.
 - `reach-absence-light.png` and `reach-absence-dark.png` belong to
   [page absence copy](../docs/ui/page-absence-copy.md), not the README, and this script does not
   write them.

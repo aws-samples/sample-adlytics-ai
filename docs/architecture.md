@@ -64,7 +64,7 @@ Exact source identity, immutable publication, `CURRENT` selection, governed comp
 | Presentation Publication | Publication-time baked preset artifacts and pointer-selected page serving. | [Preset Artifact Publisher](ui/preset-artifact-publisher.md) |
 | Insight Narration | Card and deep-dive narration over declared page slots; prompts ship through the calibration-gated registry ([ADR-076](decisions/adr-076-tier-insight-narration-across-card-and-deep-dive-models.md)). | [Insight Presentation Contract](ui/insight-presentation-contract.md) |
 | Forecasting | Proposed offline baseline forecast artifacts; the weekly Vendor demand engine is built in dev, not served. | [Forecasting](capabilities/forecasting/README.md) |
-| Saturation | Gated per-campaign spend-response curves stored per Campaigns bake revision, with readout and simulation by page and chat; live on dev with synthetic data (2026-12-04), not merged. | [Saturation](capabilities/saturation/README.md) |
+| Saturation | Gated per-campaign spend-response curves stored per Campaigns bake revision, with readout and simulation by page and chat; merged 2026-12-07 (PR #50), live on dev with synthetic data since 2026-12-04. | [Saturation](capabilities/saturation/README.md) |
 
 Authentication and observability are reusable [concepts](concepts/), not capability contracts.
 

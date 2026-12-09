@@ -203,11 +203,12 @@
           "start": "2026-08-13"
         }
       },
+      "freshness_qualifiers": [],
       "insights": [
         {
           "absence_class": "evaluated-quiet",
           "absence_reason": "No change in this view is large enough to call out.",
-          "artifact_revision": "sha256:7fa545b97b44a4d61d00ac9bb356d3e155154f29735eae81e46e7444eb4f7efa",
+          "artifact_revision": "sha256:6dd843ceb2c250a4ec9be97a3be513deff644576d568e016dea0ed1e77de7235",
           "evidence_line": null,
           "id": "demand-shape",
           "output_class": "perspective",
@@ -218,7 +219,7 @@
         {
           "absence_class": "generation-pending",
           "absence_reason": "This insight could not be generated just now; it retries automatically and appears on a later view.",
-          "artifact_revision": "sha256:7fa545b97b44a4d61d00ac9bb356d3e155154f29735eae81e46e7444eb4f7efa",
+          "artifact_revision": "sha256:6dd843ceb2c250a4ec9be97a3be513deff644576d568e016dea0ed1e77de7235",
           "evidence_line": null,
           "id": "returns-pressure",
           "output_class": "perspective",
@@ -229,7 +230,7 @@
         {
           "absence_class": "evaluated-quiet",
           "absence_reason": "No change in this view is large enough to call out.",
-          "artifact_revision": "sha256:7fa545b97b44a4d61d00ac9bb356d3e155154f29735eae81e46e7444eb4f7efa",
+          "artifact_revision": "sha256:6dd843ceb2c250a4ec9be97a3be513deff644576d568e016dea0ed1e77de7235",
           "evidence_line": null,
           "id": "ordered-vs-shipped",
           "output_class": "perspective",
@@ -563,7 +564,6 @@
               }
             }
           ],
-          "freshness_qualifiers": [],
           "parent_asin": "PARENT-FICTA",
           "selection_reference": "v2_BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
           "shipped_revenue_spark": {
@@ -879,7 +879,6 @@
               }
             }
           ],
-          "freshness_qualifiers": [],
           "parent_asin": "PARENT-FICTB",
           "selection_reference": "v2_CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC",
           "shipped_revenue_spark": {
@@ -1746,7 +1745,7 @@
     "artifact_id": "retail_health",
     "artifact_revision": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
     "artifact_type": "RetailHealthArtifact",
-    "artifact_version": 3,
+    "artifact_version": 4,
     "kind": "retail_health",
     "page_context_expires_at": "2026-08-19T13:00:00+00:00",
     "page_context_label": "Retail health \u00b7 Aug 13\u201319, 2026",

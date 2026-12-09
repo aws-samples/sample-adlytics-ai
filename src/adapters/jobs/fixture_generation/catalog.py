@@ -19,7 +19,7 @@ from adapters.jobs.fixture_generation.shape import (
     ShapeError,
     load_catalog_shape,
 )
-from adapters.jobs.fixture_generation.values import ShapeValues
+from adapters.jobs.fixture_generation.values import ShapeValues, split_part
 from adapters.outbound import repository_yaml
 from domain.data_contracts.contract import DataContract
 
@@ -282,8 +282,23 @@ class SyntheticEntityCatalog:
     shape: CatalogShape
     values: ShapeValues = field(init=False, compare=False, repr=False)
     """The value functions over `shape`, shared by every contract's provider (memoized)."""
+    family_products: dict[str, tuple[SyntheticProduct, ...]] = field(
+        init=False, compare=False, repr=False
+    )
+    """Each campaign's attributed products: its family's children of `family_shapes`, in
+    catalog order (`shape.attribution`, owner decision 4)."""
 
     def __post_init__(self) -> None:
+        attribution = self.shape.attribution
+        family_products = {
+            campaign: tuple(
+                item
+                for item in self.products
+                if item.parent_asin == parent and item.forecast_shape in attribution.family_shapes
+            )
+            for campaign, parent in attribution.families.items()
+        }
+        object.__setattr__(self, "family_products", family_products)
         object.__setattr__(
             self,
             "values",
@@ -291,6 +306,11 @@ class SyntheticEntityCatalog:
                 self.shape,
                 frozenset(item.key for item in self.campaigns),
                 {item.asin: item.forecast_shape for item in self.products},
+                {item.key: item.scenario for item in self.campaigns},
+                {
+                    campaign: tuple((item.asin, item.scenario) for item in children)
+                    for campaign, children in family_products.items()
+                },
             ),
         )
         keys = tuple(item.key for item in self.campaigns)
@@ -375,9 +395,11 @@ class SyntheticEntityCatalog:
 
     @property
     def amc_products(self) -> tuple[SyntheticProduct, ...]:
-        """The products AMC fixtures name: those with an AMC role.
+        """The products the AMC fixtures without a product family name: those with an AMC role.
 
-        The forecasting products (K-4) carry `roles: []`, so every AMC fixture keeps its bytes.
+        The visible attributed-conversion feed names each campaign's family children instead
+        (`family_products`); every other AMC fixture keeps naming these, so `roles` still
+        drives `amc-retail-purchases`.
         """
         return tuple(item for item in self.products if item.roles)
 
@@ -439,9 +461,28 @@ class GovernedValueProvider:
         return len(self.catalog.products)
 
     @property
+    def splits_attributed_products(self) -> bool:
+        """Whether each campaign-day spreads over its family's products (owner decision 4).
+
+        Only the visible attributed-conversion feed does; every other contract and the bulk
+        population keep one row per campaign-day.
+        """
+        return (
+            self.contract.contract_id == "amc-attributed-conversion"
+            and self.population is CampaignFixturePopulation.VISIBLE
+        )
+
+    @property
+    def product_slots(self) -> int:
+        """Rows each campaign-day may emit: the largest family when split, otherwise 1."""
+        if not self.splits_attributed_products:
+            return 1
+        return max((len(items) for items in self.catalog.family_products.values()), default=1)
+
+    @property
     def campaign_count(self) -> int:
-        """How many campaigns one logical day emits for this contract."""
-        return len(self.eligible_campaigns)
+        """How many physical rows one logical day emits: campaigns times product slots."""
+        return len(self.eligible_campaigns) * self.product_slots
 
     def day_index(self, row: int) -> int:
         """Recover the logical day from a physical entity-expanded row."""
@@ -453,7 +494,7 @@ class GovernedValueProvider:
 
     def campaign_index(self, row: int) -> int:
         """Recover the campaign position from a physical row."""
-        return row % self.campaign_count
+        return (row % self.campaign_count) // self.product_slots
 
     def product_index(self, row: int) -> int:
         """Recover the product position from a physical Vendor row."""
@@ -479,13 +520,25 @@ class GovernedValueProvider:
             # a zero-conversion campaign, a launch-before day and a pause day. The covered
             # window therefore reduces to the honest EMPTY_COVERED condition.
             return False
-        return not (
-            self.contract.contract_id in COVERAGE_GAP_CONTRACTS
-            and self.values.campaign_day_event("coverage_gap", campaign.key, self.day(row))
-        )
+        if self.contract.contract_id in COVERAGE_GAP_CONTRACTS and self.values.campaign_day_event(
+            "coverage_gap", campaign.key, self.day(row)
+        ):
+            return False
+        if not self.splits_attributed_products:
+            return True
+        parts = self._parts(row)
+        slot = row % self.product_slots
+        return slot < len(parts) and parts[slot] > 0
+
+    def _parts(self, row: int) -> tuple[int, ...]:
+        campaign = self.campaign(row)
+        return self.values.attributed_parts(campaign.key, campaign.scenario, self.day(row))
 
     def product(self, row: int) -> SyntheticProduct:
         """Return the product selected deterministically for this physical row."""
+        if self.splits_attributed_products and self.campaign_bearing:
+            children = self.catalog.family_products[self.campaign(row).key]
+            return children[min(row % self.product_slots, len(children) - 1)]
         pool = (
             self.catalog.amc_products
             if self.contract.source_system == "amc"
@@ -608,6 +661,8 @@ class GovernedValueProvider:
             raise SyntheticCatalogError(
                 f"{self.contract.contract_id}.{target_column} has no declared scenario value."
             )
+        if self.splits_attributed_products and self.campaign_bearing:
+            return split_part(value, self._parts(row), row % self.product_slots)
         return value
 
     def _portfolio_measure(self, target_column: str, on: date) -> Decimal | int | None:
@@ -659,6 +714,7 @@ def load_synthetic_entity_catalog(root: Path) -> SyntheticEntityCatalog:
             f"{path}: shape.fixture_span.first_day must equal FIRST_DAY ({FIRST_DAY})."
         )
     _check_event_campaigns_deliver(campaigns, shape)
+    _check_attribution(products, shape)
     return SyntheticEntityCatalog(
         marketplace_key=marketplace_key,
         marketplace_label=marketplace_label,
@@ -705,6 +761,22 @@ def _check_event_campaigns_deliver(
         raise SyntheticCatalogError(
             f"shape.events: {', '.join(clash)} must not be a zero-conversion campaign."
         )
+
+
+def _check_attribution(products: tuple[SyntheticProduct, ...], shape: CatalogShape) -> None:
+    """Refuse a family that isn't a declared parent ASIN or has no child of `family_shapes`."""
+    parents = {item.parent_asin for item in products}
+    shaped = {
+        item.parent_asin
+        for item in products
+        if item.forecast_shape in shape.attribution.family_shapes
+    }
+    for campaign, parent in shape.attribution.families.items():
+        path = f"shape.attribution.families.{campaign}"
+        if parent not in parents:
+            raise SyntheticCatalogError(f"{path}: {parent} is not a declared parent_asin.")
+        if parent not in shaped:
+            raise SyntheticCatalogError(f"{path}: {parent} has no child of family_shapes.")
 
 
 def _check_names_cover_span(

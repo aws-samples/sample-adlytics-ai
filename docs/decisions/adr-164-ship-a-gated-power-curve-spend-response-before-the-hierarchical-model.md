@@ -4,7 +4,7 @@ Date: 2026-12-03
 Status: Accepted (2026-12-04), owner decisions Q1 to Q6 and D-1 to D-5 on the saturation discovery
 report (proposed 2026-12-03). Live on dev with synthetic data since 2026-12-04
 ([validation results](../../validation/RESULTS.md#campaign-spend-response-adr-164-on-dev--2026-12-04));
-not merged, and not deployed outside dev. Defers
+merged 2026-12-07 (PR #50, [Saturation](../capabilities/saturation/README.md)), and not deployed outside dev. Defers
 [ADR-088](adr-088-model-budget-pacing-and-pool-state-as-platform-neutral-snapshots.md),
 [ADR-090](adr-090-evaluate-budget-scenarios-at-request-time-over-stored-draws.md),
 [ADR-112](adr-112-fit-campaign-response-curves-with-a-hierarchical-adstock-and-hill-model.md) and

@@ -255,7 +255,12 @@ __all__ = [
 #     grain, units and span once, then one value per day (RetailHealthArtifact V3), so 50 rows
 #     at 14 days fit the body cap. Rows, figures and order are format 12's. A format-12 body
 #     is served as the preset's not-yet-published absence until the page's next bake.
-RETAIL_HEALTH_PRESET_RENDER_FORMAT = 13
+# 14 — the page-wide freshness qualifiers are stated once, not on each row (RetailHealthArtifact
+#     V4): each row repeated the same list, so every stale source load cost 140 B x 50 rows and
+#     put the 14-day body over the cap on dev (257,460 B, 2026-12-08). Rows, figures and order
+#     are format 13's; a format-13 body is served as the not-yet-published absence until the
+#     page's next bake.
+RETAIL_HEALTH_PRESET_RENDER_FORMAT = 14
 
 RETAIL_HEALTH_BOUNDARY = (
     "Retail actuals only. No campaign identifier, ROAS, or advertising "

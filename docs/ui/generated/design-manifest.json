@@ -9,7 +9,7 @@
       "members": [
         {
           "path": "docs/ui/campaign-portfolio/README.md",
-          "sha256_prefix": "2d478e4c"
+          "sha256_prefix": "48db8d22"
         },
         {
           "path": "docs/ui/campaign-portfolio/high-level-design.md",
@@ -21,7 +21,7 @@
         },
         {
           "path": "docs/ui/campaign-portfolio/low-level-design.md",
-          "sha256_prefix": "39887ec7"
+          "sha256_prefix": "1ac3c56d"
         },
         {
           "path": "docs/ui/campaign-portfolio/mockup.html",
@@ -76,11 +76,11 @@
         },
         {
           "path": "docs/ui/retail-health/operational-design.md",
-          "sha256_prefix": "bbb718d0"
+          "sha256_prefix": "e0f71f43"
         },
         {
           "path": "docs/ui/retail-health/low-level-design.md",
-          "sha256_prefix": "9557da14"
+          "sha256_prefix": "b244fdd8"
         },
         {
           "path": "docs/ui/retail-health/mockup.html",

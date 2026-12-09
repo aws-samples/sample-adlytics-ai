@@ -39,28 +39,28 @@ gate:
 # Checked in this order; the first failure is the campaign's reason.
 withheld_precedence:
   - code: history_unavailable
-    text: "Adlytics couldn't read this campaign's settled weekly history in full, so no curve is shown."
+    text: "Adlytics couldn't read the settled weekly history in full, so no curve is shown."
     next_step: "Check back after the next data refresh."
   - code: no_attributed_sales
-    text: "This campaign had spend in its settled weeks but no attributed sales."
-    next_step: "Check back once the campaign records attributed sales."
+    text: "Spend in the settled weeks brought no attributed sales."
+    next_step: "Check back once attributed sales are recorded."
   - code: too_few_settled_weeks
     text: "There aren't enough settled weeks with both spend and attributed sales to fit a curve."
     next_step: "Check back as more weeks settle."
   - code: weeks_without_sales
-    text: "Some weeks with spend had no attributed sales, and this curve can't fit those weeks."
+    text: "Some weeks with spend had no attributed sales, and a curve can't fit those weeks."
     next_step: "Check back when conversions are steadier; a later version models zero-sales weeks."
   - code: too_little_spend_variation
     text: "Weekly spend hasn't varied enough to show how attributed sales respond to it."
-    next_step: "Check back after the campaign has run at several spend levels."
+    next_step: "Check back after spend has run at several levels."
   - code: not_delivering_recently
-    text: "This campaign had no spend in the latest settled week."
-    next_step: "Check back after it has delivered through a settled week."
+    text: "No spend in the latest settled week."
+    next_step: "Check back after delivery resumes for a full settled week."
   - code: no_better_than_straight_line
-    text: "A curve didn't predict held-out weeks better than the campaign's average ROAS does."
-    next_step: "Use average ROAS for this campaign, and check back as more weeks settle."
+    text: "A curve didn't predict held-out weeks better than average ROAS does."
+    next_step: "Use average ROAS instead, and check back as more weeks settle."
   - code: range_not_reliable
-    text: "The curve's range didn't hold up on held-out weeks, so it isn't shown."
+    text: "A curve's range didn't hold up on held-out weeks, so no curve is shown."
     next_step: "Check back as more weeks settle."
 # A simulation that runs on a published curve but can't project the change asked for. A move
 # between two campaigns runs only when they are in different attributed-product overlap groups

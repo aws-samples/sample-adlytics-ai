@@ -17,7 +17,9 @@ import copy
 import csv
 import dataclasses
 import functools
+import itertools
 import json
+import math
 import pathlib
 import re
 from collections.abc import Callable
@@ -41,7 +43,7 @@ from adapters.jobs.fixture_generation.catalog import (
     SyntheticEntityCatalog,
     load_synthetic_entity_catalog,
 )
-from adapters.jobs.fixture_generation.checks import check_ties
+from adapters.jobs.fixture_generation.checks import attributed_over_vendor, check_ties
 from adapters.jobs.fixture_generation.deduplicated import credit, deduplicated_total, split
 from adapters.jobs.fixture_generation.shape import (
     SATURATING,
@@ -52,7 +54,6 @@ from adapters.jobs.fixture_generation.shape import (
     PriceShift,
     Promotion,
     ReturnRateShift,
-    SaturationShape,
     ShapeError,
     ShapeEvent,
 )
@@ -65,8 +66,11 @@ from adapters.jobs.fixture_generation.values import band, unit
 from adapters.outbound.saturation_policy import POLICY_PATH, load_policy
 from domain.data_contracts.contract import DataContract, FieldMapping, NullMeaning, SourceFormat
 from domain.data_contracts.schema import CanonicalType, ColumnRegistry, RegisteredColumn
+from domain.measurement.figures import Figure
 from domain.saturation.fit import fit_campaign
-from domain.saturation.store import StoredCurve
+from domain.saturation.overlap import AttributedProductOverlap
+from domain.saturation.policy import WithheldReason
+from domain.saturation.store import CurveState, StoredCurve, Withheld
 from domain.saturation.weekly import CampaignWeeklySeries, resolve_span
 from domain.shared_kernel.provenance import MeasurementBasis
 from domain.shared_kernel.values import DateRange
@@ -877,14 +881,15 @@ class TestDeclaredCampaignScenarios:
         assert conversion_ids == governed_ids - zero_ids
         assert len(days) == _span_days()
         gap_id, gap_day = _coverage_gap()
+        ids_by_day: dict[str, set[str]] = {}
+        for row in conversion_rows:
+            ids_by_day.setdefault(row["conversion_event_date_utc"], set()).add(
+                row["campaign_id_string"]
+            )
         for day in days:
             # A grouped conversion query emits no row on a zero-delivery day (design §3.3),
             # and the coverage gap removes the campaign's rows on every contract (§2.2).
-            assert {
-                row["campaign_id_string"]
-                for row in conversion_rows
-                if row["conversion_event_date_utc"] == day
-            } == governed_ids - zero_ids - _not_delivering(day) - (
+            assert ids_by_day[day] == governed_ids - zero_ids - _not_delivering(day) - (
                 {gap_id} if day == gap_day else set()
             )
 
@@ -946,11 +951,12 @@ class TestDeclaredCampaignScenarios:
                 for row in exposure_rows
                 if row["campaign_id_string"] == campaign_id
             }
-            purchases = {
-                row["conversion_event_date_utc"]: row["purchases"]
-                for row in conversion_rows
-                if row["campaign_id_string"] == campaign_id
-            }
+            purchases: dict[str, int] = {}
+            for row in conversion_rows:
+                if row["campaign_id_string"] == campaign_id:
+                    # One row per attributed product of the campaign's family (owner decision 4).
+                    day = row["conversion_event_date_utc"]
+                    purchases[day] = purchases.get(day, 0) + row["purchases"]
             observed_scenarios.add(campaign.scenario)
             expected_traffic_days = _span_days() - (1 if campaign_id == gap_id else 0)
             assert len(traffic) == expected_traffic_days
@@ -971,10 +977,14 @@ class TestDeclaredCampaignScenarios:
             assert len(purchases) == delivering_days - (1 if campaign_id == gap_id else 0)
             if campaign.key in evented:
                 continue
-            start, anchor = (
-                week(traffic, story_start + timedelta(days=6)),
-                week(traffic, shape.shape_anchor),
+            # A planted campaign's traffic follows the budget plan, not demand, until the plan
+            # ends on 2026-10-11 (ADR-164), so its story is read from the first week after it.
+            first_week_end = (
+                date(2026, 10, 18)
+                if campaign.key in shape.saturation.elasticity
+                else story_start + timedelta(days=6)
             )
+            start, anchor = (week(traffic, first_week_end), week(traffic, shape.shape_anchor))
             if campaign.scenario in {"growth_ramp", "stable_growth", "coverage_gap"}:
                 assert anchor > start, campaign.key
             elif campaign.scenario == "sustained_decline":
@@ -987,7 +997,7 @@ class TestDeclaredCampaignScenarios:
                 continue  # stepped weekly spend: test_saturating_campaigns_step_spend_on_iso_weeks
             else:
                 assert campaign.scenario == "flat_traffic_rising_conversion"
-                rate_start = week(purchases, story_start + timedelta(days=6)) / max(1, start)
+                rate_start = week(purchases, first_week_end) / max(1, start)
                 rate_anchor = week(purchases, shape.shape_anchor) / max(1, anchor)
                 assert rate_anchor > rate_start, campaign.key
 
@@ -1019,15 +1029,20 @@ class TestDeclaredCampaignScenarios:
         catalog = load_synthetic_entity_catalog(ROOT)
         assert (end - start).days + 1 == _span_days()
         assert start == FIRST_DAY
-        # One row per delivering campaign-day of every campaign that converts (design §3.3),
-        # less the coverage-gap day, which no contract carries (§2.2).
-        delivering_rows = -1 + sum(
+        # Every delivering campaign-day of every campaign that converts (design §3.3), less the
+        # coverage-gap day, which no contract carries (§2.2); one row per product of its family
+        # with a positive share of the day's purchases (owner decision 4).
+        delivering_days = -1 + sum(
             catalog.values.delivering(campaign.key, start + timedelta(days=offset))
             for campaign in catalog.campaigns
             if campaign.scenario != "zero_conversion"
             for offset in range(_span_days())
         )
-        assert len(fixture.rows) == delivering_rows
+        pairs = {
+            (row["conversion_event_date_utc"], row["campaign_id_string"]) for row in fixture.rows
+        }
+        assert len(pairs) == delivering_days
+        assert len(fixture.rows) == 119_763
         # The pinned 2026-09-22T12:00:00Z became a pure function of the span (design §2.2).
         assert (
             fixture.manifest["retrieved_at"] == f"{catalog.shape.fixture_span.last_day}T00:00:00Z"
@@ -1535,9 +1550,175 @@ _LOADER_RULES: tuple[tuple[str, Callable[[_Raw], None], str], ...] = (
         "saturation.elasticity: missing campaign:northstar-dsp-21",
     ),
     (
-        "elasticity for a campaign that isn't saturating",
-        _set("saturation.elasticity.campaign:northstar-dsp-05", "0.5"),
-        "saturation.elasticity: unknown key campaign:northstar-dsp-05",
+        "elasticity for a zero-conversion campaign",
+        _set("saturation.elasticity.campaign:northstar-sponsored-26", "0.5"),
+        "saturation.elasticity: unknown key campaign:northstar-sponsored-26",
+    ),
+    (
+        "elasticity for a campaign not in the catalog",
+        _set("saturation.elasticity.campaign:not-in-catalog", "0.5"),
+        "saturation.elasticity: unknown key campaign:not-in-catalog",
+    ),
+    (
+        "budget plan missing",
+        _drop("saturation.budget_plan"),
+        "shape.saturation: missing budget_plan",
+    ),
+    ("pauses missing", _drop("saturation.pauses"), "shape.saturation: missing pauses"),
+    (
+        "steady spend missing",
+        _drop("saturation.steady_spend"),
+        "shape.saturation: missing steady_spend",
+    ),
+    (
+        "budget plan seed empty",
+        _set("saturation.budget_plan.seed", " "),
+        "saturation.budget_plan.seed: must be a non-empty string",
+    ),
+    (
+        "plan weeks not a pair",
+        _set("saturation.budget_plan.weeks", [-56]),
+        "saturation.budget_plan.weeks: must be a [low, high] pair",
+    ),
+    (
+        "plan weeks reversed",
+        _set("saturation.budget_plan.weeks", [-5, -56]),
+        "saturation.budget_plan.weeks: must satisfy first <= last < 0",
+    ),
+    (
+        "plan weeks reach the anchor week",
+        _set("saturation.budget_plan.weeks", [-56, 0]),
+        "saturation.budget_plan.weeks: must satisfy first <= last < 0",
+    ),
+    (
+        "plan step weeks not a pair",
+        _set("saturation.budget_plan.step_weeks", [2]),
+        "saturation.budget_plan.step_weeks: must be a [low, high] pair",
+    ),
+    (
+        "plan step shorter than a week",
+        _set("saturation.budget_plan.step_weeks", [0, 4]),
+        "saturation.budget_plan.step_weeks: must satisfy 1 <= shortest <= longest",
+    ),
+    (
+        "plan step weeks reversed",
+        _set("saturation.budget_plan.step_weeks", [4, 2]),
+        "saturation.budget_plan.step_weeks: must satisfy 1 <= shortest <= longest",
+    ),
+    (
+        "plan step size not a pair",
+        _set("saturation.budget_plan.step_size", ["1.15"]),
+        "saturation.budget_plan.step_size: must be a [low, high] pair",
+    ),
+    (
+        "plan step size not above 1",
+        _set("saturation.budget_plan.step_size", ["1.00", "1.70"]),
+        "saturation.budget_plan.step_size: must satisfy 1 < smallest <= largest",
+    ),
+    (
+        "plan step size reversed",
+        _set("saturation.budget_plan.step_size", ["1.70", "1.15"]),
+        "saturation.budget_plan.step_size: must satisfy 1 < smallest <= largest",
+    ),
+    (
+        "plan noise reaches 1",
+        _set("saturation.budget_plan.weekly_noise", "1"),
+        "saturation.budget_plan.weekly_noise: must lie in [0, 1)",
+    ),
+    (
+        "plan noise negative",
+        _set("saturation.budget_plan.weekly_noise", "-0.01"),
+        "saturation.budget_plan.weekly_noise: must lie in [0, 1)",
+    ),
+    (
+        "steady month out of range",
+        _set("saturation.budget_plan.steady_months", [13]),
+        "saturation.budget_plan.steady_months[0]: must be a month from 1 to 12",
+    ),
+    (
+        "steady month repeated",
+        _set("saturation.budget_plan.steady_months", [11, 11]),
+        "saturation.budget_plan.steady_months: must not repeat a month",
+    ),
+    (
+        "every plan week steady",
+        _set("saturation.budget_plan.steady_months", list(range(1, 13))),
+        "saturation.budget_plan.steady_months: must leave at least one plan week moving",
+    ),
+    (
+        "pause for a campaign without an elasticity",
+        _set("saturation.pauses.campaign:northstar-dsp-15", -30),
+        "saturation.pauses.campaign:northstar-dsp-15: must name a campaign in "
+        "saturation.elasticity",
+    ),
+    (
+        "pause in the last plan week",
+        _set("saturation.pauses.campaign:northstar-dsp-08", -5),
+        "saturation.pauses.campaign:northstar-dsp-08: must be a week offset in [-56, -5)",
+    ),
+    (
+        "pause before the plan",
+        _set("saturation.pauses.campaign:northstar-dsp-08", -57),
+        "saturation.pauses.campaign:northstar-dsp-08: must be a week offset in [-56, -5)",
+    ),
+    (
+        "steady campaign not in the catalog",
+        _set("saturation.steady_spend", ["campaign:not-in-catalog"]),
+        "saturation.steady_spend[0]: campaign:not-in-catalog is not a visible catalog campaign",
+    ),
+    (
+        "steady campaign with an elasticity",
+        _set("saturation.steady_spend", ["campaign:northstar-dsp-04"]),
+        "saturation.steady_spend[0]: campaign:northstar-dsp-04 must not have an elasticity",
+    ),
+    (
+        "steady campaign that doesn't convert",
+        _set("saturation.steady_spend", ["campaign:northstar-sponsored-26"]),
+        "saturation.steady_spend[0]: campaign:northstar-sponsored-26 must not be a "
+        "zero-conversion campaign",
+    ),
+    (
+        "steady campaign listed twice",
+        _set("saturation.steady_spend", ["campaign:northstar-dsp-24", "campaign:northstar-dsp-24"]),
+        "saturation.steady_spend[1]: campaign:northstar-dsp-24 is listed twice",
+    ),
+    ("attribution missing", _drop("attribution"), "shape.(root): missing attribution"),
+    (
+        "family shape without a Vendor row every day",
+        _set("attribution.family_shapes", ["regular", "low_volume"]),
+        "attribution.family_shapes[1]: must be one of: regular, trend_seasonal",
+    ),
+    (
+        "family shapes empty",
+        _set("attribution.family_shapes", []),
+        "attribution.family_shapes: must list at least one shape",
+    ),
+    (
+        "family shape listed twice",
+        _set("attribution.family_shapes", ["regular", "regular"]),
+        "attribution.family_shapes[1]: regular is listed twice",
+    ),
+    (
+        "converting campaign without a family",
+        _drop("attribution.families.campaign:northstar-dsp-04"),
+        "attribution.families: missing campaign:northstar-dsp-04",
+    ),
+    (
+        "family for a zero-conversion campaign",
+        _set("attribution.families.campaign:northstar-sponsored-26", "B0PARENT00"),
+        "attribution.families: unknown key campaign:northstar-sponsored-26",
+    ),
+    (
+        "family that isn't a parent ASIN",
+        _set("attribution.families.campaign:northstar-dsp-04", "B0NOTREAL1"),
+        "shape.attribution.families.campaign:northstar-dsp-04: B0NOTREAL1 is not a declared "
+        "parent_asin",
+    ),
+    (
+        "family with no child of the family shapes",
+        _set("attribution.family_shapes", ["trend_seasonal"]),
+        "shape.attribution.families.campaign:northstar-dsp: B0PARENT03 has no child of "
+        "family_shapes",
     ),
     (
         "deduplicated whole credit names an unweighted model",
@@ -1658,7 +1839,23 @@ def test_1b_monthly_seasonality_has_no_boundary_step_and_year_over_year_shows_gr
             if days[index - 1].day != 15:
                 second = factors[index] - 2 * factors[index - 1] + factors[index - 2]
                 assert abs(second) <= Decimal("1e-20"), days[index]
-    quiet = [c for c in _quiet_campaigns() if c.key != shape.launch.campaign]
+    # Planted and steady-spend campaigns follow the budget plan by declaration, not demand
+    # (ADR-164), so only the others show the declared seasonality and growth.
+    planned = {*shape.saturation.elasticity, *shape.saturation.steady_spend}
+    quiet = [
+        c for c in _quiet_campaigns() if c.key != shape.launch.campaign and c.key not in planned
+    ]
+    assert {c.key for c in quiet} == {
+        "campaign:northstar-dsp",
+        "campaign:missing-name-sponsored",
+        "campaign:northstar-dsp-06",
+        "campaign:northstar-dsp-15",
+        "campaign:northstar-sponsored-03",
+        "campaign:northstar-sponsored-16",
+        "campaign:northstar-sponsored-23",
+        "campaign:northstar-sponsored-26",
+        "campaign:northstar-sponsored-27",
+    }
     monthly: dict[tuple[int, int], list[int]] = {}
     for campaign in quiet:
         for day in days:
@@ -2448,11 +2645,17 @@ def test_a_low_volume_product_sells_a_small_fraction_of_any_regular_product() ->
     assert all(mean_units(asin) * 5 < smallest_regular for asin in _shape_asins("low_volume"))
 
 
-def test_amc_fixtures_name_only_the_products_with_an_amc_role() -> None:
-    """The forecasting products carry `roles: []`, so every AMC fixture keeps its bytes."""
+def test_amc_products_keep_their_roles_and_the_attributed_feed_names_family_children() -> None:
+    """`roles` drives the AMC fixtures without a family; the attributed feed spreads instead.
+
+    Each campaign's attributed sales split over its family's `regular` and `trend_seasonal`
+    children (owner decision 4), so the visible attributed-conversion feed names 39 products.
+    """
     catalog = _catalog()
     assert len(catalog.products) == 60
     assert {item.asin for item in catalog.amc_products} == {f"B0FIXTUR0{n}" for n in range(7)}
+    named = {row["tracked_asin"] for row in _scenario_fixture("amc-attributed-conversion").rows}
+    assert named == {f"B0FIXTUR{n:02d}" for n in range(39)}
 
 
 def test_the_vendor_history_start_must_be_266_days_before_the_first_day(
@@ -2502,7 +2705,8 @@ def test_saturating_campaigns_step_spend_on_iso_weeks() -> None:
     # a campaign the shape doesn't list must keep its values.
     catalog = _catalog()
     values = catalog.values
-    assert {c.key for c in catalog.campaigns if c.scenario == SATURATING} == set(_SATURATING)
+    v1_tail = {c.key for c in catalog.campaigns if c.scenario == SATURATING}
+    assert v1_tail == set(_SATURATING)
     for day, step in (
         ("2026-11-09", "0.6"),  # block 0, Monday
         ("2026-11-22", "0.6"),  # block 0, second week's Sunday
@@ -2516,9 +2720,13 @@ def test_saturating_campaigns_step_spend_on_iso_weeks() -> None:
             Decimal(step)
         ), day
     assert values.saturation_step("campaign:northstar-dsp-05", date(2026, 11, 9)) == 1
-    unstepped = _with_shape(saturation=SaturationShape(catalog.shape.saturation.spend_steps, 2, {}))
+    unstepped = _with_shape(
+        saturation=dataclasses.replace(
+            catalog.shape.saturation, elasticity={}, pauses={}, steady_spend=()
+        )
+    )
     campaigns = {c.key: c for c in catalog.campaigns}
-    for key in _SATURATING:
+    for key in v1_tail:
         for monday in (
             date(2026, 10, 12),
             date(2026, 10, 19),
@@ -2532,11 +2740,294 @@ def test_saturating_campaigns_step_spend_on_iso_weeks() -> None:
             assert spend / base_spend == pytest.approx(step, rel=0.02), (key, monday)
 
 
+def _plan_weeks(catalog: SyntheticEntityCatalog) -> range:
+    plan = catalog.shape.saturation.budget_plan
+    assert plan is not None
+    return range(plan.weeks[0], plan.weeks[1] + 1)
+
+
 @pytest.mark.covers("ADR-164")
-def test_the_spend_response_fit_recovers_each_declared_elasticity_and_only_those() -> None:
-    # The dev data exists to give the spend-response gate curves to publish: each saturating
-    # campaign must publish with b within 0.05 of its declared elasticity, and no linear
-    # campaign may publish, over the span the bake reads at the committed last_day.
+def test_a_budget_plan_steps_in_blocks_of_its_declared_length_up_and_down_in_turn() -> None:
+    # With no noise and no steady month, a plan is runs of one level: each run lasts 2 to 4
+    # weeks (the earliest may be cut by the plan's start), and from one run to the next the
+    # level moves by exp(x1 + x2), x1 and x2 in [ln 1.15, ln 1.70], up and down in turn.
+    catalog = _catalog()
+    plan = catalog.shape.saturation.budget_plan
+    assert plan is not None
+    bare = _with_shape(
+        saturation=dataclasses.replace(
+            catalog.shape.saturation,
+            budget_plan=dataclasses.replace(
+                plan, weekly_noise=Decimal(0), steady_months=frozenset()
+            ),
+        )
+    )
+    weeks = list(reversed(_plan_weeks(catalog)))
+    for key in catalog.shape.saturation.elasticity:
+        levels = [bare.values.plan_level(key, week) for week in weeks]
+        runs: list[tuple[Decimal, int]] = []
+        for level in levels:
+            if runs and runs[-1][0] == level:
+                runs[-1] = (level, runs[-1][1] + 1)
+            else:
+                runs.append((level, 1))
+        assert all(2 <= length <= 4 for _, length in runs[:-1]), key
+        assert 1 <= runs[-1][1] <= 4, key
+        ratios = [later / earlier for (earlier, _), (later, _) in itertools.pairwise(runs)]
+        for ratio in ratios:
+            moved = ratio if ratio > 1 else 1 / ratio
+            assert Decimal("1.15") ** 2 <= moved <= Decimal("1.70") ** 2, key
+        assert all((a > 1) != (b > 1) for a, b in itertools.pairwise(ratios)), key
+
+
+@pytest.mark.covers("ADR-164")
+def test_a_budget_plan_averages_1_over_its_moving_weeks_and_holds_1_in_the_holiday_weeks() -> None:
+    catalog = _catalog()
+    values = catalog.values
+    weeks = _plan_weeks(catalog)
+    steady = [week for week in weeks if values.steady_week(week)]
+    # The 8 ISO weeks whose Thursday falls in November or December 2025.
+    assert len(weeks) == 52
+    assert len(steady) == 8
+    for key in catalog.shape.saturation.elasticity:
+        moving = [values.plan_level(key, week) for week in weeks if week not in steady]
+        assert abs(sum(moving) / len(moving) - 1) < Decimal("1e-20"), key
+        assert {values.plan_level(key, week) for week in steady} == {Decimal(1)}, key
+
+
+@pytest.mark.covers("ADR-164")
+def test_from_2026_10_12_every_campaign_keeps_its_v1_step() -> None:
+    # The unsettled tail keeps its bytes (plan PD-3): after the plan, only the four
+    # `saturating` campaigns step, through the v1 cycle; every other campaign's step is 1.
+    catalog = _catalog()
+    values = catalog.values
+    cycle = set(catalog.shape.saturation.spend_steps)
+    day = date(2026, 10, 12)
+    while day <= catalog.shape.fixture_span.last_day:
+        for campaign in catalog.campaigns:
+            step = values.saturation_step(campaign.key, day)
+            if campaign.scenario == SATURATING:
+                assert step in cycle, (campaign.key, day)
+            else:
+                assert step == 1, (campaign.key, day)
+        day += timedelta(days=1)
+
+
+@pytest.mark.covers("ADR-164")
+def test_a_paused_campaign_delivers_nothing_in_its_pause_week_only() -> None:
+    catalog = _catalog()
+    values = catalog.values
+    campaign = next(c for c in catalog.campaigns if c.key == "campaign:northstar-dsp-08")
+    # Offset -30 from the Monday of shape_anchor (2026-11-09): 2026-04-13 to 2026-04-19.
+    paused = [date(2026, 4, 13) + timedelta(days=i) for i in range(7)]
+    for day in paused:
+        assert not values.delivering(campaign.key, day), day
+        assert values.campaign_day(campaign.key, campaign.scenario, day).spend == 0, day
+    for day in (date(2026, 4, 12), date(2026, 4, 20)):
+        assert values.delivering(campaign.key, day), day
+        assert values.campaign_day(campaign.key, campaign.scenario, day).spend > 0, day
+    assert catalog.shape.saturation.pauses == {
+        "campaign:northstar-dsp-08": -30,
+        "campaign:northstar-dsp-13": -42,
+        "campaign:northstar-dsp-23": -10,
+        "campaign:northstar-sponsored-06": -20,
+        "campaign:northstar-sponsored-11": -36,
+        "campaign:northstar-sponsored-20": -14,
+    }
+
+
+@pytest.mark.covers("ADR-164")
+def test_a_steady_campaign_holds_its_demand_before_the_story_window() -> None:
+    # Before 2026-09-18 a steady-spend campaign's step cancels trend and seasonality, so the
+    # demand its traffic follows is one constant: spend can't vary with the season.
+    catalog = _catalog()
+    values = catalog.values
+    story_start = date(2026, 9, 18)
+    assert values.story(story_start) == 0 < values.story(story_start + timedelta(days=1))
+    days = [
+        day for day in _span_list() if date(2025, 10, 13) <= day < story_start + timedelta(days=1)
+    ]
+    campaigns = {c.key: c for c in catalog.campaigns}
+    assert catalog.shape.saturation.steady_spend == (
+        "campaign:northstar-dsp-24",
+        "campaign:northstar-dsp-26",
+        "campaign:northstar-sponsored-18",
+        "campaign:northstar-sponsored-21",
+        "campaign:northstar-sponsored-28",
+    )
+    for key in catalog.shape.saturation.steady_spend:
+        scenario = campaigns[key].scenario
+        held = {
+            (
+                values.saturation_step(key, day)
+                * values.trend(key, scenario, day)
+                * values.month_factor(key, day)
+            ).quantize(Decimal("1e-18"))
+            for day in days
+        }
+        assert len(held) == 1, key
+        after = story_start + timedelta(days=1)
+        assert values.saturation_step(key, after) == 1, key
+
+
+@functools.cache
+def _attributed_by_campaign_day() -> dict[tuple[str, str], list[dict[str, Any]]]:
+    found: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    for row in _scenario_fixture("amc-attributed-conversion").rows:
+        key = (row["campaign_id_string"], row["conversion_event_date_utc"])
+        found.setdefault(key, []).append(row)
+    return found
+
+
+@pytest.mark.covers("ADR-086")
+def test_each_campaign_day_splits_over_its_family_and_keeps_its_totals() -> None:
+    catalog = _catalog()
+    values = catalog.values
+    by_id = {next(iter(c.source_aliases.values())): c for c in catalog.campaigns}
+    measures = ("purchases", "units_sold", "product_sales", "total_product_sales")
+    for (campaign_id, day), rows in _attributed_by_campaign_day().items():
+        campaign = by_id[campaign_id]
+        children = [item.asin for item in catalog.family_products[campaign.key]]
+        assert [row["tracked_asin"] for row in rows] == [
+            asin for asin in children if asin in {row["tracked_asin"] for row in rows}
+        ], (campaign.key, day)
+        on = date.fromisoformat(day)
+        whole = values.campaign_day(campaign.key, campaign.scenario, on)
+        expected = {
+            "purchases": whole.purchases,
+            "units_sold": whole.purchases * 2,
+            "product_sales": whole.revenue,
+            "total_product_sales": (whole.revenue * Decimal("1.25")).quantize(Decimal("0.0001")),
+        }
+        for measure in measures:
+            total = sum((Decimal(str(row[measure])) for row in rows), Decimal(0))
+            assert total == expected[measure], (campaign.key, day, measure)
+
+
+def _with_family(catalog: SyntheticEntityCatalog, campaign: str, parent: str) -> Any:
+    base = catalog.values
+    children = tuple(
+        (item.asin, item.scenario)
+        for item in catalog.products
+        if item.parent_asin == parent and item.forecast_shape == "regular"
+    )
+    return values_module.ShapeValues(
+        catalog.shape,
+        base.visible_campaigns,
+        base.forecast_shapes,
+        base.campaign_scenarios,
+        {campaign: children},
+    )
+
+
+@pytest.mark.covers("ADR-086")
+def test_a_campaign_day_with_no_purchases_gives_its_one_row_to_its_largest_child() -> None:
+    # The committed feed has no delivering day without purchases, so the rule is read on a
+    # campaign that never converts, given family B0PARENT00 (B0FIXTUR00 to 02) for the test.
+    catalog = _catalog()
+    values = _with_family(catalog, "campaign:northstar-sponsored-26", "B0PARENT00")
+    on = date(2026, 11, 12)
+    revenue = [
+        values.product_day(asin, "stable_growth", on).ordered_revenue
+        for asin in ("B0FIXTUR00", "B0FIXTUR01", "B0FIXTUR02")
+    ]
+    parts = values.attributed_parts("campaign:northstar-sponsored-26", "zero_conversion", on)
+    assert parts == tuple(1 if amount == max(revenue) else 0 for amount in revenue)
+
+
+def test_a_family_with_no_ordered_revenue_refuses_to_split_purchases() -> None:
+    # A delisted product has no Vendor row after its last day, and its late returns make its
+    # ordered revenue negative: it weighs 0, never less, and a family of only such products
+    # has nothing to split purchases over (plan review finding 4).
+    catalog = _catalog()
+    base = catalog.values
+    delisted = next(item for item in catalog.products if item.forecast_shape == "delisted")
+    regular = catalog.family_products["campaign:northstar-dsp-04"][0]
+    on = catalog.shape.forecast.delisted_last_day + timedelta(days=5)
+    assert base.product_day(delisted.asin, delisted.scenario, on).ordered_revenue < 0
+    campaign = next(c for c in catalog.campaigns if c.key == "campaign:northstar-dsp-04")
+    purchases = base.campaign_day(campaign.key, campaign.scenario, on).purchases
+    assert purchases > 0
+
+    def with_family(*children: Any) -> values_module.ShapeValues:
+        return values_module.ShapeValues(
+            catalog.shape,
+            base.visible_campaigns,
+            base.forecast_shapes,
+            base.campaign_scenarios,
+            {campaign.key: tuple((item.asin, item.scenario) for item in children)},
+        )
+
+    mixed = with_family(delisted, regular)
+    assert mixed.attributed_parts(campaign.key, campaign.scenario, on) == (0, purchases)
+    with pytest.raises(ShapeError, match="its family's children have no ordered revenue"):
+        with_family(delisted).attributed_parts(campaign.key, campaign.scenario, on)
+
+
+_KEY = (date(2026, 11, 12), "B0FIXTUR00", "amazon_us", "USD")
+
+
+@pytest.mark.covers("ADR-086")
+@pytest.mark.parametrize(
+    ("attributed", "vendor", "breaches"),
+    [
+        pytest.param(Decimal("100.0001"), {_KEY: Decimal("100.0000")}, (_KEY,), id="over-cap"),
+        pytest.param(Decimal("100.0001"), {}, (_KEY,), id="no-vendor-row"),
+        pytest.param(Decimal("100.0000"), {_KEY: Decimal("100.0000")}, (), id="at-cap"),
+    ],
+)
+def test_the_cross_source_check_returns_each_product_day_over_its_vendor_revenue(
+    attributed: Decimal,
+    vendor: dict[tuple[date, str, str, str], Decimal],
+    breaches: tuple[tuple[date, str, str, str], ...],
+) -> None:
+    assert attributed_over_vendor({_KEY: attributed}, vendor) == breaches
+
+
+_STRAIGHT_LINE = frozenset(
+    {
+        "campaign:northstar-dsp",
+        "campaign:northstar-dsp-06",
+        "campaign:northstar-dsp-11",
+        "campaign:northstar-dsp-16",
+        "campaign:northstar-sponsored-03",
+        "campaign:northstar-sponsored-08",
+        "campaign:northstar-sponsored-13",
+        "campaign:northstar-sponsored-30",
+    }
+)
+_STEADY = frozenset(
+    {
+        "campaign:northstar-dsp-15",
+        "campaign:northstar-sponsored-16",
+        "campaign:northstar-sponsored-23",
+        "campaign:northstar-sponsored-27",
+        "campaign:northstar-dsp-24",
+        "campaign:northstar-dsp-26",
+        "campaign:northstar-sponsored-18",
+        "campaign:northstar-sponsored-21",
+        "campaign:northstar-sponsored-28",
+    }
+)
+_NO_SALES = frozenset({"campaign:missing-name-sponsored", "campaign:northstar-sponsored-26"})
+_TOO_FEW_WEEKS = frozenset({"campaign:northstar-dsp-29"})
+_STILL_RISING = frozenset(
+    {
+        "campaign:northstar-dsp-09",
+        "campaign:northstar-sponsored-15",
+        "campaign:northstar-sponsored-29",
+    }
+)
+
+
+def _nearest_rank(values: list[float], share: float) -> float:
+    ordered = sorted(values)
+    return ordered[max(1, math.ceil(share * len(ordered))) - 1]
+
+
+@functools.cache
+def _span_records() -> dict[str, Any]:
+    """Each visible campaign's record over the span the bake reads at the committed last_day."""
     catalog = _catalog()
     policy = load_policy(ROOT / POLICY_PATH).policy
     span = resolve_span(
@@ -2546,22 +3037,256 @@ def test_the_spend_response_fit_recovers_each_declared_elasticity_and_only_those
     )
     assert span is not None
     assert (span.start, span.end, span.weeks) == (date(2025, 10, 13), date(2026, 10, 11), 52)
-    published: dict[str, float] = {}
+    records: dict[str, Any] = {"span": span}
     for campaign in catalog.campaigns:
         weeks = [_weekly(catalog, campaign, span.week_start(w)) for w in range(span.weeks)]
-        record = fit_campaign(
-            CampaignWeeklySeries(
-                campaign.key,
-                catalog.marketplace_key,
-                span,
-                tuple(spend for _, spend, _ in weeks),
-                tuple(sales for _, _, sales in weeks),
-                "USD",
+        records[campaign.key] = (
+            weeks,
+            fit_campaign(
+                CampaignWeeklySeries(
+                    campaign.key,
+                    catalog.marketplace_key,
+                    span,
+                    tuple(spend for _, spend, _ in weeks),
+                    tuple(sales for _, _, sales in weeks),
+                    "USD",
+                ),
+                policy,
             ),
-            policy,
         )
-        if isinstance(record, StoredCurve):
-            published[campaign.key] = record.b
-    assert set(published) == set(_SATURATING)
-    for key, b in published.items():
-        assert b == pytest.approx(_SATURATING[key], abs=0.05), key
+    return records
+
+
+@pytest.mark.covers("ADR-164", "ADR-086")
+def test_each_planted_curve_is_recovered_over_its_fitted_range() -> None:
+    """The dev data exists to give the spend-response gate curves to publish (ADR-164).
+
+    Each of the 40 planted campaigns must publish, its stored point curve within 5% of the
+    planted curve sales = a_p x spend ** b_p at 21 spends spaced evenly in log over its fitted
+    range, where ln a_p is the mean of ln sales - b_p ln spend over its weeks with both
+    positive. Across the 40: |fitted b - planted b| <= 0.05 for at least 36 (v1's bound kept,
+    applied to 90% of curves; measured 37), and the planted b and the planted next-dollar ROAS
+    each inside the published 10th-90th percentile range of the stored draws (nearest rank)
+    for at least 28. An 80% range misses about 1 in 5 by design, so 32 of 40 is nominal; 28 is
+    70%, about 1.6 binomial standard deviations (sigma = 2.53) below it; measured 30. The four
+    v1 campaigns also keep v1's own check, |fitted b - planted b| <= 0.05 each. The 20 others
+    are withheld for the four reasons the page lists, 8, 9, 2 and 1 (plan OP-2, OP-4).
+    """
+    catalog = _catalog()
+    planted = catalog.shape.saturation.elasticity
+    assert len(planted) == 40
+    records = _span_records()
+    within_b = inside_b = inside_roas = 0
+    for key, b_value in planted.items():
+        weeks, record = records[key]
+        assert isinstance(record, StoredCurve), (key, record)
+        b_p = float(b_value)
+        both = [(spend, sales) for _, spend, sales in weeks if spend > 0 and sales > 0]
+        ln_a_p = sum(math.log(sales) - b_p * math.log(spend) for spend, sales in both) / len(both)
+        low, high = record.evidence.fitted_spend_min, record.evidence.fitted_spend_max
+        assert low is not None and high is not None and low < high, key
+        for step in range(21):
+            spend = low * (high / low) ** (step / 20)
+            fitted = math.exp(record.ln_a + record.b * math.log(spend))
+            truth = math.exp(ln_a_p + b_p * math.log(spend))
+            assert abs(fitted / truth - 1) <= 0.05, (key, spend)
+        within_b += abs(record.b - b_p) <= 0.05
+        draws_b = list(record.draws_b)
+        inside_b += _nearest_rank(draws_b, 0.1) <= b_p <= _nearest_rank(draws_b, 0.9)
+        reference = record.evidence.reference_spend
+        assert reference is not None, key
+        roas = [
+            b * math.exp(ln_a) * reference ** (b - 1)
+            for ln_a, b in zip(record.draws_ln_a, record.draws_b, strict=True)
+        ]
+        truth_roas = b_p * math.exp(ln_a_p) * reference ** (b_p - 1)
+        inside_roas += _nearest_rank(roas, 0.1) <= truth_roas <= _nearest_rank(roas, 0.9)
+        expected_state = CurveState.STILL_RISING if key in _STILL_RISING else CurveState.FLATTENING
+        assert record.state is expected_state, key
+    assert within_b >= 36
+    assert inside_b >= 28
+    assert inside_roas >= 28
+    for key, b_v1 in _SATURATING.items():
+        _, record = records[key]
+        assert isinstance(record, StoredCurve)
+        assert record.b == pytest.approx(b_v1, abs=0.05), key
+    withheld = {
+        campaign.key: record.reason
+        for campaign in catalog.campaigns
+        if isinstance(record := records[campaign.key][1], Withheld)
+    }
+    assert withheld == {
+        **dict.fromkeys(_STRAIGHT_LINE, WithheldReason.NO_BETTER_THAN_STRAIGHT_LINE),
+        **dict.fromkeys(_STEADY, WithheldReason.TOO_LITTLE_SPEND_VARIATION),
+        **dict.fromkeys(_NO_SALES, WithheldReason.NO_ATTRIBUTED_SALES),
+        **dict.fromkeys(_TOO_FEW_WEEKS, WithheldReason.TOO_FEW_SETTLED_WEEKS),
+    }
+
+
+@functools.cache
+def _committed_attributed_rows() -> tuple[dict[str, str], ...]:
+    path = ROOT / "tests/fixtures/generated/amc-attributed-conversion.csv"
+    with path.open(newline="") as handle:
+        return tuple(csv.DictReader(handle))
+
+
+@pytest.mark.covers("ADR-164")
+def test_planted_pairs_keep_their_overlap_groups() -> None:
+    # A move runs only between campaigns whose attributed products in the fitted span are
+    # disjoint (ADR-164 D-4). The families make the groups: Flight 04 and 18 share
+    # B0PARENT05, so a move between them is refused; Flight 21 (B0PARENT08) is apart.
+    catalog = _catalog()
+    span = _span_records()["span"]
+    ids = {next(iter(c.source_aliases.values())): c.key for c in catalog.campaigns}
+    converting = frozenset(
+        (c.key, catalog.marketplace_key) for c in catalog.campaigns if c.key in ids.values()
+    )
+    fold = AttributedProductOverlap(
+        converting,
+        key_columns=("campaign", "marketplace"),
+        product_column="product",
+        max_kept=100,
+    )
+    for row in _committed_attributed_rows():
+        if span.start.isoformat() <= row["conversion_event_date_utc"] <= span.end.isoformat():
+            fold.add(
+                Figure(
+                    (
+                        ("campaign", ids[row["campaign_id_string"]]),
+                        ("marketplace", catalog.marketplace_key),
+                        ("product", row["tracked_asin"]),
+                    ),
+                    int(row["purchases"]),
+                )
+            )
+    value = fold.value()
+    assert value.grain_matched
+    assert not fold.overflowed
+    group = {key[0]: number for key, number in value.groups.items()}
+    assert group["campaign:northstar-dsp-04"] == group["campaign:northstar-dsp-18"]
+    assert group["campaign:northstar-dsp-04"] != group["campaign:northstar-dsp-21"]
+    # The launch campaign (Flight 29) first delivers after the span, so it has no row in it.
+    in_span = {key for key in group if key not in _NO_SALES | _TOO_FEW_WEEKS}
+    assert len(in_span) == 57
+    assert len({group[key] for key in in_span}) == 10
+
+
+@pytest.mark.covers("ADR-086")
+def test_attributed_sales_stay_under_vendor_ordered_revenue() -> None:
+    """Owner decision 4 on the OP-1 basis, read from the committed fixtures, not the generator.
+
+    Each product-day's non-halo attributed sales (`product_sales`) stay at or under its Vendor
+    ordered revenue for the same day, marketplace and currency: 19,500 product-days, USD,
+    daily grain, 2025-07-01 to 2026-11-12.
+    """
+    catalog = _catalog()
+    aliases = catalog.marketplace_aliases
+    marketplaces = {
+        aliases["amc.marketplace_name"]: catalog.marketplace_key,
+        aliases["amazon.marketplace_id"]: catalog.marketplace_key,
+    }
+    attributed: dict[tuple[date, str, str, str], Decimal] = {}
+    for row in _committed_attributed_rows():
+        key = (
+            date.fromisoformat(row["conversion_event_date_utc"]),
+            row["tracked_asin"],
+            marketplaces[row["conversion_event_marketplace_name"]],
+            row["purchase_currency"],
+        )
+        attributed[key] = attributed.get(key, Decimal(0)) + Decimal(row["product_sales"])
+    document = json.loads(
+        (ROOT / "tests/fixtures/generated/vendor-sales-by-asin.json").read_text(),
+        parse_float=Decimal,
+    )
+    (marketplace_id,) = document["reportSpecification"]["marketplaceIds"]
+    vendor = {
+        (
+            date.fromisoformat(row["startDate"]),
+            row["asin"],
+            marketplaces[marketplace_id],
+            row["orderedRevenue"]["currencyCode"],
+        ): Decimal(row["orderedRevenue"]["amount"])
+        for row in document["salesByAsin"]
+    }
+    assert len(attributed) == 19_500
+    assert {key[3] for key in attributed} == {"USD"}
+    assert attributed_over_vendor(attributed, vendor) == ()
+
+
+_FITTED_SPEND_B1F31EA5 = {
+    "campaign:fieldwork-sponsored": Decimal("163386.014"),
+    "campaign:harbor-dsp": Decimal("59189.1377"),
+    "campaign:northstar-dsp-03": Decimal("93354.9644"),
+    "campaign:northstar-dsp-04": Decimal("47382.6822"),
+    "campaign:northstar-dsp-05": Decimal("83861.8658"),
+    "campaign:northstar-dsp-07": Decimal("98471.7981"),
+    "campaign:northstar-dsp-08": Decimal("69743.1321"),
+    "campaign:northstar-dsp-09": Decimal("128326.0689"),
+    "campaign:northstar-dsp-10": Decimal("164216.7925"),
+    "campaign:northstar-dsp-12": Decimal("107495.4015"),
+    "campaign:northstar-dsp-13": Decimal("150742.4582"),
+    "campaign:northstar-dsp-14": Decimal("90050.0258"),
+    "campaign:northstar-dsp-17": Decimal("89070.4755"),
+    "campaign:northstar-dsp-18": Decimal("60432.1208"),
+    "campaign:northstar-dsp-19": Decimal("100100.5555"),
+    "campaign:northstar-dsp-20": Decimal("71146.5755"),
+    "campaign:northstar-dsp-21": Decimal("47328.5536"),
+    "campaign:northstar-dsp-22": Decimal("154194.872"),
+    "campaign:northstar-dsp-23": Decimal("200826.8018"),
+    "campaign:northstar-dsp-24": Decimal("139015.7252"),
+    "campaign:northstar-dsp-25": Decimal("79353.6714"),
+    "campaign:northstar-dsp-26": Decimal("107719.5343"),
+    "campaign:northstar-dsp-27": Decimal("32947.837"),
+    "campaign:northstar-dsp-28": Decimal("73257.2475"),
+    "campaign:northstar-dsp-30": Decimal("94170.1889"),
+    "campaign:northstar-sponsored-04": Decimal("116594.9086"),
+    "campaign:northstar-sponsored-05": Decimal("101277.0949"),
+    "campaign:northstar-sponsored-06": Decimal("72745.1534"),
+    "campaign:northstar-sponsored-07": Decimal("157810.7202"),
+    "campaign:northstar-sponsored-09": Decimal("157316.8593"),
+    "campaign:northstar-sponsored-10": Decimal("83361.5773"),
+    "campaign:northstar-sponsored-11": Decimal("169598.1512"),
+    "campaign:northstar-sponsored-12": Decimal("107069.4659"),
+    "campaign:northstar-sponsored-14": Decimal("81494.3186"),
+    "campaign:northstar-sponsored-15": Decimal("74957.5981"),
+    "campaign:northstar-sponsored-17": Decimal("146844.12"),
+    "campaign:northstar-sponsored-18": Decimal("62576.8789"),
+    "campaign:northstar-sponsored-19": Decimal("103406.8492"),
+    "campaign:northstar-sponsored-20": Decimal("128387.3218"),
+    "campaign:northstar-sponsored-21": Decimal("264464.2992"),
+    "campaign:northstar-sponsored-22": Decimal("125698.7606"),
+    "campaign:northstar-sponsored-24": Decimal("62248.5868"),
+    "campaign:northstar-sponsored-25": Decimal("103447.2173"),
+    "campaign:northstar-sponsored-28": Decimal("111218.9354"),
+    "campaign:northstar-sponsored-29": Decimal("128331.7727"),
+}
+
+
+@pytest.mark.covers("ADR-164")
+def test_the_budget_plan_keeps_each_changed_campaigns_fitted_spend_and_the_portfolio_totals() -> (
+    None
+):
+    """Owner decision 3: each campaign's total over the window stays roughly the same.
+
+    Bands fixed before coding (plan PD-18) over the 364 fitted days, 2025-10-13 to
+    2026-10-11, USD, campaign grain: each of the 45 changed campaigns' spend within 5% of
+    today's, the portfolio's spend and attributed sales within 2%. Today's figures are pinned
+    from `fitted_window_b1f31ea5.json` (the committed generator at b1f31ea5, run 2026-12-08):
+    portfolio 6,092,205.94 USD spend and 18,046,750.67 USD sales.
+    """
+    catalog = _catalog()
+    values = catalog.values
+    days = [date(2025, 10, 13) + timedelta(days=i) for i in range(364)]
+    changed = {*catalog.shape.saturation.elasticity, *catalog.shape.saturation.steady_spend}
+    assert changed == set(_FITTED_SPEND_B1F31EA5)
+    spend_total = sales_total = Decimal(0)
+    for campaign in catalog.campaigns:
+        series = [values.campaign_day(campaign.key, campaign.scenario, day) for day in days]
+        spend = sum((item.spend for item in series), Decimal(0))
+        spend_total += spend
+        sales_total += sum((item.revenue for item in series), Decimal(0))
+        if campaign.key in changed:
+            today = _FITTED_SPEND_B1F31EA5[campaign.key]
+            assert abs(spend / today - 1) <= Decimal("0.05"), campaign.key
+    assert abs(spend_total / Decimal("6092205.9368") - 1) <= Decimal("0.02")
+    assert abs(sales_total / Decimal("18046750.6655") - 1) <= Decimal("0.02")

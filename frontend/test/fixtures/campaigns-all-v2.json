@@ -1151,7 +1151,7 @@
         {
           "absence_class": "generation-pending",
           "absence_reason": "This insight could not be generated just now; it retries automatically and appears on a later view.",
-          "artifact_revision": "sha256:04b1bc232baf196b8613245e03c764b5edd058f8ab938bc7bd23887efbbc23e0",
+          "artifact_revision": "sha256:171e71329a38e6024452b688af232c19fe61dbe88e5edfcd05101f11f27d3dda",
           "evidence_line": null,
           "id": "contribution",
           "output_class": "perspective",
@@ -1162,7 +1162,7 @@
         {
           "absence_class": "ineligible",
           "absence_reason": "This insight requires a portfolio-level direction, which is not available for this view and window.",
-          "artifact_revision": "sha256:04b1bc232baf196b8613245e03c764b5edd058f8ab938bc7bd23887efbbc23e0",
+          "artifact_revision": "sha256:171e71329a38e6024452b688af232c19fe61dbe88e5edfcd05101f11f27d3dda",
           "evidence_line": null,
           "id": "divergence",
           "output_class": "perspective",
@@ -1173,7 +1173,7 @@
         {
           "absence_class": "generation-pending",
           "absence_reason": "This insight could not be generated just now; it retries automatically and appears on a later view.",
-          "artifact_revision": "sha256:04b1bc232baf196b8613245e03c764b5edd058f8ab938bc7bd23887efbbc23e0",
+          "artifact_revision": "sha256:171e71329a38e6024452b688af232c19fe61dbe88e5edfcd05101f11f27d3dda",
           "evidence_line": null,
           "id": "exposure",
           "output_class": "perspective",
@@ -1182,7 +1182,7 @@
           "text": null
         },
         {
-          "artifact_revision": "sha256:04b1bc232baf196b8613245e03c764b5edd058f8ab938bc7bd23887efbbc23e0",
+          "artifact_revision": "sha256:171e71329a38e6024452b688af232c19fe61dbe88e5edfcd05101f11f27d3dda",
           "evidence_line": "Server-ranked absolute changes.",
           "id": "movers",
           "output_class": "observed",
@@ -1591,7 +1591,7 @@
         ]
       },
       "roster": {
-        "revision": "a9d7341bf0ce29e2f03acac84f25fd06caf51211f0e013f559540f1aeeec6abc",
+        "revision": "953b35a2358536b7f7dd2a31b14d647133f12102e4d7f609b2719db3a41c5ec6",
         "shards": 1
       },
       "rows": [

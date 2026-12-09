@@ -110,6 +110,13 @@ encoder and browser decoder always land in one deploy.
 > not-yet-published absence until the page's next bake ([operational design](operational-design.md)
 > §2).
 
+> **Amended 2026-12-08 (`RetailHealthArtifact` v4, render format 14).** The body states the
+> page-wide `freshness_qualifiers` once, beside `rows`, and no row carries them. Every row shared
+> one list, so format 13 paid for each stale source load once per row: one more 137-byte sentence
+> put dev's 14-day body at 257,460 B, over the 256,000-byte cap. Both decoders give every row the
+> page's list, so rows, figures and order are format 13's. A body with no rows states none.
+> Upgrade: a format-13 body is never decoded and is served as the format-12 body above is.
+
 | Section | Content | Rendering responsibility |
 |---|---|---|
 | Totals | Compare slots, each current + equal prior with server-computed absolute and percentage change: shipped revenue, shipped units, customer returns, glance views, ordered revenue, COGS shipped, and the conversion slot below. Exact units/basis/grain/period on every value. | Tiles grouped into the page's four narrative sections (below); delta chips; exact values, no client arithmetic. |

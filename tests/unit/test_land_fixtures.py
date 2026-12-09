@@ -889,13 +889,12 @@ def test_generated_amc_results_expand_into_chunked_daily_lookback_runs() -> None
 
 
 _DEDUPLICATED = bundle_module.DEDUPLICATED_ATTRIBUTION_FIXTURE
-_SATURATING_FEEDS = frozenset(
+_BUDGET_PLAN_FEEDS = frozenset(
     {
         "generated/amc-attributed-conversion.csv",
         "generated/amc-audience-performance.csv",
         "generated/amc-dsp-clicks.csv",
         "generated/amc-dsp-impressions.csv",
-        "generated/amc-dsp-reach.csv",
         "generated/amc-dsp-views.csv",
         "generated/amc-exposure-frequency-channel.csv",
         "generated/amc-exposure-frequency-platform.csv",
@@ -906,7 +905,9 @@ _SATURATING_FEEDS = frozenset(
         "generated/amc-reach-frequency.csv",
     }
 )
-"""The 13 AMC feeds besides deduplicated attribution that the saturating scenario changed."""
+"""The 12 AMC feeds besides deduplicated attribution that the 2026-12-08 budget plan changed."""
+_REACH = "generated/amc-dsp-reach.csv"
+"""Changed by the 2026-12-03 saturating scenario, not by the 2026-12-08 budget plan."""
 
 
 def _generation_context(fixture: str, generation: int) -> Any:
@@ -966,10 +967,12 @@ def _assert_same_deliveries_at_fresh_newer_keys(
 @pytest.mark.covers("ADR-086")
 def test_the_catalog_declares_the_retrieval_generation_of_each_reloaded_feed() -> None:
     # Deduplicated attribution: 1 for the 2026-10-22 corrected corpus, 2 for the 2026-12-03
-    # saturating scenario (ADR-164); the 13 other feeds that scenario changed: 1.
+    # saturating scenario (ADR-164), 3 for the 2026-12-08 budget plan and product families;
+    # the 12 other feeds the budget plan changed: 2; amc-dsp-reach, unchanged since 2026-12-03: 1.
     assert load_synthetic_entity_catalog(ROOT).shape.retrieval_generations == {
-        _DEDUPLICATED: 2,
-        **dict.fromkeys(_SATURATING_FEEDS, 1),
+        _DEDUPLICATED: 3,
+        **dict.fromkeys(_BUDGET_PLAN_FEEDS, 2),
+        _REACH: 1,
     }
 
 
@@ -982,7 +985,7 @@ def test_the_deduplicated_feed_lands_one_generation_up_at_fresh_keys_on_its_run_
     committed = tuple(item for item in _plan() if item.fixture.startswith(f"{_DEDUPLICATED}#"))
     old, new = _generation_plan(_DEDUPLICATED, 0), _generation_plan(_DEDUPLICATED, 1)
     cadence = len(committed)
-    assert committed == _generation_plan(_DEDUPLICATED, 2)[:cadence]
+    assert committed == _generation_plan(_DEDUPLICATED, 3)[:cadence]
     assert cadence == _AMC_DAILY_DELIVERIES
     _, policy = plan_with_backfill(ROOT)
     _assert_same_deliveries_at_fresh_newer_keys(old[:cadence], new[:cadence], policy)
@@ -996,9 +999,10 @@ def test_the_deduplicated_feed_lands_one_generation_up_at_fresh_keys_on_its_run_
 
 
 @pytest.mark.covers("ADR-086", "ADR-164")
-@pytest.mark.parametrize("fixture", sorted(_SATURATING_FEEDS | {_DEDUPLICATED}))
+@pytest.mark.parametrize("fixture", sorted(_BUDGET_PLAN_FEEDS | {_REACH, _DEDUPLICATED}))
 def test_each_generation_lands_every_path_at_fresh_newer_keys_in_its_class(fixture: str) -> None:
-    # 2026-12-03: the saturating scenario changed 14 AMC feeds at the unchanged 2026-11-12 span.
+    # 2026-12-03: the saturating scenario changed 14 AMC feeds at the unchanged 2026-11-12 span;
+    # 2026-12-08: the budget plan changed 13 of them again (all but amc-dsp-reach).
     # Each generation step lands the same deliveries (rows, windows, watermarks, historical
     # class) at keys no earlier generation holds and newer than each one, on every path: the
     # daily cadence, the phase-B chunks, and the periodic and one-day deliveries.

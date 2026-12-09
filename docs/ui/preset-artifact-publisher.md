@@ -359,7 +359,9 @@ null while the bake fits no curve, and the bake writes its stored records as cur
 (`all/spend-response/segment-N`) whose custody rows name each entry's campaign. A format-14 or
 format-13 body is the page's window absence until the next bake, exactly as the format-14 update
 above describes. A change to `contracts/saturation/campaign-spend-response.yaml` also bumps the
-format, because a policy change alone never re-bakes.
+format, because a policy change alone never re-bakes. Format 17 rewords the withheld reasons so
+each reads after its count (2026-12-08); a format-16 body is the page's window absence until the
+next bake, as for 16.
 **Bake-source reads in the artifact bucket (ADR-164, owner decision D-5, 2026-12-03).** The `GRAPH`
 bake's fan-out records each roster row's CURRENT reads once and its tasks replay them. Each row's
 encoded reads list is a create-once object `bake-reads/v1/<sha256>.json.gz` in the preset artifact
@@ -371,6 +373,14 @@ read the prefix; the bucket expires it after 30 days. Deploy it with no `GRAPH` 
 pin written before the deploy has no object, so its tasks fail closed once and the next
 publication bakes again. The Campaigns rows' `source_horizon_days` is 433, the spend-response span's
 52 weeks plus settlement, and their 29 plans run in one phase.
+
+**Updating to Retail health render format 14 (qualifiers once, 2026-12-08).** The body states its
+page-wide freshness qualifiers once, not on each row (`RetailHealthArtifact` v4); rows, figures and
+order are format 13's. A format-13 or format-12 body is never decoded: from the deploy until the
+page's next bake, each preset still on one is that preset's not-yet-published absence, as for
+format 13 ([Retail health operational design](retail-health/operational-design.md) §2). The update
+changes only code, so the next Retail health publication bake rebuilds every preset. A browser tab
+loaded before the deploy refuses the new body until it reloads.
 
 **Updating to Retail health render format 12 (Products and ads part, 2026-10-27).** Each Retail
 health publication also writes one Products and ads part beside its product-detail children
@@ -452,8 +462,12 @@ A held slot's width is read from the batch the source builds: its fixed axes' ow
 
 - The serve path adds at most G = 22,799 B to a Retail health parent: 50 row references (3,400 B), three prompted slots at their text and evidence byte bounds (19,180 B) and the movers step, whose label is static copy (219 B). `test_retail_health_product.py` pins each term.
 - So the served page bound `MAX_ARTIFACT_BYTES` is 279,000 B (256,000 + G, rounded up to 1,000).
-- The platform limit is DynamoDB's 400,000 B item. The parent-item check counts UTF-8 bytes, as DynamoDB does [verified [item sizes](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/CapacityUnitCalculations.html), read 2026-11-17]. A 50-row parent's item adds 37,109 B of record framing and escapes, so the item allows a body of about 340,000 B.
-- The cap stays at 256,000 B under that ceiling, because it bounds `W` and dev's measured Retail health bodies fit it (largest 228,374 B, 2026-11).
+- The platform limit is DynamoDB's 400,000 B item. The parent-item check counts UTF-8 bytes, as DynamoDB does [verified [item sizes](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/CapacityUnitCalculations.html), read 2026-11-17]. A 50-row parent's item adds 37,011 B of record framing and escapes, so the item allows a body of about 340,000 B.
+- The cap stays at 256,000 B under that ceiling because it is the per-write size in `W`: raising it raises every page's write buffer and the derived write width.
+- What bounds a Retail health parent (render format 14):
+  - At most 50 rows, each with two ASINs, the six row comparisons and one spark value per window day.
+  - The page's freshness qualifiers, stated once. Format 13 repeated them on every row, so each stale source load cost 140 B × 50 rows. On dev that put the 14-day body at 257,460 B on 2026-12-08, and the page kept serving its 2026-12-04 revision.
+  - Two terms have no declared byte bound: product titles and the width of each figure. Only the cap guards them, and a body over it is refused as `body_over_cap` and alarmed, never cut. 50 rows with 1,000-character titles at 7 days are 263,760 B and refuse (`test_retail_health_preset_source.py`). Whether to declare a title bound is open for the owner.
 - Known limit: the item check measures the record's escapes twice, so a body much heavier in quotes than today's could be refused below the 340,000 B ceiling. It still fails closed, never silently.
 
 ## Scale envelope
