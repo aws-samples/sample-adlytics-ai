@@ -18,6 +18,7 @@ from adapters.inbound.forecast_read.amazon_service import AmazonForecastReadServ
 from adapters.inbound.forecast_read.service import ReadContext
 from adapters.inbound.tool_handlers.forecast_amazon import (
     ACCURACY_RENDERING,
+    BACKORDER_RENDERING,
     BAND_SUM_TOTAL,
     ESTIMATE_RENDERING,
     AmazonForecastTool,
@@ -148,6 +149,14 @@ def test_negative_on_hand_is_stated_with_the_amazon_inventory_stream() -> None:
     (row,) = response.data.values
     assert row["sellable_on_hand_units"] == "-40"
     assert any("Amazon inventory" in line for line in response.narrative)
+    # A1: the backorder reading is the tool's, so the answer needs no reading of its own.
+    assert QualifierKind.BACKORDER in _kinds(response)
+    assert BACKORDER_RENDERING in response.narrative
+
+
+def test_positive_on_hand_carries_no_backorder_qualifier() -> None:
+    response = _answer(AmazonForecastTool.SELL_IN, asins=["B0FIXTUR01"])
+    assert QualifierKind.BACKORDER not in _kinds(response)
 
 
 def test_no_generation_is_answered_no_amazon_forecast() -> None:

@@ -160,7 +160,11 @@ schema, route keys and closed enums are generated into
   `SOURCING_ROW_ABSENT`, `LEAD_TIME_UNAVAILABLE`, `LEAD_TIME_BEYOND_HORIZON`, `ON_HAND_UNAVAILABLE`,
   `OPEN_PO_UNAVAILABLE`.
 - **Qualifiers.** Bands and totals carry `ACCURACY_NOT_MEASURED`; percentile totals and sell-in carry
-  `BAND_SUM`; sell-in carries `ESTIMATE`; every figure carries `STREAM`.
+  `BAND_SUM`; sell-in carries `ESTIMATE`; every figure carries `STREAM`. A sell-in answer with a
+  negative sellable on-hand carries `BACKORDER`: sellable on-hand counts units in sellable
+  condition, with backorders counted as negative units, so a negative value means backorders
+  exceed sellable units [verified, SP-API `vendorInventoryReport` schema,
+  `sellableOnHandInventoryUnits`, read 2026-12-09]. The figure is shown as reported.
 - **Tools.** `forecast_amazon_list_asins`, `forecast_amazon_query_asins`,
   `forecast_amazon_compare_asins` and `forecast_sell_in_estimate`. Arguments: ASINs trimmed and
   upper-cased, no duplicates, `view_weeks` in {4, 8, 13}, `band` in {p70, p80, p90}. No generation is

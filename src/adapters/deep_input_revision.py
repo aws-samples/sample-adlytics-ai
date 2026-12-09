@@ -207,6 +207,9 @@ DEEP_INPUT_REVISIONS: Final[tuple[tuple[str, str], ...]] = (
     # and BAND_SUM, and the dictionary its served facts; deep inputs are unchanged. Deploys with
     # 2026-12-09.1 and .2.
     ("2026-12-09.3", "d62b40e64d6c53e291ad52956a24a5b9ef87722e6f6fb9a0f60a8ee5175a00d8"),
+    # Data Kiosk forecast (ADR-165): QualifierKind gains BACKORDER for a negative on-hand; deep
+    # inputs are unchanged. Deploys with 2026-12-09.1 to .3.
+    ("2026-12-09.4", "e173386138da6fbe8cb2c8fee2fb72b341590f12fec0391f4c1d1af50a3442df"),
 )
 DEEP_INPUT_REVISION: Final[str] = DEEP_INPUT_REVISIONS[-1][0]
 """The revision every deep cache key carries (``#DEEPINPUT#<revision>``)."""

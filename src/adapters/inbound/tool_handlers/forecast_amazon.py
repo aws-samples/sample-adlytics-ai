@@ -108,6 +108,11 @@ ESTIMATE_RENDERING: Final = (
     "The sell-in estimate is an estimate, not what Amazon will order. It is based on an Amazon "
     "forecast whose accuracy is not yet measured, and in-transit units are shown, not subtracted."
 )
+BACKORDER_RENDERING: Final = (
+    "Amazon's sellable on-hand counts the units in its fulfillment centers in sellable "
+    "condition, with backorders counted as negative units, so a negative on-hand means Amazon's "
+    "backorders exceed its sellable units. The figure is shown as Amazon reports it."
+)
 _CAUSE_WORDS: Final = {
     "age_over_limit": "Amazon's newest weekly forecast is older than the freshness limit",
     "last_run_failed": "the last publish of Amazon's forecast failed",
@@ -297,6 +302,10 @@ def _qualifiers(frame: _Frame, draft: _Draft) -> list[AnswerQualifier]:
             AnswerQualifier(
                 QualifierKind.ESTIMATE, ESTIMATE_RENDERING, ("metadata.measurement_basis",)
             )
+        )
+    if QualifierKind.BACKORDER in draft.kinds:
+        qualifiers.append(
+            AnswerQualifier(QualifierKind.BACKORDER, BACKORDER_RENDERING, ("metadata.facts_read",))
         )
     if frame.freshness.state == "stale":
         reason = "; ".join(_CAUSE_WORDS[cause] for cause in frame.freshness.causes)
@@ -593,6 +602,9 @@ def _sell_in(
                     inputs.sellable_in_transit_units,
                 ):
                     draft.stream(figure)
+                on_hand = inputs.sellable_on_hand_units
+                if on_hand is not None and Decimal(on_hand.value) < 0:
+                    draft.needs(QualifierKind.BACKORDER)
             if estimate.estimate is None:
                 reason = str(estimate.withheld)
                 draft.claim(

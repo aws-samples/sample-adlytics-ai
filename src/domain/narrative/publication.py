@@ -88,6 +88,8 @@ class QualifierKind(StrEnum):
     """The 1P sell-in estimate (ADR-165): our arithmetic on Amazon's figures, never an order."""
     BAND_SUM = "band_sum"
     """A sum of weekly percentiles (ADR-165): an upper sum, never the percentile of the total."""
+    BACKORDER = "backorder"
+    """A negative sellable on-hand (ADR-165): Amazon counts backorders as negative units."""
 
 
 @dataclass(frozen=True, slots=True)
