@@ -19,6 +19,7 @@ import type { AppConfig } from '../lib/config';
 import { AgentQualityProcessorStack } from '../lib/stacks/agent-quality-processor-stack';
 import { AgentQualityStack } from '../lib/stacks/agent-quality-stack';
 import { AgentStack } from '../lib/stacks/agent-stack';
+import { AmazonDemandForecastStack } from '../lib/stacks/amazon-demand-forecast-stack';
 import { ApiStack } from '../lib/stacks/api-stack';
 import { AuthStack } from '../lib/stacks/auth-stack';
 import { DataV2Stack } from '../lib/stacks/data-v2-stack';
@@ -37,7 +38,6 @@ import { MemoryStack } from '../lib/stacks/memory-stack';
 import { PublisherArtifactStoreStack } from '../lib/stacks/publisher-artifact-store-stack';
 import { PublisherStack } from '../lib/stacks/publisher-stack';
 import { DemandForecastDataStack } from '../lib/stacks/demand-forecast-data-stack';
-import { DemandForecastStack } from '../lib/stacks/demand-forecast-stack';
 import { RecordIntegrityStack } from '../lib/stacks/record-integrity-stack';
 import { TokenServiceStack } from '../lib/stacks/token-service-stack';
 import { TEST_CONFIG, configWith } from './support/config';
@@ -67,6 +67,7 @@ const OFF_BY_DEFAULT: Record<string, string> = {
   EvaluationResultLinkV3Stack: 'onlineEvaluation.provisioned (ENV=dev only)',
   EvaluationV4Stack: 'onlineEvaluation.provisioned (ENV=dev only)',
   EvaluationQualityStack: 'onlineEvaluation.provisioned (ENV=dev only)',
+  DemandForecastStack: 'demandForecast.chronosEnabled (ADR-165)',
 };
 /** A customer environment: the shipped ingestion config, every optional flag off. */
 function customerConfig(landing: AppConfig['landing']): AppConfig {
@@ -74,6 +75,7 @@ function customerConfig(landing: AppConfig['landing']): AppConfig {
     envName: 'pubcheck',
     landing,
     ingestion: defaultConfig('pubcheck').ingestion,
+    demandForecast: { chronosEnabled: false, marketplaceKey: 'amazon_us' },
   });
   // The flags OFF_BY_DEFAULT names, as a customer's first deployment has them.
   expect([
@@ -81,7 +83,8 @@ function customerConfig(landing: AppConfig['landing']): AppConfig {
     config.transactionSearchEnabled,
     config.evaluationInput.provisioned,
     config.onlineEvaluation.provisioned,
-  ]).toEqual([false, false, false, false]);
+    config.demandForecast.chronosEnabled,
+  ]).toEqual([false, false, false, false, false]);
   return config;
 }
 /** Every stack `bin/app.ts` composes unconditionally, with the same props it passes. */
@@ -103,7 +106,7 @@ function composedStacks(config: AppConfig): Record<string, cdk.Stack> {
       publisherInputPath: path.join(REPOSITORY, 'presentation', 'pages', 'v2', 'pages.yaml'),
     }),
     DemandForecastDataStack: new DemandForecastDataStack(app, 'DemandForecastData', { config, env }),
-    DemandForecastStack: new DemandForecastStack(app, 'DemandForecast', {
+    AmazonDemandForecastStack: new AmazonDemandForecastStack(app, 'AmazonDemandForecast', {
       config,
       env,
       sourceAssetPath: ASSET,
@@ -195,7 +198,7 @@ describe('README Lambda concurrency prerequisite', () => {
       InsightContinuationStack: 2,
       InsightPromptCalibrationStack: 2,
       InsightPrecomputeStack: 2,
-      DemandForecastStack: 1,
+      AmazonDemandForecastStack: 1,
     });
     // Producer onboarding adds only ProducerFinalizer's reservation of 2.
     expect(beforeOnboarding).toEqual({ ...withOnboarding, IngestionStack: 14 });

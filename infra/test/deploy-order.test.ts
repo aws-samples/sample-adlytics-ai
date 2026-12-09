@@ -89,6 +89,13 @@ describe('orderStacksForDeployment', () => {
     expect(() => orderStacksForDeployment(app)).toThrow(/cannot order them/);
   });
 
+  it("places Amazon's forecast publisher after the retained forecast data and before the API (ADR-165)", () => {
+    const at = (name: string): number => (DEPLOY_ORDER as readonly string[]).indexOf(name);
+    expect(at('AmazonDemandForecastStack')).toBeGreaterThan(at('DemandForecastDataStack'));
+    expect(at('AmazonDemandForecastStack')).toBeGreaterThan(at('DemandForecastStack'));
+    expect(at('AmazonDemandForecastStack')).toBeLessThan(at('ApiStack'));
+  });
+
   it('knows every class the test doubles stand for', () => {
     for (const name of ['DependenciesStack', 'DataV2Stack', 'EdgeSecurityStack', 'FrontendStack', 'ApiStack']) {
       expect(DEPLOY_ORDER as readonly string[]).toContain(name);

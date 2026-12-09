@@ -2195,7 +2195,7 @@ describe('ADR-149 staging grants (ING-IAM, T-15)', () => {
     expect(writer[1]!.Condition).toEqual({
       StringLike: { 's3:prefix': STAGING_TABLE_NAMES.map((table) => `${table}/*`) },
     });
-    expect(STAGING_TABLE_NAMES).toHaveLength(54);
+    expect(STAGING_TABLE_NAMES).toHaveLength(58);
     expect(JSON.stringify(writer[2]!.Resource)).toContain(`:s3:::${bucket}"`);
     const glue = JSON.stringify(writer[3]!.Resource);
     for (const resource of [':catalog', `:database/${database}`, `:table/${database}/*`]) {

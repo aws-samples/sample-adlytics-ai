@@ -3,7 +3,7 @@
  * ADR-149: the generated all-`string` external tables a staged table unit is read through.
  *
  * One table per distinct physical table name across the source-aligned and canonical areas: a
- * candidate and a current table share a name and columns, so 54 staging tables serve 79
+ * candidate and a current table share a name and columns, so 58 staging tables serve 85
  * physical tables. Each reads the JSON Lines object `s3://<staging bucket>/<table>/<key>/rows.jsonl`
  * through an injected partition projection on `staging_key`, so no runtime DDL or partition API
  * call is ever needed. Every value is a JSON string or null and every column is `string`; the
@@ -51,6 +51,8 @@ export const STAGING_TABLE_NAMES = [
   'fct_segment_profile',
   'fct_shopper_acquisition',
   'fct_shopper_acquisition_withheld',
+  'fct_vendor_demand_forecast',
+  'fct_vendor_sourcing_inventory',
   'sa_amc_acquisition_cohorts',
   'sa_amc_acquisition_cohorts_arp',
   'sa_amc_attributed_conversion',
@@ -75,9 +77,11 @@ export const STAGING_TABLE_NAMES = [
   'sa_amc_segment_buyer_profile_inmarket',
   'sa_amc_segment_buyer_profile_lifestyle',
   'sa_amc_segment_metadata',
+  'sa_vendor_demand_forecast',
   'sa_vendor_product_hierarchy',
   'sa_vendor_sales_by_asin',
   'sa_vendor_sales_reported_total',
+  'sa_vendor_sourcing_inventory',
   'sa_vendor_traffic_by_asin',
   'sa_vendor_traffic_reported_total',
 ] as const;

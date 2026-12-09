@@ -9,7 +9,7 @@ import {
   HARNESS_PROVIDER_AGENTCORE_ACTIONS,
   HARNESS_RESOURCE_TYPE,
 } from '../lib/stacks/harness-proof-stack';
-import { TEST_CONFIG } from './support/config';
+import { TEST_CONFIG, TEST_CONFIG_CHRONOS_OFF } from './support/config';
 import { MANAGED_CONVERSATION_PROMPT, everyTemplate, resourcesOfType } from './support/templates';
 
 type Json = Record<string, unknown>;
@@ -332,6 +332,10 @@ describe('HarnessStack', () => {
       '@adlytics/forecast___forecast_query_asins',
       '@adlytics/forecast___forecast_summarize_asin',
       '@adlytics/forecast___forecast_compare_asins',
+      '@adlytics/forecast___forecast_amazon_list_asins',
+      '@adlytics/forecast___forecast_amazon_query_asins',
+      '@adlytics/forecast___forecast_amazon_compare_asins',
+      '@adlytics/forecast___forecast_sell_in_estimate',
     ]);
     // ADR-083: the answer streams as text, so the retired finalizer is no tool the Harness allows.
     expect(JSON.stringify(spec.allowedTools)).not.toContain('presentation');
@@ -870,5 +874,26 @@ describe('HarnessStack log delivery (H-EVALUATION-RESULT-001)', () => {
 
   it('declares no Logs resource policy, so X-Ray gets no grant on the runtime groups', () => {
     expect(logsResourcePolicies(template)).toEqual([]);
+  });
+});
+describe('the Harness with the Adlytics model off (ADR-165)', () => {
+  const rendered = JSON.stringify(everyTemplate(TEST_CONFIG_CHRONOS_OFF).HarnessStack);
+  it("allows Amazon's forecast tools and none of the Adlytics model's", () => {
+    for (const name of [
+      'forecast_amazon_list_asins',
+      'forecast_amazon_query_asins',
+      'forecast_amazon_compare_asins',
+      'forecast_sell_in_estimate',
+    ]) {
+      expect(rendered).toContain(`@adlytics/forecast___${name}`);
+    }
+    for (const name of [
+      'forecast_list_asins',
+      'forecast_query_asins',
+      'forecast_summarize_asin',
+      'forecast_compare_asins',
+    ]) {
+      expect(rendered).not.toContain(`@adlytics/forecast___${name}`);
+    }
   });
 });

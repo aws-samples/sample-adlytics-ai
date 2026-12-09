@@ -20,6 +20,7 @@ import * as path from 'node:path';
 
 import { ConfigurationIncompleteError, EDGE_SECURITY_REGION, getConfig } from '../lib/config';
 import { AgentStack } from '../lib/stacks/agent-stack';
+import { AmazonDemandForecastStack } from '../lib/stacks/amazon-demand-forecast-stack';
 import { AgentQualityProcessorStack } from '../lib/stacks/agent-quality-processor-stack';
 import { AgentQualityStack } from '../lib/stacks/agent-quality-stack';
 import { ApiStack } from '../lib/stacks/api-stack';
@@ -222,8 +223,21 @@ new PublisherStack(app, `Adlytics-Publisher-${envName}`, {
   sourceAssetPath: stagedSourcePath,
   publisherInputPath: stagedPublisherInputPath,
 });
-// The weekly demand-forecast engine (slice 1): job image, input builder and state machine.
-new DemandForecastStack(app, `Adlytics-DemandForecast-${envName}`, {
+// The Adlytics model's weekly demand-forecast engine (slice 1): job image, input builder and state
+// machine. **Composed only when `ADLYTICS_DEMAND_FORECAST_CHRONOS_ENABLED` is `true`** (ADR-165).
+// Turning it off later does not delete a deployed stack, because `cdk deploy --all` never deletes a
+// stack missing from the assembly: that is `cdk destroy Adlytics-DemandForecast-<env> --exclusively`,
+// run with the flag still `true` so the stack is in the assembly. The retained
+// DemandForecastDataStack and its stored generations stay.
+if (config.demandForecast.chronosEnabled) {
+  new DemandForecastStack(app, `Adlytics-DemandForecast-${envName}`, {
+    config,
+    env,
+    sourceAssetPath: stagedSourcePath,
+  });
+}
+// Amazon's Data Kiosk forecast publisher (ADR-165), always composed: the default forecast source.
+new AmazonDemandForecastStack(app, `Adlytics-AmazonDemandForecast-${envName}`, {
   config,
   env,
   sourceAssetPath: stagedSourcePath,

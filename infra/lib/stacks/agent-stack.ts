@@ -23,7 +23,7 @@ import {
   semanticV2StateTableName,
   toolGatewayName,
 } from '../config';
-import { loadGeneratedTools } from '../constructs/agent/generated-tools';
+import { loadGeneratedTools, servedForecastTools } from '../constructs/agent/generated-tools';
 import { attachGatewayPolicyEngine } from '../constructs/agent/gateway-policy';
 import { routeGuardrail } from '../constructs/agent/route-guardrail';
 import {
@@ -626,7 +626,10 @@ export class AgentStack extends cdk.Stack {
       gatewayTargetName: 'forecast',
       description: 'Published demand forecasts and their status. Reads only the forecast table.',
       lambdaFunction: this.forecastFunction,
-      toolSchema: agentcore.ToolSchema.fromInline(tools.forecast),
+      // ADR-165: the Adlytics model's tools only when it is switched on.
+      toolSchema: agentcore.ToolSchema.fromInline(
+        servedForecastTools(tools, config.demandForecast.chronosEnabled),
+      ),
     });
 
 

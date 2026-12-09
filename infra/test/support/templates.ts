@@ -19,6 +19,7 @@ import * as cdk from 'aws-cdk-lib';
 import { Template } from 'aws-cdk-lib/assertions';
 
 import { AgentStack } from '../../lib/stacks/agent-stack';
+import { AmazonDemandForecastStack } from '../../lib/stacks/amazon-demand-forecast-stack';
 import { AgentQualityProcessorStack } from '../../lib/stacks/agent-quality-processor-stack';
 import { AgentQualityStack } from '../../lib/stacks/agent-quality-stack';
 import { ApiStack } from '../../lib/stacks/api-stack';
@@ -54,7 +55,8 @@ import { RecordIntegrityStack } from '../../lib/stacks/record-integrity-stack';
 import { TokenServiceStack } from '../../lib/stacks/token-service-stack';
 import { AsyncFailureBoundsAspect } from '../../lib/mixins/async-failure-bounds';
 import { ScanDispositionsAspect } from '../../lib/mixins/scan-dispositions';
-import { TEST_CONFIG, configWith } from './config';
+import type { AppConfig } from '../../lib/config';
+import { TEST_CONFIG } from './config';
 
 /** Any directory will do: `Code.fromAsset` only needs one to exist at synth. */
 const ASSET = __dirname;
@@ -103,16 +105,20 @@ export const EVALUATOR_V4_PROMPTS = {
  */
 export const NOT_YET_BUILT = ['MlStack'];
 
-export function everyTemplate(): Record<string, unknown> {
+/**
+ * Every template, from `TEST_CONFIG` (the Adlytics model on) unless another configuration is given.
+ * With the Adlytics model off, `DemandForecastStack` is left out, as `bin/app.ts` leaves it out.
+ */
+export function everyTemplate(config: AppConfig = TEST_CONFIG): Record<string, unknown> {
   return Object.fromEntries(
-    Object.entries(everyStack()).map(([name, stack]) => [name, Template.fromStack(stack).toJSON()]),
+    Object.entries(everyStack(config)).map(([name, stack]) => [name, Template.fromStack(stack).toJSON()]),
   );
 }
 
 /** The stacks behind `everyTemplate()`, for a gate that also reads the construct tree. */
-export function everyStack(): Record<string, cdk.Stack> {
-  const config = TEST_CONFIG;
-  const evaluationConfig = configWith({
+export function everyStack(config: AppConfig = TEST_CONFIG): Record<string, cdk.Stack> {
+  const evaluationConfig: AppConfig = {
+    ...config,
     transactionSearchEnabled: true,
     operationalStatus: {
       provisioned: true,
@@ -125,7 +131,7 @@ export function everyStack(): Record<string, cdk.Stack> {
       samplingPercentage: 10,
       sessionTimeoutMinutes: 1,
     },
-  });
+  };
   const env = { account: config.account, region: config.region };
   const app = new cdk.App();
   // As bin/app.ts applies it: a violating stack throws at Template.fromStack.
@@ -167,7 +173,16 @@ export function everyStack(): Record<string, cdk.Stack> {
       publisherInputPath: PUBLISHER_INPUT,
     }),
     DemandForecastDataStack: new DemandForecastDataStack(app, 'DemandForecastData', { config, env }),
-    DemandForecastStack: new DemandForecastStack(app, 'DemandForecast', {
+    ...(config.demandForecast.chronosEnabled
+      ? {
+          DemandForecastStack: new DemandForecastStack(app, 'DemandForecast', {
+            config,
+            env,
+            sourceAssetPath: ASSET,
+          }),
+        }
+      : {}),
+    AmazonDemandForecastStack: new AmazonDemandForecastStack(app, 'AmazonDemandForecast', {
       config,
       env,
       sourceAssetPath: ASSET,
@@ -271,7 +286,7 @@ export function everyStack(): Record<string, cdk.Stack> {
     // S3: synthesized with the operational plane provisioned, as dev deploys it, so the template
     // carries the graph-authority workers and the mode-item grants.
     IngestionStack: new IngestionStack(app, 'Ingestion', {
-      config: configWith({ operationalStatus: evaluationConfig.operationalStatus }),
+      config: { ...config, operationalStatus: evaluationConfig.operationalStatus },
       env,
       sourceAssetPath: ASSET,
     }),

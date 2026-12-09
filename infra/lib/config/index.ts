@@ -1004,16 +1004,31 @@ export interface AppConfig {
    * evaluation review route receives it as `ADL_EVALUATION_RESULT_DEADLINE_SECONDS`.
    */
   readonly evaluationResultDeadlineSeconds: number;
-  /** The weekly Vendor demand forecast's one set, model artifact and job plan (design §3a, §4b). */
+  /**
+   * The demand forecast's one marketplace, and whether the Adlytics model (Chronos-2) runs, with
+   * its artifact and job plan when it does (design §3a, §4b; ADR-165).
+   */
   readonly demandForecast: DemandForecastConfig;
 }
 
 /**
- * The demand forecast's typed configuration (approval I-2). Every value is required with no
- * fallback: the run fingerprint and the IAM conditions read them, so a default would forecast
- * against a set, an artifact or a job plan nobody chose. Absent, synth refuses naming each.
+ * The demand forecast's typed configuration (approval I-2, ADR-165). Amazon's Data Kiosk forecast
+ * is always served and needs only the marketplace. The Adlytics model (Chronos-2) runs only when
+ * `ADLYTICS_DEMAND_FORECAST_CHRONOS_ENABLED` is exactly `true`; then every Chronos value is
+ * required with no fallback, because the run fingerprint and the IAM conditions read them, and
+ * absent, synth refuses naming each. Off, the Chronos values are not part of the configuration, so
+ * `findUnresolved` never asks for them.
  */
-export interface DemandForecastConfig {
+export type DemandForecastConfig = DemandForecastConfigChronosOff | DemandForecastConfigChronosOn;
+/** Amazon's forecast only: `DemandForecastStack` is not composed. */
+export interface DemandForecastConfigChronosOff {
+  readonly chronosEnabled: false;
+  /** The canonical marketplace of the one forecast set, for example `amazon_us`. */
+  readonly marketplaceKey: string;
+}
+/** Amazon's forecast and the Adlytics model: `DemandForecastStack` takes this branch. */
+export interface DemandForecastConfigChronosOn {
+  readonly chronosEnabled: true;
   /** The canonical marketplace of the one forecast set, for example `amazon_us`. */
   readonly marketplaceKey: string;
   /** The Region's reviewed JumpStart `pytorch-forecasting-chronos-2` prefix (`MODEL_ARTIFACTS_CONTRACT`). */
@@ -1467,19 +1482,31 @@ export function defaultConfig(envName: string): AppConfig {
     harnessRuntimeLogRetentionDays: logs.RetentionDays.THREE_MONTHS,
     // Thirty minutes. A deployment whose verdicts routinely arrive later raises it deliberately.
     evaluationResultDeadlineSeconds: 1800,
-    demandForecast: {
-      marketplaceKey: process.env.ADLYTICS_DEMAND_FORECAST_MARKETPLACE_KEY ?? UNSET,
-      // The deployment Region's committed pin (D7); no operator step and no environment override.
-      modelArtifactUri: modelArtifact?.uri ?? UNSET,
-      modelArtifactDigest: modelArtifact?.digest ?? UNSET,
-      instanceType: process.env.ADLYTICS_DEMAND_FORECAST_INSTANCE_TYPE ?? UNSET,
-      maxRuntimeSeconds: envRequiredWholeNumberInRange(
-        'ADLYTICS_DEMAND_FORECAST_MAX_RUNTIME_SECONDS',
-        60,
-        432_000,
-      ),
-      maxParallelJobs: envRequiredWholeNumberInRange('ADLYTICS_DEMAND_FORECAST_MAX_PARALLEL_JOBS', 1, 100),
-    },
+    demandForecast: demandForecastConfig(modelArtifact),
+  };
+}
+/**
+ * ADR-165: off unless `ADLYTICS_DEMAND_FORECAST_CHRONOS_ENABLED` is exactly `true` (`envFlag`
+ * refuses any other set value). Off, no Chronos value is read, so none is required.
+ */
+function demandForecastConfig(modelArtifact: ReviewedModelArtifact | undefined): DemandForecastConfig {
+  const marketplaceKey = process.env.ADLYTICS_DEMAND_FORECAST_MARKETPLACE_KEY ?? UNSET;
+  if (!envFlag('ADLYTICS_DEMAND_FORECAST_CHRONOS_ENABLED')) {
+    return { chronosEnabled: false, marketplaceKey };
+  }
+  return {
+    chronosEnabled: true,
+    marketplaceKey,
+    // The deployment Region's committed pin (D7); no operator step and no environment override.
+    modelArtifactUri: modelArtifact?.uri ?? UNSET,
+    modelArtifactDigest: modelArtifact?.digest ?? UNSET,
+    instanceType: process.env.ADLYTICS_DEMAND_FORECAST_INSTANCE_TYPE ?? UNSET,
+    maxRuntimeSeconds: envRequiredWholeNumberInRange(
+      'ADLYTICS_DEMAND_FORECAST_MAX_RUNTIME_SECONDS',
+      60,
+      432_000,
+    ),
+    maxParallelJobs: envRequiredWholeNumberInRange('ADLYTICS_DEMAND_FORECAST_MAX_PARALLEL_JOBS', 1, 100),
   };
 }
 
@@ -2875,7 +2902,11 @@ export const DEPLOY_ORDER = [
   // Moved after InsightContinuationStack 2026-09-22 for exactly that read; nothing between the
   // old and new positions consumes a PublisherStack-produced parameter.
   'PublisherStack',
+  // Composed only when the Adlytics model is switched on (ADR-165); an uncomposed stack is skipped.
   'DemandForecastStack',
+  // Amazon's forecast publisher (ADR-165): reads the lake and writes the retained forecast table
+  // DemandForecastDataStack publishes; nothing after it reads a parameter it produces.
+  'AmazonDemandForecastStack',
   'ApiStack',
   'InsightPrecomputeStack',
   // The evaluation gate. It binds its family's owned group and asserts the ingress filter above.

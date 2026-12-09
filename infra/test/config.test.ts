@@ -109,6 +109,7 @@ const DEPLOYMENT_ENV = [
   'ADLYTICS_QUALITY_REVIEW_VALIDATION_PASSWORD_AUTH',
   'ADLYTICS_SPAN_INDEXING_PERCENT',
   'ADLYTICS_TRACE_SAMPLE_RATIO',
+  'ADLYTICS_DEMAND_FORECAST_CHRONOS_ENABLED',
   'ADLYTICS_DEMAND_FORECAST_MARKETPLACE_KEY',
   'ADLYTICS_DEMAND_FORECAST_INSTANCE_TYPE',
   'ADLYTICS_DEMAND_FORECAST_MAX_RUNTIME_SECONDS',
@@ -160,6 +161,11 @@ const CORE_ENVIRONMENT_SUPPLIED: Readonly<Record<string, string>> = {
   ADLYTICS_DEMAND_FORECAST_INSTANCE_TYPE: 'ml.m5.xlarge',
   ADLYTICS_DEMAND_FORECAST_MAX_RUNTIME_SECONDS: '3600',
   ADLYTICS_DEMAND_FORECAST_MAX_PARALLEL_JOBS: '8',
+};
+/** The core environment with the Adlytics model switched on (ADR-165). */
+const CHRONOS_ON_SUPPLIED: Readonly<Record<string, string>> = {
+  ...CORE_ENVIRONMENT_SUPPLIED,
+  ADLYTICS_DEMAND_FORECAST_CHRONOS_ENABLED: 'true',
 };
 
 function withDeploymentEnv<T>(values: Readonly<Record<string, string>>, body: () => T): T {
@@ -300,7 +306,7 @@ describe('what this repository ships', () => {
       });
       expect(ATHENA_START_BUDGET).toStrictEqual({
         active_dml_quota: 200,
-        batch_athena_budget: 42,
+        batch_athena_budget: 43,
         chat_reserve_active_dml: 20,
       });
       // The CHAT fan-out width is a separate knob that no batch budget reads, and it has no
@@ -316,7 +322,7 @@ describe('what this repository ships', () => {
       expect(config.athenaStartBudget).toStrictEqual({
         bakerStartCap: 10,
         insightStartCap: 4,
-        batchAthenaBudget: 42,
+        batchAthenaBudget: 43,
         chatReserveActiveDml: 20,
       });
     });
@@ -431,13 +437,52 @@ describe('what this repository ships', () => {
     }
   });
 
+  it('ships the Adlytics model off and needs none of its values (ADR-165)', () => {
+    const values: Record<string, string> = { ...CORE_ENVIRONMENT_SUPPLIED };
+    for (const variable of [
+      'ADLYTICS_DEMAND_FORECAST_INSTANCE_TYPE',
+      'ADLYTICS_DEMAND_FORECAST_MAX_RUNTIME_SECONDS',
+      'ADLYTICS_DEMAND_FORECAST_MAX_PARALLEL_JOBS',
+    ]) {
+      delete values[variable];
+    }
+    // A Region with no reviewed artifact: off, it is not needed either.
+    withDeploymentEnv({ ...values, CDK_DEFAULT_REGION: 'ap-south-1' }, () => {
+      expect(getConfig('dev').demandForecast).toStrictEqual({
+        chronosEnabled: false,
+        marketplaceKey: 'amazon_us',
+      });
+    });
+    withDeploymentEnv({ ...values, ADLYTICS_DEMAND_FORECAST_CHRONOS_ENABLED: 'false' }, () => {
+      expect(getConfig('dev').demandForecast.chronosEnabled).toBe(false);
+    });
+  });
+  it('still requires the marketplace with the Adlytics model off', () => {
+    const values: Record<string, string> = { ...CORE_ENVIRONMENT_SUPPLIED };
+    delete values.ADLYTICS_DEMAND_FORECAST_MARKETPLACE_KEY;
+    withDeploymentEnv(values, () => {
+      expect(captureIncomplete('dev').problems).toEqual([
+        { path: 'demandForecast.marketplaceKey', kind: 'unset' },
+      ]);
+    });
+  });
+  it('switches the Adlytics model on only for exactly "true"', () => {
+    withDeploymentEnv(CHRONOS_ON_SUPPLIED, () => {
+      expect(getConfig('dev').demandForecast.chronosEnabled).toBe(true);
+    });
+    for (const value of ['yes', '1', 'TRUE']) {
+      withDeploymentEnv({ ...CORE_ENVIRONMENT_SUPPLIED, ADLYTICS_DEMAND_FORECAST_CHRONOS_ENABLED: value }, () => {
+        expect(() => getConfig('dev')).toThrow(/ADLYTICS_DEMAND_FORECAST_CHRONOS_ENABLED must be exactly "true" or "false"/);
+      });
+    }
+  });
   it.each([
     ['ADLYTICS_DEMAND_FORECAST_MARKETPLACE_KEY', 'demandForecast.marketplaceKey'],
     ['ADLYTICS_DEMAND_FORECAST_INSTANCE_TYPE', 'demandForecast.instanceType'],
     ['ADLYTICS_DEMAND_FORECAST_MAX_RUNTIME_SECONDS', 'demandForecast.maxRuntimeSeconds'],
     ['ADLYTICS_DEMAND_FORECAST_MAX_PARALLEL_JOBS', 'demandForecast.maxParallelJobs'],
   ])('refuses to synthesise without %s (approval I-2: no fallback)', (variable, configPath) => {
-    const values: Record<string, string> = { ...CORE_ENVIRONMENT_SUPPLIED };
+    const values: Record<string, string> = { ...CHRONOS_ON_SUPPLIED };
     delete values[variable];
     withDeploymentEnv(values, () => {
       const error = captureIncomplete('dev');
@@ -449,8 +494,9 @@ describe('what this repository ships', () => {
   it.each(['us-east-1', 'us-east-2', 'us-west-2', 'eu-central-1', 'eu-west-1'])(
     'takes the Chronos-2 artifact and digest for %s from the committed contract (D7)',
     (region) => {
-      withDeploymentEnv({ ...CORE_ENVIRONMENT_SUPPLIED, CDK_DEFAULT_REGION: region }, () => {
+      withDeploymentEnv({ ...CHRONOS_ON_SUPPLIED, CDK_DEFAULT_REGION: region }, () => {
         const forecast = getConfig('dev').demandForecast;
+        if (!forecast.chronosEnabled) throw new Error('expected the Adlytics model on');
         expect(forecast.modelArtifactUri).toBe(
           `s3://jumpstart-cache-prod-${region}/pytorch-forecasting/pytorch-forecasting-chronos-2/artifacts/inference-prepack/v1.2.0/`,
         );
@@ -463,7 +509,7 @@ describe('what this repository ships', () => {
   );
 
   it('refuses a Region the artifact contract has no reviewed entry for, naming the contract', () => {
-    withDeploymentEnv({ ...CORE_ENVIRONMENT_SUPPLIED, CDK_DEFAULT_REGION: 'ap-south-1' }, () => {
+    withDeploymentEnv({ ...CHRONOS_ON_SUPPLIED, CDK_DEFAULT_REGION: 'ap-south-1' }, () => {
       const error = captureIncomplete('dev');
       expect(error.problems).toEqual([
         { path: 'demandForecast.modelArtifactUri', kind: 'unset' },
@@ -476,12 +522,14 @@ describe('what this repository ships', () => {
   it('ignores the retired artifact variables, so a stale .env cannot override the pin', () => {
     withDeploymentEnv(
       {
-        ...CORE_ENVIRONMENT_SUPPLIED,
+        ...CHRONOS_ON_SUPPLIED,
         ADLYTICS_DEMAND_FORECAST_MODEL_ARTIFACT_URI: 's3://example-artifacts/chronos-2/',
         ADLYTICS_DEMAND_FORECAST_MODEL_ARTIFACT_DIGEST: 'b'.repeat(64),
       },
       () => {
-        expect(getConfig('dev').demandForecast.modelArtifactDigest).toBe(
+        const forecast = getConfig('dev').demandForecast;
+        if (!forecast.chronosEnabled) throw new Error('expected the Adlytics model on');
+        expect(forecast.modelArtifactDigest).toBe(
           // pragma: allowlist nextline secret (A-ENTROPY-IDENTIFIER-001)
           '07e105dbb16a7a6247b9ea9f5b6043b49959406cf28176a25c59076fdd50c939',
         );

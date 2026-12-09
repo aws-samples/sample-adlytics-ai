@@ -149,6 +149,37 @@ export interface GeneratedTools {
   readonly measurement: ToolDefinition[];
   /** Tools whose name begins `forecast_`. Answered by the forecast function (ADR-163). */
   readonly forecast: ToolDefinition[];
+  /**
+   * `sourceGates.chronos`: the forecast tools served only with the Adlytics model switched on
+   * (ADR-165). Every name is a declared `forecast_` tool.
+   */
+  readonly chronosGated: readonly string[];
+}
+/**
+ * The forecast tools a deployment serves: every `forecast_` tool, less the `sourceGates.chronos`
+ * ones unless the Adlytics model is switched on. AgentStack's forecast target and HarnessStack's
+ * `allowedTools` both read this, so the Gateway and the Harness agree.
+ */
+export function servedForecastTools(tools: GeneratedTools, chronosEnabled: boolean): ToolDefinition[] {
+  return chronosEnabled
+    ? tools.forecast
+    : tools.forecast.filter((tool) => !tools.chronosGated.includes(tool.name));
+}
+function readSourceGates(raw: unknown, forecast: readonly string[], filePath: string): string[] {
+  if (raw === undefined) return [];
+  if (!isRecord(raw) || !Array.isArray(raw.chronos) || !raw.chronos.every((name) => typeof name === 'string')) {
+    throw new GeneratedToolsError(
+      `${filePath} has a malformed \`sourceGates\`. Run \`make generate-tool-schemas\`.`,
+    );
+  }
+  const unknown = (raw.chronos as string[]).filter((name) => !forecast.includes(name));
+  if (unknown.length > 0) {
+    // A gate naming a tool that doesn't exist would leave the real one served when switched off.
+    throw new GeneratedToolsError(
+      `sourceGates.chronos names ${unknown.join(', ')}, which is not a declared forecast_ tool.`,
+    );
+  }
+  return [...(raw.chronos as string[])];
 }
 
 /**
@@ -199,5 +230,10 @@ export function loadGeneratedTools(filePath: string): GeneratedTools {
     catalog: catalog.map((tool) => tool.definition),
     measurement: measurement.map((tool) => tool.definition),
     forecast: forecast.map((tool) => tool.definition),
+    chronosGated: readSourceGates(
+      parsed.sourceGates,
+      forecast.map((tool) => tool.name),
+      filePath,
+    ),
   };
 }

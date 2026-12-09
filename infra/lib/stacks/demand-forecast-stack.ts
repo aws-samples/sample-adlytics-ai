@@ -118,6 +118,12 @@ export class DemandForecastStack extends cdk.Stack {
     super(scope, id, props);
     const { config } = props;
     const forecast = config.demandForecast;
+    // ADR-165: composed only with the Adlytics model switched on; this also narrows the type.
+    if (!forecast.chronosEnabled) {
+      throw new Error(
+        'DemandForecastStack is composed only when ADLYTICS_DEMAND_FORECAST_CHRONOS_ENABLED=true.',
+      );
+    }
     const read = (key: Parameters<typeof paramPath>[1]): string =>
       ssm.StringParameter.valueForStringParameter(this, paramPath(config.envName, key));
     const arn = (service: string, resource: string): string =>

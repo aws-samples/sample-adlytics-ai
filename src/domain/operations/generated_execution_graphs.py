@@ -4,7 +4,7 @@
 from typing import Any, Final
 
 CONTRACT_REVISION: Final = 3
-CONTRACT_DIGEST: Final = '2cbb93445c0792091b896c28949d88b529827ae310bbcdd9c94a6864d6dd2795'
+CONTRACT_DIGEST: Final = 'a69de5af38eadc5e554fcd2244af6535687d7de5e84262bd4f45dc6b490964ac'
 PROTOCOL_VERSION: Final = 'v1'
 AUTHORITY_EPOCHS: Final[Any] = (
 {'shadow': 0, 'graph': 1}
@@ -197,7 +197,7 @@ BAKE_UNAVAILABLE_REASONS: Final[Any] = (
  'audiences': 'audiences_materialization_unavailable'}
 )
 ATHENA_START_BUDGET: Final[Any] = (
-{'active_dml_quota': 200, 'batch_athena_budget': 42, 'chat_reserve_active_dml': 20}
+{'active_dml_quota': 200, 'batch_athena_budget': 43, 'chat_reserve_active_dml': 20}
 )
 CALLER_REASONS: Final[Any] = (
 {'schedule': ('scheduled_cadence',),

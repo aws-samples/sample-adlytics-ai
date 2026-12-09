@@ -59,8 +59,17 @@ import { applyStandardTags } from '../mixins/tagging';
 
 
 /**
- * ADR-163: the demand forecast read routes, equal to `routes` in
+ * ADR-165: Amazon's forecast read routes, always served, equal to `routes` in
+ * contracts/generated/amazon-forecast-api.json (amazon-forecast-route.test.ts gates drift).
+ */
+export const AMAZON_FORECAST_ROUTES = [
+  'GET /api/amazon-forecast',
+  'GET /api/amazon-forecast/status',
+] as const;
+/**
+ * ADR-163: the Adlytics model's read routes, equal to `routes` in
  * contracts/generated/demand-forecast-api.json (demand-forecast-route.test.ts gates drift).
+ * Added only when the Adlytics model is switched on (ADR-165).
  */
 export const DEMAND_FORECAST_ROUTES = [
   'GET /api/demand-forecast',
@@ -471,8 +480,9 @@ export class ApiStack extends cdk.Stack {
       evaluationTables,
     );
 
-    // ADR-163: the demand forecast read routes. GetItem on the forecast table's SET# and GEN#
-    // keys only; no S3, no write. Two bounded rounds of one-attempt reads fit the 10 s timeout.
+    // ADR-163, ADR-165: the demand forecast read routes. GetItem on the forecast table's ASET# and
+    // AGEN# keys, and SET# and GEN# with the Adlytics model on; no S3, no write. Two bounded rounds
+    // of one-attempt reads fit the 10 s timeout.
     const demandForecastReadFunction = this.pythonFunction('DemandForecastReadFunction', {
       config,
       dependencies,
@@ -745,7 +755,7 @@ export class ApiStack extends cdk.Stack {
     if (runRequestsFunction !== undefined) {
       this.addRunRequestRoutes(runRequestsFunction, config);
     }
-    this.addDemandForecastRoutes(demandForecastReadFunction);
+    this.addDemandForecastRoutes(demandForecastReadFunction, config);
     this.publishParameters(config, publicOrigin, conversationUrl);
     this.publishOutputs(authFunction, authorizerFunction);
     const staffed = staffedAlarmAction(this, config);
@@ -1401,10 +1411,17 @@ export class ApiStack extends cdk.Stack {
     return this.routeAuthorizer;
   }
 
-  /** ADR-163: the two read-only demand forecast routes behind the existing session authorizer. */
-  private addDemandForecastRoutes(fn: lambda.Function): void {
+  /**
+   * ADR-163, ADR-165: the read-only forecast routes behind the existing session authorizer:
+   * Amazon's always, the Adlytics model's only when it is switched on.
+   */
+  private addDemandForecastRoutes(fn: lambda.Function, config: AppConfig): void {
     const integration = new integrations.HttpLambdaIntegration('DemandForecastIntegration', fn);
-    for (const route of DEMAND_FORECAST_ROUTES) {
+    const routes: readonly string[] = [
+      ...AMAZON_FORECAST_ROUTES,
+      ...(config.demandForecast.chronosEnabled ? DEMAND_FORECAST_ROUTES : []),
+    ];
+    for (const route of routes) {
       this.api.addRoutes({
         path: route.split(' ')[1] as string,
         methods: [apigwv2.HttpMethod.GET],
