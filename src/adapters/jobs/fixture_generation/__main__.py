@@ -11,7 +11,8 @@ generates its inputs proves only that the generator agrees with itself, and revi
 change to a fixture is how a change to a source shape becomes visible in a diff.
 
 Serialisation lives here rather than in `shapes.py` because it is an adapter concern: the
-same flat rows become a CSV for AMC and JSONL for Data Kiosk, and the shape does not care.
+same flat rows become a CSV for AMC, and Data Kiosk view lines become JSONL; the shape does
+not care.
 
 Stdout is the interface, the same as the other gates: a command-line tool run by a make
 target, not a service.
@@ -126,7 +127,7 @@ def render(fixture: Fixture) -> str:
     if fixture.source_format is SourceFormat.JSON_DUAL_ARRAY:
         return json.dumps(fixture.document, indent=2) + "\n"
 
-    if fixture.source_format is SourceFormat.JSONL:
+    if fixture.source_format in {SourceFormat.JSONL, SourceFormat.JSONL_RECORDS}:
         return "".join(json.dumps(row, separators=(",", ":")) + "\n" for row in fixture.rows)
 
     # CSV, in AMC's dialect: a free-text value holding a quote is quoted with the quote

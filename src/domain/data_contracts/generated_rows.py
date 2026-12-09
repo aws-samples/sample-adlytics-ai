@@ -1675,25 +1675,30 @@ class VendorProductHierarchyRow(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    amazon_asin: str = Field(description="asin")
+    amazon_asin: str = Field(description="metrics[].groupByKey.asin")
     amazon_parent_asin: str | None = Field(
         default=None,
         description=(
-            "parentAsin · null means: unsupported_by_channel"
+            "metrics[].groupByKey.parentAsin · null means: unsupported_by_channel"
         ),
     )
     marketplace_key: str = Field(description="marketplaceId")
     product_title: str | None = Field(
         default=None,
         description=(
-            "productTitle · null means: not_yet_available"
+            "metrics[].groupByKey.productTitle · null means: not_yet_available"
         ),
     )
-    brand: str | None = Field(default=None, description="brand · null means: not_yet_available")
+    brand: str | None = Field(
+        default=None,
+        description=(
+            "metrics[].groupByKey.brand · null means: not_yet_available"
+        ),
+    )
     brand_code: str | None = Field(
         default=None,
         description=(
-            "brandCode · null means: not_yet_available"
+            "metrics[].groupByKey.brandCode · null means: not_yet_available"
         ),
     )
     valid_from: datetime = Field(description="assigned by the load")

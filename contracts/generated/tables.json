@@ -316,27 +316,27 @@
           "name": "amazon_asin",
           "type": "string",
           "nullable": false,
-          "comment": "vendor-product-hierarchy: asin"
+          "comment": "vendor-product-hierarchy: metrics[].groupByKey.asin"
         },
         {
           "name": "amazon_parent_asin",
           "type": "string",
           "nullable": true,
-          "comment": "vendor-product-hierarchy: parentAsin",
+          "comment": "vendor-product-hierarchy: metrics[].groupByKey.parentAsin",
           "nullMeaning": "unsupported_by_channel"
         },
         {
           "name": "brand",
           "type": "string",
           "nullable": true,
-          "comment": "vendor-product-hierarchy: brand",
+          "comment": "vendor-product-hierarchy: metrics[].groupByKey.brand",
           "nullMeaning": "not_yet_available"
         },
         {
           "name": "brand_code",
           "type": "string",
           "nullable": true,
-          "comment": "vendor-product-hierarchy: brandCode",
+          "comment": "vendor-product-hierarchy: metrics[].groupByKey.brandCode",
           "nullMeaning": "not_yet_available"
         },
         {
@@ -349,7 +349,7 @@
           "name": "product_title",
           "type": "string",
           "nullable": true,
-          "comment": "vendor-product-hierarchy: productTitle",
+          "comment": "vendor-product-hierarchy: metrics[].groupByKey.productTitle",
           "nullMeaning": "not_yet_available"
         },
         {

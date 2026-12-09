@@ -103,7 +103,9 @@ def test_pb2_every_phase_b_product_is_in_the_planned_hierarchy() -> None:  # noq
         for obj in item.data:
             for line in obj.body.decode("utf-8").splitlines():
                 if line.strip():
-                    hierarchy.add(str(json.loads(line)["asin"]))
+                    hierarchy.update(
+                        str(record["groupByKey"]["asin"]) for record in json.loads(line)["metrics"]
+                    )
     named: set[str] = set()
     for values in _csv_values(_ASIN_COLUMNS, phase_b()).values():
         named |= values

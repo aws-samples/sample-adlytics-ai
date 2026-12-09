@@ -379,7 +379,7 @@ def test_every_pack_matches_the_reviewed_semantic_crosswalk() -> None:
             "amazon.marketplace_id",
             "marketplaceId",
             "vendor_data_kiosk.asin",
-            "asin",
+            "metrics[].groupByKey.asin",
             None,
         ),
         "vendor-sales-by-asin": (

@@ -290,12 +290,14 @@ the first snapshot is unknown, changes between snapshots collapse, a source corr
 indistinguishable from a hierarchy change, and this technical day must never be joined to Vendor
 fact dates as though both were business dates.
 
+**Query Q0, the hierarchy.** A `manufacturingView` grouped by `asin`, `parentAsin`, `productTitle`, `brand` and `brandCode`. Each result line holds `startDate`, `endDate`, `marketplaceId`, `totals{}` and `metrics[{groupByKey{…}}]` [verified, schema and GitHub #5455, read 2026-12-08]. Contract `vendor-product-hierarchy` reads it as `source_format: jsonl_records` with `record_path: metrics[]`; a line for another store than the manifest's is excluded and counted.
+
 The comparison below is why the current design keeps facts on the Reports API despite Data Kiosk being the stronger long-term surface: our field-level knowledge of the Reports API is `[verified]` against published JSON Schemas, and our knowledge of Data Kiosk is one page deep. Revisit once the vendor surface has live validation.
 
 | | Reports API | Data Kiosk |
 |---|---|---|
 | Interface | REST, one report at a time | GraphQL |
-| Output | JSON, two grains per document | **JSONL** — flatter |
+| Output | JSON, two grains per document | **JSONL**, nested: one line per marketplace and query period, records in `metrics[]` |
 | **`parentAsin`** | absent | **present** in `groupByKey` |
 | Cross-domain joins | no — separate reports | **yes, one query** |
 | Multi-marketplace | one per report | **multiple per call** |

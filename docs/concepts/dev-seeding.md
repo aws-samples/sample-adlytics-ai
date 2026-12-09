@@ -57,8 +57,8 @@ attribution re-arrives through the restatement window with unchanged values.
 `backfill`), and `land_fixtures` selects by `--classes` and, for `cadence`, `whole` and
 `backfill`, by `--run-days-from` and `--run-days-to` (ADR-086 §14 owns the reasons):
 
-1. **Phase 0**: `--classes trap,whole,seal`. The traps, the product hierarchy (in row chunks
-   within the Stage-1 attempt cap, ADR-086 §18) and the other whole deliveries, and the
+1. **Phase 0**: `--classes trap,whole,seal`. The traps, the product hierarchy (one nested Data Kiosk
+   view line, landed as `metrics[]` record chunks within the Stage-1 attempt cap, ADR-086 §18) and the other whole deliveries, and the
    campaign-dimension seal. It needs a `--settled-report` from
    `validation/probe_pipeline_settled.py` no older than 15 minutes, and it lands the seal one
    delivery at a time, each awaited until CURRENT (5 s polls; 2,880 s timeout, which outlasts the
