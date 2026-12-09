@@ -1040,7 +1040,8 @@ class _Tool:
 _TOOLS: tuple[_Tool, ...] = (
     _Tool("catalog", "CatalogTool", "catalog_list_metrics", {}, "unverified_caller"),
     _Tool("measurement", "MeasurementTool", "measurement_metric_by_grain", {}, "unverified_caller"),
-    _Tool("forecast", "ForecastTool", "forecast_list_asins", {}, "unverified_caller"),
+    # ADR-165: Amazon's forecast tool is deployed everywhere; Chronos-2's only where it is on.
+    _Tool("forecast", "ForecastTool", "forecast_amazon_list_asins", {}, "unverified_caller"),
 )
 _INTERCEPTOR = "GatewayInterceptor"
 _ISSUER = "TokenIssuer"

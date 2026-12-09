@@ -149,6 +149,11 @@ FORECAST_RENDERING: Final = (
     "Forecast, not observed: it continues the observed pattern, isn't a causal prediction and "
     "excludes promotions."
 )
+STREAM_RENDERING: Final = (
+    "Stream: 1P sell-through. Every target is Amazon's sales to its customers, not what Amazon "
+    "buys from the vendor."
+)
+"""ADR-165: every Chronos-2 figure measures 1P sell-through, and says so (M6)."""
 MIXED_RENDERING: Final = (
     "These figures span forecasts and recent retail history; each recent week's state says "
     "whether its value was observed, inferred as zero or is unknown."
@@ -379,6 +384,9 @@ def _respond(  # noqa: PLR0913 -- one envelope from its typed parts
             AnswerQualifier(
                 QualifierKind.FORECAST, FORECAST_RENDERING, ("metadata.measurement_basis",)
             )
+        )
+        qualifiers.append(
+            AnswerQualifier(QualifierKind.STREAM, STREAM_RENDERING, ("metadata.facts_read",))
         )
         if mixed:
             qualifiers.append(

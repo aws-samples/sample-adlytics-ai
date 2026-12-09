@@ -120,6 +120,8 @@ test('strictly decodes and freezes every V4 event variant (ADR-083)', () => {
   assert.deepEqual(text, { schema_version: V4, kind: 'text', sequence: 1, text: '| A | B |\n' });
   assert.deepEqual(done, { schema_version: V4, kind: 'done' });
   assert.deepEqual(refused, { schema_version: V4, kind: 'refused', reason_code: 'no_answer', reason: 'No answer was produced.' });
+  const mixed = event({ audit_id: null, kind: 'refused', reason: 'One forecast at a time.', reason_code: 'forecast_source_mixed', schema_version: V4 });
+  assert.deepEqual(mixed, { schema_version: V4, kind: 'refused', reason_code: 'forecast_source_mixed', reason: 'One forecast at a time.' });
   for (const decoded of [activity, tool, text, done, refused]) assert.equal(Object.isFrozen(decoded), true);
   // Canonical sorted-key wire text decodes the same as any key order.
   assert.deepEqual(

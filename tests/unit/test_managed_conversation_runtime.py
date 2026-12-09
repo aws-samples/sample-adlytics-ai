@@ -4,7 +4,8 @@
 from __future__ import annotations
 
 import json
-from dataclasses import asdict
+import uuid
+from dataclasses import asdict, replace
 from typing import cast
 
 import pytest
@@ -1047,3 +1048,71 @@ def test_the_receipt_write_is_marked_on_the_turn_timer_with_its_audit_id() -> No
 
     assert TurnMilestone.RECEIPT_WRITTEN in timer.marks
     assert timer.audit_id == _receipt(audit).audit_id
+
+
+def _forecast_step(ordinal: int, tool_name: str) -> ManagedHarnessToolStepV1:
+    result = replace(
+        custody().results[0],
+        tool_name=tool_name,
+        ordinal=ordinal,
+        tool_use_ref=f"tool-use-forecast-{ordinal}",
+        tool_result_ref=str(uuid.UUID(int=ordinal, version=4)),
+    )
+    return ManagedHarnessToolStepV1(
+        step=HarnessToolStepV1(
+            ordinal=ordinal,
+            tool_name=tool_name,
+            disposition=HarnessStepDispositionV1.SUCCEEDED,
+            step_ref=result.tool_result_ref,
+        ),
+        result=result,
+    )
+
+
+@pytest.mark.covers("ADR-165")
+def test_a_turn_using_both_forecast_sources_stops_relaying_and_refuses() -> None:
+    audit = RecordingAudit()
+    events = _run(
+        ScriptedHarness(
+            (
+                _forecast_step(1, "forecast_amazon_query_asins"),
+                *_texts("Fictional Amazon line. "),
+                _forecast_step(2, "forecast_query_asins"),
+                *_texts("Fictional blended line."),
+            )
+        ),
+        audit,
+    )
+    record = _receipt(audit)
+    texts = [event.text for event in events if isinstance(event, ConversationTextEventV4)]
+    assert texts == ["Fictional Amazon line. "]
+    assert events[-1] == ConversationRefusedEventV4(
+        reason_code=StreamRefusalReasonCodeV4.FORECAST_SOURCE_MIXED,
+        reason=(
+            "I can answer from one forecast at a time: Amazon's forecast or the Adlytics model. "
+            "Ask about one of them."
+        ),
+        audit_id=record.audit_id,
+    )
+    assert record.terminal_outcome is AuditTerminalOutcomeV2.GOVERNED_REFUSAL
+    assert [step.tool_name for step in record.trajectory] == [
+        "forecast_amazon_query_asins",
+        "forecast_query_asins",
+    ]
+
+
+@pytest.mark.covers("ADR-165")
+def test_a_turn_using_one_forecast_source_completes() -> None:
+    audit = RecordingAudit()
+    events = _run(
+        ScriptedHarness(
+            (
+                _forecast_step(1, "forecast_amazon_query_asins"),
+                _forecast_step(2, "forecast_sell_in_estimate"),
+                *_texts("Fictional Amazon answer."),
+            )
+        ),
+        audit,
+    )
+    assert isinstance(events[-1], ConversationDoneEventV4)
+    assert _receipt(audit).terminal_outcome is AuditTerminalOutcomeV2.COMPLETE

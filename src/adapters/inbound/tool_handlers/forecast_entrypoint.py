@@ -1,5 +1,9 @@
 # SPDX-License-Identifier: MIT-0
-"""The Lambda entry point for the four demand forecast tools (ADR-163).
+"""The Lambda entry point for the demand forecast tools (ADR-163, ADR-165).
+
+The four `forecast_amazon_*` tools answer from Amazon's Data Kiosk forecast, the default. The four
+Chronos-2 tools answer only where `ADL_DEMAND_FORECAST_CHRONOS_ENABLED` is `true`; elsewhere a call
+to one is refused as a tool this target doesn't implement.
 
 A separate function from catalog and measurement because its permissions differ: it may only
 `GetItem` the forecast table's `SET#` and `GEN#` keys. It mirrors `catalog_entrypoint.py` step for
@@ -9,6 +13,8 @@ invocation, an unknown tool and an unexpected error each reach the agent with a 
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Final, Protocol
 
@@ -21,11 +27,19 @@ from adapters.config import (
     tool_caller_settings,
     tracing_settings,
 )
-from adapters.inbound.forecast_read.service import ForecastReadService, ReadContext
+from adapters.inbound.forecast_read.amazon_service import AmazonForecastReadService
+from adapters.inbound.forecast_read.service import ForecastReadService, ReadContext, ReadResult
 from adapters.inbound.tool_handlers import gateway
 from adapters.inbound.tool_handlers.caller import CallerVerifier, kms_caller_verifier
 from adapters.inbound.tool_handlers.forecast import ForecastTool, ForecastToolRequest, handle
+from adapters.inbound.tool_handlers.forecast_amazon import (
+    AmazonForecastTool,
+    AmazonToolRequest,
+    handle_amazon,
+)
+from adapters.outbound.amazon_forecast_policy import AMAZON_POLICY_PATH, load_amazon_policy
 from adapters.outbound.demand_forecast_policy import load_policy
+from adapters.outbound.dynamodb.amazon_forecast_store import DynamoDbAmazonForecastStore
 from adapters.outbound.dynamodb.demand_forecast_store import (
     READER_CLIENT_CONFIG,
     DynamoDbForecastStore,
@@ -55,6 +69,7 @@ from adapters.outbound.telemetry.tracing import (
 )
 from domain.forecasting import read_api
 from domain.narrative.publication import grounded_refusal
+from domain.narrative.shaped_response import ShapedResponse
 from domain.shared_kernel.errors import AdlyticsError, InvariantError, ValidationError
 
 __all__ = ["handler"]
@@ -65,16 +80,23 @@ CALLER: CallerVerifier = kms_caller_verifier(tool_caller_settings())
 """Verifies every call's caller before anything else is read (ADR-077 §5)."""
 
 
-def _service() -> ForecastReadService:
+def _services() -> tuple[ForecastReadService, AmazonForecastReadService]:
     values = demand_forecast_reader(settings_without_client_secret())
     root = gateway.contracts_root()
     policy = load_policy(root / "contracts/forecasting/demand-forecast.yaml").policy
+    amazon = load_amazon_policy(root / AMAZON_POLICY_PATH).policy
     client = boto3.client("dynamodb", config=READER_CLIENT_CONFIG)
     store = DynamoDbForecastStore(values.forecast_table, policy.serving.item_max_bytes, client)
-    return ForecastReadService(store, values, policy)
+    amazon_store = DynamoDbAmazonForecastStore(
+        values.forecast_table, amazon.limits.item_max_bytes, client
+    )
+    return (
+        ForecastReadService(store, values, policy),
+        AmazonForecastReadService(amazon_store, values, amazon),
+    )
 
 
-SERVICE: Final = _service()
+SERVICE, AMAZON_SERVICE = _services()
 
 
 class _Clock(Protocol):
@@ -188,13 +210,7 @@ def _handle(event: dict[str, Any], context: Any, process_span: Recording) -> dic
             read = ReadContext.for_invocation(
                 datetime.now(UTC), context.get_remaining_time_in_millis()
             )
-            request = ForecastToolRequest(
-                tool=selected,
-                arguments=invocation.arguments,
-                computed_at=read.now,
-                correlation_id=response_correlation_id,
-            )
-            result = handle(request, SERVICE, read)
+            result = _answer(_Call(selected, invocation.arguments, response_correlation_id), read)
         except AdlyticsError as error:
             report_error(error, report)
             report_invocation(report, Outcome.REFUSED)
@@ -248,12 +264,19 @@ def _refusal_response(error: AdlyticsError, response_correlation_id: str) -> dic
     )
 
 
-def _tool(name: str) -> ForecastTool:
-    """Resolve the tool name, or refuse naming the ones that exist."""
-    try:
-        return ForecastTool(name)
-    except ValueError:
-        available = sorted(member.value for member in ForecastTool)
+def _tool(name: str) -> ForecastTool | AmazonForecastTool:
+    """Resolve the tool name, or refuse naming the ones this deployment serves.
+
+    A Chronos-2 tool resolves only where Chronos-2 is enabled (ADR-165).
+    """
+    served: dict[str, ForecastTool | AmazonForecastTool] = {
+        member.value: member for member in AmazonForecastTool
+    }
+    if AMAZON_SERVICE.chronos_available:
+        served.update({member.value: member for member in ForecastTool})
+    found = served.get(name)
+    if found is None:
+        available = sorted(served)
         raise ValidationError(
             code=gateway.BAD_INVOCATION,
             description=(
@@ -261,7 +284,25 @@ def _tool(name: str) -> ForecastTool:
                 "tools: " + ", ".join(available) + "."
             ),
             context={"available": available},
-        ) from None
+        )
+    return found
+
+
+@dataclass(frozen=True, slots=True)
+class _Call:
+    tool: ForecastTool | AmazonForecastTool
+    arguments: Mapping[str, object]
+    correlation_id: str
+
+
+def _answer(call: _Call, read: ReadContext) -> ReadResult[ShapedResponse]:
+    """Answer one call from the service that owns its source."""
+    tool, arguments, correlation_id = call.tool, call.arguments, call.correlation_id
+    if isinstance(tool, AmazonForecastTool):
+        return handle_amazon(
+            AmazonToolRequest(tool, arguments, read.now, correlation_id), AMAZON_SERVICE, read
+        )
+    return handle(ForecastToolRequest(tool, arguments, read.now, correlation_id), SERVICE, read)
 
 
 @trace_boundary(FORECAST_GATEWAY)

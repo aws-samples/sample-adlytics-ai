@@ -666,10 +666,12 @@ class TestTheEnvelope:
         # conversions adds the halo-inclusive gateway count (FEAT-004, pack version 2).
         # ADR-164 adds the modelled projections collection; next-dollar ROAS moves into it from
         # the deferred one, so the item count is unchanged.
-        assert len(grounding.collections) == 9
+        # ADR-165 adds the served facts collection.
+        assert len(grounding.collections) == 10
         # 64 before pack 5, which adds 15 metrics to Shoppers and reach and window spend to the
         # deferred collection (design §6.3); packs 14 and 15 add 15 cohort metrics (design §6.6).
-        assert sum(len(collection.items) for collection in grounding.collections) == 124
+        # ADR-165 adds three served facts.
+        assert sum(len(collection.items) for collection in grounding.collections) == 127
 
     def test_units_describe_the_response_not_the_metrics_listed(self) -> None:
         """A listing spanning currency, count and ratio has no single denomination.

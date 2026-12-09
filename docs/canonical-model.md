@@ -1092,6 +1092,14 @@ Each reads one cohort vintage (`time_grain` `custom`, `as_of_month` exact select
 |---|---|
 | `saturation_marginal_return` | `measurement_campaign_spend_response`, `measurement_simulate_spend_change`, from the Campaigns bake's stored curves |
 
+**Served facts** — stored figure sets served by their own tools from stored generations, never planned over a fact ([ADR-165](decisions/adr-165-default-the-demand-forecast-to-amazons-data-kiosk-forecast.md)).
+
+| Metric | Served by |
+|---|---|
+| `amazon_forecast_units` | `forecast_amazon_list_asins`, `forecast_amazon_query_asins`, `forecast_amazon_compare_asins`, from `fct_vendor_demand_forecast` snapshots |
+| `amazon_sell_in_estimate` | `forecast_sell_in_estimate`; basis `modelled`, stored by the Amazon forecast publisher |
+| `amazon_inventory_position` | `forecast_sell_in_estimate`, from `fct_vendor_sourcing_inventory` snapshots |
+
 > **A ratio is valid only where BOTH operands are, and that set is smaller than it looks.** This is the correction `make check-lineage` produced, and it changed three metrics.
 >
 > **The gate now enforces all of it, and that took a change to the dictionary rather than to the gate.** An operand naming a *declared metric* is resolved and checked; an operand naming a **fact column directly** is skipped silently. `ntb_rate_12mo` was the only metric written that way, so it was correct but unverified. Declaring `purchases` and `purchases_new_to_brand_12mo` as metrics in their own right — which they deserved anyway, since both columns were loaded and unreachable — made its operands resolvable, and **every ratio operand in the dictionary is now a declared metric name**. That closes [gap register](decision-coverage-registry.md#gap-register-g-nn) G-23 and it is also what lets a ratio's source datasets be derived, since a fact column names no dataset.

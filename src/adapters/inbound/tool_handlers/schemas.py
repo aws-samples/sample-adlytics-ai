@@ -36,12 +36,15 @@ from enum import StrEnum
 from typing import Any
 
 __all__ = [
+    "SOURCE_SUFFIXES",
     "TOOL_CONTRACTS",
     "Argument",
     "ArgumentType",
+    "ForecastSource",
     "ToolContract",
     "as_tool_definitions",
     "contract_for",
+    "source_gates",
 ]
 
 
@@ -122,6 +125,28 @@ class Argument:
             raise ValueError(f"{self.name} needs a description; the model reads it.")
 
 
+class ForecastSource(StrEnum):
+    """Which demand forecast a forecast tool answers from (ADR-165); one source per answer."""
+
+    AMAZON = "amazon"
+    """Amazon's Data Kiosk forecast, the default; deployed everywhere."""
+    CHRONOS = "chronos"
+    """The Adlytics model (Chronos-2); deployed only where its switch is on."""
+
+
+SOURCE_SUFFIXES: dict[ForecastSource, str] = {
+    ForecastSource.AMAZON: (
+        " Source: Amazon's forecast from Vendor Central, the default forecast source."
+    ),
+    ForecastSource.CHRONOS: (
+        " Source: the Adlytics model (Chronos-2) forecast; use it only when the user names that "
+        "forecast, and never with an Amazon forecast tool in the same answer."
+    ),
+}
+"""Appended to each forecast tool's description from its declared source (N1), so the default
+source is stated by the declaration rather than hand-written into the prompt."""
+
+
 @dataclasses.dataclass(frozen=True, slots=True)
 class ToolContract:
     """One tool, as a caller sees it.
@@ -134,6 +159,8 @@ class ToolContract:
     name: str
     description: str
     arguments: tuple[Argument, ...] = ()
+    source: ForecastSource | None = None
+    """The forecast a forecast tool answers from; None for every other tool."""
 
     def __post_init__(self) -> None:
         names = [argument.name for argument in self.arguments]
@@ -599,6 +626,7 @@ TOOL_CONTRACTS: tuple[ToolContract, ...] = (
                 required=False,
             ),
         ),
+        source=ForecastSource.CHRONOS,
     ),
     ToolContract(
         name="forecast_query_asins",
@@ -607,6 +635,7 @@ TOOL_CONTRACTS: tuple[ToolContract, ...] = (
             "weekly p10, p50 and p90 forecast of one target for one to five products."
         ),
         arguments=(_FORECAST_ASINS, _FORECAST_TARGET, _FORECAST_VIEW),
+        source=ForecastSource.CHRONOS,
     ),
     ToolContract(
         name="forecast_summarize_asin",
@@ -624,6 +653,7 @@ TOOL_CONTRACTS: tuple[ToolContract, ...] = (
             _FORECAST_TARGET,
             _FORECAST_VIEW,
         ),
+        source=ForecastSource.CHRONOS,
     ),
     ToolContract(
         name="forecast_compare_asins",
@@ -633,6 +663,63 @@ TOOL_CONTRACTS: tuple[ToolContract, ...] = (
             "history, each week marked observed, inferred-zero or unknown."
         ),
         arguments=(_FORECAST_ASINS, _FORECAST_TARGET, _FORECAST_VIEW),
+        source=ForecastSource.CHRONOS,
+    ),
+    ToolContract(
+        name="forecast_amazon_list_asins",
+        description=(
+            "Amazon's weekly demand forecast by exact ASIN: list the products in Amazon's "
+            "current forecast, top first by 13-week mean, with each product's stored mean, P70, "
+            "P80 and P90 unit totals over 4, 8 or 13 weeks, or find one product by its exact "
+            "ASIN. Returns at most one page; ask about any other product by its ASIN."
+        ),
+        arguments=(
+            Argument(
+                name="asin",
+                type=ArgumentType.STRING,
+                description="One exact ASIN, 10 letters or digits, to find that product only.",
+                required=False,
+            ),
+            _FORECAST_VIEW,
+        ),
+        source=ForecastSource.AMAZON,
+    ),
+    ToolContract(
+        name="forecast_amazon_query_asins",
+        description=(
+            "Amazon's weekly demand forecast by exact ASIN: the stored weekly mean, P70, P80 and "
+            "P90 units for one to five products, with each product's stored total."
+        ),
+        arguments=(_FORECAST_ASINS, _FORECAST_VIEW),
+        source=ForecastSource.AMAZON,
+    ),
+    ToolContract(
+        name="forecast_amazon_compare_asins",
+        description=(
+            "Amazon's weekly demand forecast by exact ASIN: two to five products' stored mean, "
+            "P70, P80 and P90 unit totals over 4, 8 or 13 weeks, side by side."
+        ),
+        arguments=(_FORECAST_ASINS, _FORECAST_VIEW),
+        source=ForecastSource.AMAZON,
+    ),
+    ToolContract(
+        name="forecast_sell_in_estimate",
+        description=(
+            "The stored 1P sell-in estimate for one to five products: Amazon's weekly forecast at "
+            "one band summed over the vendor lead time in whole weeks, minus Amazon's sellable "
+            "on-hand units and open purchase-order units, with each input and its stream, or "
+            "why it is withheld. An estimate, never what Amazon will order."
+        ),
+        arguments=(
+            _FORECAST_ASINS,
+            Argument(
+                name="band",
+                type=ArgumentType.STRING,
+                description="The forecast band to sum: p70, p80 or p90. Defaults to p80.",
+                required=False,
+            ),
+        ),
+        source=ForecastSource.AMAZON,
     ),
 )
 """Every tool this platform exposes, in the order a caller meets them.
@@ -677,10 +764,22 @@ def _definition(contract: ToolContract) -> dict[str, Any]:
         schema["properties"] = properties
     if contract.required:
         schema["required"] = list(contract.required)
+    suffix = "" if contract.source is None else SOURCE_SUFFIXES[contract.source]
     return {
         "name": contract.name,
-        "description": contract.description,
+        "description": contract.description + suffix,
         "inputSchema": schema,
+    }
+
+
+def source_gates() -> dict[str, list[str]]:
+    """Name the tools each deploy-time forecast switch removes: `chronos`, off by default."""
+    return {
+        "chronos": [
+            contract.name
+            for contract in TOOL_CONTRACTS
+            if contract.source is ForecastSource.CHRONOS
+        ]
     }
 
 

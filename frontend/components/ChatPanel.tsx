@@ -83,9 +83,13 @@ export function friendlyChatProgress(stage: ChatActivityEvent['stage']): string 
 export const TOOL_STEP_LABELS: Readonly<Record<string, string>> = {
   catalog_describe_metric: 'Looked up how a metric is defined',
   catalog_list_metrics: 'Listed the metrics this workspace defines',
+  forecast_amazon_compare_asins: "Compared Amazon's forecasts across products",
+  forecast_amazon_list_asins: "Listed the products in Amazon's forecast",
+  forecast_amazon_query_asins: "Read products' Amazon forecasts",
   forecast_compare_asins: 'Compared demand forecasts across products',
   forecast_list_asins: 'Listed the products in the demand forecast',
   forecast_query_asins: "Read products' demand forecasts",
+  forecast_sell_in_estimate: "Read a product's estimated purchase-order quantity",
   forecast_summarize_asin: "Read one product's forecast beside its recent weeks",
   measurement_campaign_spend_response: "Read a campaign's stored spend-response curve",
   measurement_compare_windows: 'Compared a metric across two windows',

@@ -203,6 +203,10 @@ DEEP_INPUT_REVISIONS: Final[tuple[tuple[str, str], ...]] = (
     # Data Kiosk forecast (ADR-165): the span contract gains AMAZON_FORECAST_PUBLISH; deep
     # inputs are unchanged. Deploys with 2026-12-09.1.
     ("2026-12-09.2", "25a7131f49908d4af9bec0d31eda7218e36a735ce9264020733b00c924464392"),
+    # Data Kiosk forecast (ADR-165): QualifierKind gains STREAM, ACCURACY_NOT_MEASURED, ESTIMATE
+    # and BAND_SUM, and the dictionary its served facts; deep inputs are unchanged. Deploys with
+    # 2026-12-09.1 and .2.
+    ("2026-12-09.3", "d62b40e64d6c53e291ad52956a24a5b9ef87722e6f6fb9a0f60a8ee5175a00d8"),
 )
 DEEP_INPUT_REVISION: Final[str] = DEEP_INPUT_REVISIONS[-1][0]
 """The revision every deep cache key carries (``#DEEPINPUT#<revision>``)."""

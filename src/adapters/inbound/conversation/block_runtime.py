@@ -71,10 +71,13 @@ from domain.conversation.managed import (
 )
 from domain.conversation.tool_custody import (
     AgentToolCustodyV1,
+    ForecastSource,
+    HarnessStepDispositionV1,
     HarnessToolStepV1,
     ToolCustodyDispositionV1,
     ValidatedToolResultV1,
     evaluation_grounding_sets,
+    forecast_source_of,
     validate_harness_trajectory,
 )
 from domain.evaluation.envelope import EvaluationEnvelope
@@ -108,6 +111,10 @@ _REASONS = {
     ),
     StreamRefusalReasonCodeV4.NO_ANSWER: (
         "I could not produce an answer to that. Please rephrase your question."
+    ),
+    StreamRefusalReasonCodeV4.FORECAST_SOURCE_MIXED: (
+        "I can answer from one forecast at a time: Amazon's forecast or the Adlytics model. Ask "
+        "about one of them."
     ),
 }
 
@@ -199,6 +206,9 @@ class _TurnProgress:
     record: ConversationAuditRecordV6 | None = None
     evaluation_refused: bool = False
     delivered: bool = False
+    sources: set[ForecastSource] = field(default_factory=set[ForecastSource])
+    source_conflict: bool = False
+    """Set the moment a succeeded step's forecast source differs from an earlier one's."""
 
     @property
     def text(self) -> str:
@@ -273,6 +283,10 @@ class ManagedConversationRuntime:
         try:
             for event in events:
                 public = _project(turn, event)
+                if turn.source_conflict:
+                    # ADR-165: one forecast source per answer. Nothing written after the second
+                    # source's result is relayed; text sent earlier stays on screen.
+                    break
                 if public is not None:
                     yield public
                     if isinstance(public, ConversationTextEventV4):
@@ -559,8 +573,17 @@ def _project(turn: _TurnProgress, event: ManagedHarnessEventV1) -> ConversationS
 
 
 def _observe_step(turn: _TurnProgress, event: ManagedHarnessToolStepV1) -> None:
-    """Keep the trajectory as each call completes, so a later failure still records it."""
+    """Keep the trajectory as each call completes, so a later failure still records it.
+
+    A succeeded call from a second demand forecast marks the turn's source conflict (ADR-165).
+    The check reads tool calls, never model text.
+    """
     turn.steps.append(event.step)
+    source = forecast_source_of(event.step.tool_name)
+    if source is not None and event.step.disposition is HarnessStepDispositionV1.SUCCEEDED:
+        if turn.sources - {source}:
+            turn.source_conflict = True
+        turn.sources.add(source)
     if event.result is not None:
         turn.results.append(event.result)
 
@@ -575,6 +598,12 @@ def _publication(turn: _TurnProgress) -> AuditPublicationOutcomeV2:
 
 def _ended(turn: _TurnProgress) -> _Terminal:
     """Classify a turn whose Harness stream closed without an error."""
+    if turn.source_conflict:
+        return _Terminal(
+            terminal_outcome=AuditTerminalOutcomeV2.GOVERNED_REFUSAL,
+            publication_outcome=AuditPublicationOutcomeV2.REFUSED,
+            reason_code=StreamRefusalReasonCodeV4.FORECAST_SOURCE_MIXED,
+        )
     if not turn.ended:
         return _Terminal(
             terminal_outcome=AuditTerminalOutcomeV2.DEPENDENCY_FAILURE,
