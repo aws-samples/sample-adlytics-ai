@@ -120,6 +120,13 @@ Generation 3 is the scheme's cap, so the deduplicated feed's reload at this span
 defect found after it lands needs a new `last_day` or a new key scheme, never a second landing at
 generation 3.
 
+**Data Kiosk deliveries** (added 2026-12-09, [ADR-165](../decisions/adr-165-default-the-demand-forecast-to-amazons-data-kiosk-forecast.md)). The product hierarchy, Amazon's forecast (`manufacturingView`) and the sourcing view are nested Data Kiosk lines: one per marketplace, with records in `metrics[]`.
+
+- Every case is declared in `shape.data_kiosk` of the synthetic catalog: which products are forecast, the four new products (`B0FIXTUR90`–`93`, with and without `forecasting`), the null lead time, the backorder, the product absent from sourcing, the band profile and the other store's line. `fixture_generation/data_kiosk.py` reads only that section and the declared sales.
+- Forecast and sourcing carry one query week and one `retrieved_at`, so landed together they share an observed day.
+- `shape.data_kiosk.retrieval_generation` adds seconds to every Data Kiosk `retrieved_at`, so new bytes land at fresh keys.
+- The distributor error document is a trap landed only by `land_fixtures --refusal-probe` with `--env dev`; it is never in `LANDABLE`.
+
 ## 2. Declared per-entity scenario shapes
 
 Every seeded entity carries a **declared scenario shape** in the governed synthetic entity

@@ -499,6 +499,48 @@ shape:
     generated/amc-new-to-brand-buyers-platform.csv: 2
     generated/amc-reach-frequency.csv: 2
   seal_generation: 2                   # 1: tail seal lost to the missing ReportBatchItemFailures (O-SEMANTIC-WRITE-ACK-001); 2: 600 s guard stopped before a 960 s redelivery (both 2026-10-06); the dimension seal's offset generation; a re-land after a diagnosed failure uses + 1
+  # Amazon's Data Kiosk forecast and sourcing deliveries (ADR-165, plan R7). Every case is
+  # declared here; data_kiosk.py reads this and the declared sales only. The query week is the
+  # last complete Sunday-to-Saturday week before fixture_span.last_day; forecast week 0 starts
+  # the next day. A scenario's weekly mean is that product's declared demand over the query week
+  # (units_demanded), unless it declares weekly_mean_units; week w's mean grows by
+  # weekly_growth_pct a week, and each band is the mean times its band_profile multiple, rounded
+  # half up. Stock and open POs are the declared weeks of that mean, unless a literal is declared.
+  # 28 products are forecast: a bounded dev roster, because one forecast delivery is one Stage-1
+  # unit (48 weeks x products records); the rest are manufactured but not forecast.
+  data_kiosk:
+    retrieval_generation: 1            # 2026-12-09: the nested hierarchy and the first Data Kiosk facts land at fresh keys
+    horizon_weeks: 48                  # weeks 0-47 [verified, vendor analytics dataset guide]
+    band_profile: {p70: "1.10", p80: "1.20", p90: "1.35"}
+    weekly_growth_pct: "0.50"
+    foreign_marketplace: {marketplace_id: A2EUQ1WTGCTBG2, asins: [B0FIXTUR01, B0FIXTUR42]}   # a CA line in each delivery, excluded at load
+    new_products:
+      - {asin: B0FIXTUR90, parent_asin: B0PARENT14, title: Northstar Home Product 90}
+      - {asin: B0FIXTUR91, parent_asin: B0PARENT14, title: Northstar Home Product 91}
+      - {asin: B0FIXTUR92, parent_asin: B0PARENT14, title: Northstar Home Product 92}
+      - {asin: B0FIXTUR93, parent_asin: B0PARENT14, title: Northstar Home Product 93}
+    scenarios:
+      regular:               {forecast: present, release_weeks_before: null, weekly_mean_units: null, lead_time_days: "10.5", sourcing: present, on_hand_weeks: "1.0", on_hand_units: null, open_po_weeks: "0.5", in_transit_weeks: "0.5"}
+      short_lead:            {forecast: present, release_weeks_before: null, weekly_mean_units: null, lead_time_days: "7.0", sourcing: present, on_hand_weeks: "0.5", on_hand_units: null, open_po_weeks: "0.25", in_transit_weeks: "0.5"}
+      long_lead:             {forecast: present, release_weeks_before: null, weekly_mean_units: null, lead_time_days: "21.2", sourcing: present, on_hand_weeks: "2.0", on_hand_units: null, open_po_weeks: "1.0", in_transit_weeks: "1.0"}
+      lead_time_null:        {forecast: present, release_weeks_before: null, weekly_mean_units: null, lead_time_days: null, sourcing: present, on_hand_weeks: "2.0", on_hand_units: null, open_po_weeks: "1.0", in_transit_weeks: "0.5"}
+      backorder:             {forecast: present, release_weeks_before: null, weekly_mean_units: null, lead_time_days: "7.0", sourcing: present, on_hand_weeks: "0.0", on_hand_units: -40, open_po_weeks: "1.0", in_transit_weeks: "0.0"}
+      not_sourced:           {forecast: present, release_weeks_before: null, weekly_mean_units: null, lead_time_days: null, sourcing: absent, on_hand_weeks: "0.0", on_hand_units: null, open_po_weeks: "0.0", in_transit_weeks: "0.0"}
+      not_forecast:          {forecast: empty, release_weeks_before: null, weekly_mean_units: null, lead_time_days: "10.5", sourcing: present, on_hand_weeks: "2.0", on_hand_units: null, open_po_weeks: "1.0", in_transit_weeks: "0.5"}
+      new_with_forecast:     {forecast: present, release_weeks_before: 3, weekly_mean_units: 12, lead_time_days: "14.0", sourcing: present, on_hand_weeks: "0.5", on_hand_units: null, open_po_weeks: "0.5", in_transit_weeks: "1.0"}
+      new_forecasting_empty: {forecast: empty, release_weeks_before: 2, weekly_mean_units: null, lead_time_days: null, sourcing: absent, on_hand_weeks: "0.0", on_hand_units: null, open_po_weeks: "0.0", in_transit_weeks: "0.0"}
+      new_forecasting_null:  {forecast: "null", release_weeks_before: 2, weekly_mean_units: null, lead_time_days: null, sourcing: absent, on_hand_weeks: "0.0", on_hand_units: null, open_po_weeks: "0.0", in_transit_weeks: "0.0"}
+    products:
+      regular: [B0FIXTUR00, B0FIXTUR01, B0FIXTUR02, B0FIXTUR04, B0FIXTUR05, B0FIXTUR06, B0FIXTUR08, B0FIXTUR09, B0FIXTUR10, B0FIXTUR12, B0FIXTUR13, B0FIXTUR14, B0FIXTUR15, B0FIXTUR16, B0FIXTUR17, B0FIXTUR18, B0FIXTUR19, B0FIXTUR20, B0FIXTUR21, B0FIXTUR22, B0FIXTUR23]
+      short_lead: [B0FIXTUR42]
+      long_lead: [B0FIXTUR03]
+      lead_time_null: [B0FIXTUR07]
+      backorder: [B0FIXTUR11]
+      not_sourced: [B0FIXTUR58]
+      not_forecast: [B0FIXTUR24, B0FIXTUR25, B0FIXTUR26, B0FIXTUR27, B0FIXTUR28, B0FIXTUR29, B0FIXTUR30, B0FIXTUR31, B0FIXTUR32, B0FIXTUR33, B0FIXTUR34, B0FIXTUR35, B0FIXTUR36, B0FIXTUR37, B0FIXTUR38, B0FIXTUR39, B0FIXTUR40, B0FIXTUR41, B0FIXTUR43, B0FIXTUR44, B0FIXTUR45, B0FIXTUR46, B0FIXTUR47, B0FIXTUR48, B0FIXTUR49, B0FIXTUR50, B0FIXTUR51, B0FIXTUR52, B0FIXTUR53, B0FIXTUR54, B0FIXTUR55, B0FIXTUR56, B0FIXTUR57, B0FIXTUR59]
+      new_with_forecast: [B0FIXTUR90, B0FIXTUR91]
+      new_forecasting_empty: [B0FIXTUR92]
+      new_forecasting_null: [B0FIXTUR93]
   # Demand forecast (approval K-4). Each product's `forecast_shape` reads these. Offsets are from
   # shape_anchor, except the unlanded day, which is from fixture_span.first_day so it never moves.
   # The generated Vendor fixtures start at vendor_history_start, before the AMC span, and have no

@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import pathlib
 from dataclasses import dataclass, replace
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_FLOOR, ROUND_HALF_EVEN, Decimal
 from enum import StrEnum
 from typing import Final, cast
@@ -67,6 +67,7 @@ __all__ = [
     "LANDABLE",
     "MAX_SEAL_DELIVERIES_PER_FIXTURE",
     "PROBE_SLOT_COUNT",
+    "REFUSAL_PROBE_FIXTURES",
     "DeliveryClass",
     "LandedDelivery",
     "PlanSelection",
@@ -349,6 +350,14 @@ def _watermark(fixture: str, period: tuple[date, date], normal: date) -> date:
     return normal if floor is None or floor <= normal else floor
 
 
+REFUSAL_PROBE_FIXTURES: tuple[str, ...] = ("traps/vendor-demand-forecast-distributor-error.jsonl",)
+"""Deliveries the load must refuse, landed only by a dev-only refusal probe, never in `LANDABLE`.
+
+The distributor's `manufacturingView` error document (ADR-165) is BLOCKED with
+`DATA_KIOSK_ERROR_DOCUMENT`, which counts in the BlockedPartitions alarm, so it is landed on its
+own, on purpose, and its refusal is the evidence."""
+
+
 LANDABLE: tuple[str, ...] = (
     # Enumerated, never globbed, and each entry carries its directory. Half the files in the trap
     # directory exist precisely to be *rejected*, and landing one would put a delivery in the
@@ -384,6 +393,11 @@ LANDABLE: tuple[str, ...] = (
     # SCD2 dimension rather than colliding.
     "traps/vendor-hierarchy-matching-control-total.jsonl",
     "generated/vendor-product-hierarchy.jsonl",
+    # Amazon's Data Kiosk sourcing and forecast views (ADR-165), after the hierarchy their
+    # products resolve against, sourcing first. Both carry one query week and one retrieved_at,
+    # so landed together they share an observed day and the sell-in estimate aligns.
+    "generated/vendor-sourcing-inventory.jsonl",
+    "generated/vendor-demand-forecast.jsonl",
     # Generated Vendor source documents now carry both sibling arrays. One landable delivery
     # per source dataset avoids a raw-prefix collision while both matching contracts consume it.
     "generated/vendor-sales-by-asin.json",
@@ -594,6 +608,16 @@ def _format_name(fixture: str) -> str:
     if extension == "json":
         return "json_dual_array"
     raise LandingError(f"{fixture}: no reader shape is known for a .{extension} object.")
+
+
+def plan_refusal_probe(root: pathlib.Path, fixture: str) -> tuple[LandedDelivery, ...]:
+    """Plan exactly one refusal-probe delivery; anything not in the probe roster is refused."""
+    if fixture not in REFUSAL_PROBE_FIXTURES:
+        raise LandingError(
+            f"{fixture} is not a refusal probe; the probes are {list(REFUSAL_PROBE_FIXTURES)}."
+        )
+    shape = load_synthetic_entity_catalog(root).shape
+    return tuple(_plan_fixture(_plan_context(root, shape), fixture))
 
 
 def plan_landings(
@@ -893,6 +917,8 @@ def _plan_fixture(context: _PlanContext, fixture: str) -> list[LandedDelivery]:
             )
         )
     ]
+    if fixture.startswith("generated/") and declaration.get("source_system") == DATA_KIOSK:
+        runs = [_data_kiosk_generation(run, context.shape) for run in runs]
     if fixture in CAMPAIGN_DIMENSION_FIXTURES and contract is not None:
         runs.extend(
             (run_name, run_text, run_declaration, None, DeliveryClass.SEAL)
@@ -902,6 +928,27 @@ def _plan_fixture(context: _PlanContext, fixture: str) -> list[LandedDelivery]:
         )
 
     return _landed(context, fixture, runs)
+
+
+DATA_KIOSK: Final = "vendor_data_kiosk"
+
+
+def _data_kiosk_generation(
+    run: tuple[str, str, dict[str, object], date | None, DeliveryClass], shape: CatalogShape
+) -> tuple[str, str, dict[str, object], date | None, DeliveryClass]:
+    """Move a generated Data Kiosk run up by its retrieval generation, in seconds (ADR-165).
+
+    The nested hierarchy and the first forecast and sourcing deliveries replace bytes landed
+    at the generation-0 keys, so they land at fresh keys one generation up; the shared replay
+    base of every generated declaration is unchanged.
+    """
+    name, text, declaration, day, delivery_class = run
+    seconds = shape.data_kiosk.retrieval_generation
+    if seconds == 0:
+        return run
+    base = datetime.fromisoformat(str(declaration["retrieved_at"]).replace("Z", "+00:00"))
+    moved = (base + timedelta(seconds=seconds)).astimezone(UTC).isoformat()
+    return name, text, {**declaration, "retrieved_at": moved}, day, delivery_class
 
 
 def _landed(

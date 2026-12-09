@@ -1,0 +1,15 @@
+{
+  "$comment": "GENERATED landing declaration. Provenance only \u2014 the manifest that reaches the raw zone is built from the bytes at landing time. See docs/concepts/provenance-chain.md section 2.5 and ADR-030.",
+  "source_system": "vendor_data_kiosk",
+  "source_dataset": "analytics_vendorAnalytics_2024_09_30.sourcingView",
+  "source_scope": {
+    "namespace": "vendor_data_kiosk.vendor_group",
+    "value": "fictional-fixture-vendor-group"
+  },
+  "marketplace": "ATVPDKIKX0DER",
+  "option_set": {},
+  "period_start": "2026-11-01",
+  "period_end": "2026-11-07",
+  "source_watermark": null,
+  "retrieved_at": "2026-11-12T00:00:00Z"
+}

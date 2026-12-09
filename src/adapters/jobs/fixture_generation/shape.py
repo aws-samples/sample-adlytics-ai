@@ -14,6 +14,8 @@ from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Final, Literal, cast
 
+from adapters.jobs.fixture_generation.data_kiosk_shape import DataKioskShape, load_data_kiosk_shape
+
 type RawMapping = dict[str, object]
 type UnrestatedReturns = Literal["first_report", "final"]
 
@@ -643,6 +645,8 @@ class CatalogShape:
     is generation 0 (dev-seeding §1): a corrected corpus at an unchanged span lands at fresh keys
     one generation up. `land_fixtures.bundle` refuses a key that is not an AMC feed."""
     forecast: ForecastShape
+    data_kiosk: DataKioskShape
+    """The Data Kiosk forecast and sourcing cases (ADR-165); `data_kiosk_shape` owns them."""
 
     def retrieval_generation(self, fixture: str) -> int:
         """Return `fixture`'s retrieval generation, 0 when the catalog lists none."""
@@ -794,6 +798,7 @@ _TOP_KEYS = frozenset(
         "events",
         "seal_generation",
         "retrieval_generations",
+        "data_kiosk",
         "forecast",
     }
 )
@@ -1243,6 +1248,7 @@ def load_catalog_shape(value: object, context: ShapeContext) -> CatalogShape:
         seal_generation=seal_generation,
         retrieval_generations=_retrieval_generations(raw["retrieval_generations"]),
         forecast=_forecast(raw["forecast"], (span, shape_anchor)),
+        data_kiosk=load_data_kiosk_shape(raw["data_kiosk"], frozenset(context.product_scenarios)),
     )
 
 

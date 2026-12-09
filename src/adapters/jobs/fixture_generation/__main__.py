@@ -41,6 +41,12 @@ from adapters.jobs.fixture_generation.conformance import (
     run_conformance,
 )
 from adapters.jobs.fixture_generation.daily import DAILY_BOUNDS, DailyInputs, build_daily
+from adapters.jobs.fixture_generation.data_kiosk import (
+    DATA_KIOSK_FACTS,
+    HIERARCHY_CONTRACT,
+    build_data_kiosk,
+    with_new_products,
+)
 from adapters.jobs.fixture_generation.deduplicated import (
     DEDUPLICATED_BOUND,
     DEDUPLICATED_CONTRACT,
@@ -268,7 +274,7 @@ def build_fixtures(root: pathlib.Path) -> tuple[Fixture, ...]:
                 ),
             )
             for contract in contracts
-            if not periodic(contract.contract_id)
+            if not periodic(contract.contract_id) and contract.contract_id not in DATA_KIOSK_FACTS
         ),
         reported_units_adjustments(entity_catalog.shape),
     )
@@ -280,6 +286,11 @@ def build_fixtures(root: pathlib.Path) -> tuple[Fixture, ...]:
 
     def laid_out(contract: DataContract) -> Fixture:  # noqa: PLR0911 -- one return per layout
         contract_id = contract.contract_id
+        if contract_id in DATA_KIOSK_FACTS:
+            # The Data Kiosk forecast and sourcing views, nested, from `shape.data_kiosk`.
+            return build_data_kiosk(contract, entity_catalog)
+        if contract_id == HIERARCHY_CONTRACT:
+            return with_new_products(by_id[contract_id], entity_catalog)
         if contract_id in AUDIENCE_CONTRACTS:
             return build_audience(
                 packs[contract_id],

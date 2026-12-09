@@ -41,6 +41,7 @@ from adapters.jobs.land_fixtures.bundle import (
     named_cadence_delivery,
     plan_landings,
     plan_probe_retrieval,
+    plan_refusal_probe,
     plan_with_backfill,
 )
 from adapters.jobs.land_fixtures.job import (
@@ -122,6 +123,8 @@ class _Arguments:
     reserved_probe_key: str | None = None
     """D7: the exact dry-planned probe key this invocation reserves or sends the twin for."""
     twin_only: bool = False
+    refusal_probe: str | None = None
+    """Land exactly one delivery the load must refuse (`REFUSAL_PROBE_FIXTURES`), dev only."""
     """D7: put nothing; verify the reserved key's one immutable version and send its twin."""
 
 
@@ -246,12 +249,20 @@ def _parse_args(argv: tuple[str, ...]) -> _Arguments:
         help="with --reserved-probe-key: verify the reserved key and send only its twin",
     )
     parser.add_argument(
+        "--refusal-probe",
+        type=_non_blank,
+        help="land exactly one refusal-probe fixture the load must refuse; --env dev only",
+    )
+    parser.add_argument(
         "--delivery",
         action="append",
         type=_non_blank,
         help="land exactly one named cadence delivery at its planned key",
     )
     parsed = parser.parse_args(argv)
+    if parsed.refusal_probe is not None and str(parsed.env) != "dev":
+        # Probes run only against an environment named dev holding synthetic data.
+        parser.error("--refusal-probe runs only with --env dev")
     if parsed.predecessor_execution_id is not None and parsed.dry_run:
         parser.error("--predecessor-execution-id cannot be used with --dry-run")
     probe = _probe_name(parser, parsed)
@@ -292,6 +303,7 @@ def _parse_args(argv: tuple[str, ...]) -> _Arguments:
             None if parsed.reserved_probe_key is None else str(parsed.reserved_probe_key)
         ),
         twin_only=bool(parsed.twin_only),
+        refusal_probe=None if parsed.refusal_probe is None else str(parsed.refusal_probe),
     )
 
 
@@ -632,6 +644,11 @@ def main(  # noqa: PLR0912, PLR0915
         except (LandingError, PermissionError) as error:
             raise SystemExit(f"probe retrieval refused: {error}") from None
         deliveries: tuple[LandedDelivery, ...] = (probe.probe,)
+    elif arguments.refusal_probe is not None:
+        try:
+            deliveries = plan_refusal_probe(ROOT, arguments.refusal_probe)
+        except LandingError as error:
+            raise SystemExit(f"refusal probe refused: {error}") from None
     elif arguments.delivery is not None:
         try:
             deliveries = (named_cadence_delivery(planned_all, arguments.delivery),)
