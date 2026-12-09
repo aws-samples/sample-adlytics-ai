@@ -235,8 +235,9 @@ class BandsOutV1(_Api):
 
 
 class TargetDetailV1(_Api):
-    """One target of one product."""
+    """One target of one product; every Chronos-2 target measures 1P sell-through (ADR-165)."""
 
+    stream: Literal["1p_sell_through"]
     chosen_model: ModelName | None
     withheld_reason: SkipReason | None
     currency_code: CurrencyCode | None
@@ -332,8 +333,9 @@ StatusFilter = Literal["shown"] | SkipReason
 
 
 class ListTargetV1(_Api):
-    """One target's stored list-row summary."""
+    """One target's stored list-row summary; it measures 1P sell-through (ADR-165)."""
 
+    stream: Literal["1p_sell_through"]
     chosen_model: ModelName | None
     withheld_reason: SkipReason | None
     currency_code: CurrencyCode | None
@@ -742,6 +744,7 @@ def _list_entry(entry: RosterEntryV1) -> ListEntryV1:
         title_truncated=entry.title_truncated,
         targets={
             target: ListTargetV1(
+                stream="1p_sell_through",
                 chosen_model=row.chosen_model,
                 withheld_reason=row.withheld_reason,
                 currency_code=row.currency_code,
@@ -893,6 +896,7 @@ def _target_detail(target: str, item: AsinItemView) -> TargetDetailV1:
     row = item.roster.targets[target]  # pyright: ignore[reportArgumentType]
     bands = candidate.chosen_forecast
     return TargetDetailV1(
+        stream="1p_sell_through",
         chosen_model=candidate.chosen_model,
         withheld_reason=candidate.withheld_reason,
         currency_code=row.currency_code,

@@ -14,9 +14,10 @@ the browser's `PI_DOMAIN_FALLBACK` (`frontend/components/PresentationV2RouteCont
 ABS-CAMP-2, ABS-RH-1 to ABS-RH-4 equal the `CAMPAIGN_ABSENCE_…` and `RETAIL_HEALTH_…` constants
 (`frontend/components/CampaignRouteAdapter.tsx`, `frontend/components/RetailHealthRouteAdapter.tsx`), ABS-OV-1 and ABS-OV-2 equal the Overview's
 `sourceIssueText` and `OVERVIEW_NO_SPEND_TREND` (`frontend/components/OverviewView.tsx`), ABS-SC-CH equals
-`CHANNEL_NEW_CUSTOMERS_ABSENT` (`frontend/components/ScorecardView.tsx`), the ABS-DF rows equal the Demand forecast's
+`CHANNEL_NEW_CUSTOMERS_ABSENT` (`frontend/components/ScorecardView.tsx`), ABS-DF-1 to ABS-DF-3 equal the Adlytics model's
 `noForecastYetText`, `DEMAND_FORECAST_…` and not-in-forecast constants (`frontend/components/DemandForecastView.tsx`,
-`frontend/components/DemandForecastAsinDetail.tsx`), and PAID-NEXT equals `PAID_FEATURE_NEXT_STEP`
+`frontend/components/DemandForecastAsinDetail.tsx`), ABS-DF-4 to ABS-DF-6 equal Amazon's forecast's `AMAZON_…` constants and
+`amazonNotInTitle` (`frontend/lib/amazon-forecast.ts`), and PAID-NEXT equals `PAID_FEATURE_NEXT_STEP`
 (`frontend/components/PageAbsence.tsx`),
 whose v1 contract carries no server text. Equality tests on both sides read this file. `{period_label}` is the served period's label. Each page LLD's
 "Designed states" table links its row here and restates no text.
@@ -201,6 +202,20 @@ page cannot be shown safely right now."). PI-DOMAIN's text is unchanged.
 - Surface: Demand forecast, list or product
 - Trigger: the read failed: a refusal such as `FORECAST_STORE_UNAVAILABLE`, a 500, or a body that didn't decode. It renders in the shared page error with Try again; no refusal code is shown.
 - Text: "The forecast can't be loaded right now. Try again in a minute. If it keeps failing, tell your administrator."
+### ABS-DF-4
+- Surface: Demand forecast, Amazon's forecast (the default source, ADR-165)
+- Trigger: the Amazon list is served as `no_generation`: no Amazon forecast generation has been published for this vendor, as for a distributor.
+- Title: "Demand forecast"
+- Text: "Amazon hasn't published a demand forecast for this vendor. Amazon forecasts only products a vendor manufactures."
+### ABS-DF-5
+- Surface: Demand forecast, Amazon's forecast, product view
+- Trigger: a product opened from a `?asin=` link is served as `not_in_forecast`; an ASIN typed in the search box answers on one line under it with the title's sentence instead. `{asin}` is the served ASIN.
+- Title: "{asin} isn't in Amazon's forecast"
+- Text: "Amazon's forecast doesn't cover this ASIN. Check the ASIN, or choose a product from the list."
+### ABS-DF-6
+- Surface: Demand forecast, Amazon's forecast, list or product
+- Trigger: the read failed: a refusal such as `FORECAST_STORE_UNAVAILABLE`, a 500, or a body that didn't decode. It renders in the shared page error with Try again; no refusal code is shown.
+- Text: "Amazon's forecast can't be loaded right now. Try again in a minute. If it keeps failing, tell your administrator."
 ## Why the wording
 
 Reach, Audiences and Retention are Amazon Marketing Cloud packs (each LLD's "Materializer"). A Reach

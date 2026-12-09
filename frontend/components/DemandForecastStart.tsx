@@ -73,7 +73,7 @@ export function SearchBox({ busy, describedBy, id, input, invalid, onChange, onS
 }
 
 /** The card's frame: the title and basis lines left, the search right, then the outcome line (B-08). */
-function StartCard({ basis, children, outcome, search }: {
+export function StartCard({ basis, children, outcome, search }: {
   readonly basis: ReactNode;
   readonly children: ReactNode;
   readonly outcome: ReactNode;

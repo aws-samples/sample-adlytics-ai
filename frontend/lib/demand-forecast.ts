@@ -62,6 +62,8 @@ export interface Horizon {
   readonly views: readonly number[]; readonly default_view_weeks: number;
 }
 export interface ListTarget {
+  /** Every Chronos-2 target measures 1P sell-through (ADR-165). */
+  readonly stream: '1p_sell_through';
   readonly chosen_model: ModelName | null; readonly withheld_reason: SkipReason | null;
   readonly currency_code: string | null; readonly p50_totals: Readonly<Record<ViewKey, Figure | null>>;
 }
@@ -203,9 +205,10 @@ function horizon(value: unknown): Horizon {
   if (!parsed.views.includes(parsed.default_view_weeks)) fail('horizon.default_view_weeks');
   return parsed;
 }
-const LIST_TARGET_KEYS = ['chosen_model', 'currency_code', 'p50_totals', 'withheld_reason'] as const;
+const LIST_TARGET_KEYS = ['chosen_model', 'currency_code', 'p50_totals', 'stream', 'withheld_reason'] as const;
 function listTarget(raw: Json, target: Target, where: string): ListTarget {
   return {
+    stream: oneOf(raw.stream, ['1p_sell_through'] as const, `${where}.stream`),
     chosen_model: nullable(raw.chosen_model, (inner) => oneOf(inner, modelNames, `${where}.chosen_model`)),
     withheld_reason: nullable(raw.withheld_reason, (inner) => oneOf(inner, skipReasons, `${where}.withheld_reason`)),
     currency_code: nullable(raw.currency_code, (inner) => text(inner, `${where}.currency_code`, /^[A-Z]{3}$/)),
@@ -380,7 +383,8 @@ export function parseDemandForecastRefusal(value: unknown): DemandForecastRefusa
 
 const REFUSAL_STATUSES = new Set([400, 403, 404, 500, 503]);
 
-async function fetchDecoded<T>(path: string, parse: (value: unknown) => T, signal?: AbortSignal): Promise<FetchResult<T>> {
+/** One GET decoded to a typed result; the Amazon forecast routes share it (ADR-165). */
+export async function fetchDecoded<T>(path: string, parse: (value: unknown) => T, signal?: AbortSignal): Promise<FetchResult<T>> {
   const response = await callApi(path, 'GET', undefined, signal);
   let body: unknown;
   try {

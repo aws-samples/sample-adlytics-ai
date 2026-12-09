@@ -1,0 +1,356 @@
+{
+  "schema_version": 1,
+  "source": "amazon_data_kiosk",
+  "generation": {
+    "generation_id": "20261207-0123456789abcdef",
+    "published_at": "2026-12-08T14:00:00Z",
+    "forecast_snapshot": {
+      "marketplace_key": "fictional-marketplace",
+      "query_period_start": "2026-11-29",
+      "query_period_end": "2026-12-05",
+      "observed_day": "2026-12-07"
+    },
+    "sourcing_snapshot": {
+      "marketplace_key": "fictional-marketplace",
+      "query_period_start": "2026-11-29",
+      "query_period_end": "2026-12-05",
+      "observed_day": "2026-12-07"
+    },
+    "aligned": true
+  },
+  "freshness": {
+    "state": "fresh",
+    "age_days": 2,
+    "stale_after_days": 16,
+    "causes": []
+  },
+  "accuracy": "not_yet_measured",
+  "chronos_available": false,
+  "outcome": "complete",
+  "page": 1,
+  "page_count": 1,
+  "product_count": 4,
+  "withheld_count": 0,
+  "views": [
+    4,
+    8,
+    13
+  ],
+  "default_view_weeks": 13,
+  "sell_in_bands": [
+    "p70",
+    "p80",
+    "p90"
+  ],
+  "default_band": "p80",
+  "rows": [
+    {
+      "rank": 1,
+      "asin": "B0FIXTUR01",
+      "title": "Northstar Home Product 1",
+      "release_date": null,
+      "totals": [
+        {
+          "window_weeks": 4,
+          "mean": {
+            "value": "80",
+            "display": "80",
+            "stream": "1p_sell_through"
+          },
+          "p70": {
+            "value": "84",
+            "display": "84",
+            "stream": "1p_sell_through"
+          },
+          "p80": {
+            "value": "88",
+            "display": "88",
+            "stream": "1p_sell_through"
+          },
+          "p90": {
+            "value": "96",
+            "display": "96",
+            "stream": "1p_sell_through"
+          }
+        },
+        {
+          "window_weeks": 8,
+          "mean": {
+            "value": "160",
+            "display": "160",
+            "stream": "1p_sell_through"
+          },
+          "p70": {
+            "value": "168",
+            "display": "168",
+            "stream": "1p_sell_through"
+          },
+          "p80": {
+            "value": "176",
+            "display": "176",
+            "stream": "1p_sell_through"
+          },
+          "p90": {
+            "value": "192",
+            "display": "192",
+            "stream": "1p_sell_through"
+          }
+        },
+        {
+          "window_weeks": 13,
+          "mean": {
+            "value": "260",
+            "display": "260",
+            "stream": "1p_sell_through"
+          },
+          "p70": {
+            "value": "273",
+            "display": "273",
+            "stream": "1p_sell_through"
+          },
+          "p80": {
+            "value": "286",
+            "display": "286",
+            "stream": "1p_sell_through"
+          },
+          "p90": {
+            "value": "312",
+            "display": "312",
+            "stream": "1p_sell_through"
+          }
+        }
+      ]
+    },
+    {
+      "rank": 2,
+      "asin": "B0FIXTUR07",
+      "title": null,
+      "release_date": null,
+      "totals": [
+        {
+          "window_weeks": 4,
+          "mean": {
+            "value": "36",
+            "display": "36",
+            "stream": "1p_sell_through"
+          },
+          "p70": {
+            "value": "40",
+            "display": "40",
+            "stream": "1p_sell_through"
+          },
+          "p80": {
+            "value": "44",
+            "display": "44",
+            "stream": "1p_sell_through"
+          },
+          "p90": {
+            "value": "52",
+            "display": "52",
+            "stream": "1p_sell_through"
+          }
+        },
+        {
+          "window_weeks": 8,
+          "mean": {
+            "value": "72",
+            "display": "72",
+            "stream": "1p_sell_through"
+          },
+          "p70": {
+            "value": "80",
+            "display": "80",
+            "stream": "1p_sell_through"
+          },
+          "p80": {
+            "value": "88",
+            "display": "88",
+            "stream": "1p_sell_through"
+          },
+          "p90": {
+            "value": "104",
+            "display": "104",
+            "stream": "1p_sell_through"
+          }
+        },
+        {
+          "window_weeks": 13,
+          "mean": {
+            "value": "117",
+            "display": "117",
+            "stream": "1p_sell_through"
+          },
+          "p70": {
+            "value": "130",
+            "display": "130",
+            "stream": "1p_sell_through"
+          },
+          "p80": {
+            "value": "143",
+            "display": "143",
+            "stream": "1p_sell_through"
+          },
+          "p90": {
+            "value": "169",
+            "display": "169",
+            "stream": "1p_sell_through"
+          }
+        }
+      ]
+    },
+    {
+      "rank": 3,
+      "asin": "B0FIXTUR11",
+      "title": null,
+      "release_date": null,
+      "totals": [
+        {
+          "window_weeks": 4,
+          "mean": {
+            "value": "20",
+            "display": "20",
+            "stream": "1p_sell_through"
+          },
+          "p70": {
+            "value": "24",
+            "display": "24",
+            "stream": "1p_sell_through"
+          },
+          "p80": {
+            "value": "28",
+            "display": "28",
+            "stream": "1p_sell_through"
+          },
+          "p90": {
+            "value": "36",
+            "display": "36",
+            "stream": "1p_sell_through"
+          }
+        },
+        {
+          "window_weeks": 8,
+          "mean": {
+            "value": "40",
+            "display": "40",
+            "stream": "1p_sell_through"
+          },
+          "p70": {
+            "value": "48",
+            "display": "48",
+            "stream": "1p_sell_through"
+          },
+          "p80": {
+            "value": "56",
+            "display": "56",
+            "stream": "1p_sell_through"
+          },
+          "p90": {
+            "value": "72",
+            "display": "72",
+            "stream": "1p_sell_through"
+          }
+        },
+        {
+          "window_weeks": 13,
+          "mean": {
+            "value": "65",
+            "display": "65",
+            "stream": "1p_sell_through"
+          },
+          "p70": {
+            "value": "78",
+            "display": "78",
+            "stream": "1p_sell_through"
+          },
+          "p80": {
+            "value": "91",
+            "display": "91",
+            "stream": "1p_sell_through"
+          },
+          "p90": {
+            "value": "117",
+            "display": "117",
+            "stream": "1p_sell_through"
+          }
+        }
+      ]
+    },
+    {
+      "rank": 4,
+      "asin": "B0FIXTUR58",
+      "title": null,
+      "release_date": null,
+      "totals": [
+        {
+          "window_weeks": 4,
+          "mean": {
+            "value": "12",
+            "display": "12",
+            "stream": "1p_sell_through"
+          },
+          "p70": {
+            "value": "16",
+            "display": "16",
+            "stream": "1p_sell_through"
+          },
+          "p80": {
+            "value": "20",
+            "display": "20",
+            "stream": "1p_sell_through"
+          },
+          "p90": {
+            "value": "28",
+            "display": "28",
+            "stream": "1p_sell_through"
+          }
+        },
+        {
+          "window_weeks": 8,
+          "mean": {
+            "value": "24",
+            "display": "24",
+            "stream": "1p_sell_through"
+          },
+          "p70": {
+            "value": "32",
+            "display": "32",
+            "stream": "1p_sell_through"
+          },
+          "p80": {
+            "value": "40",
+            "display": "40",
+            "stream": "1p_sell_through"
+          },
+          "p90": {
+            "value": "56",
+            "display": "56",
+            "stream": "1p_sell_through"
+          }
+        },
+        {
+          "window_weeks": 13,
+          "mean": {
+            "value": "39",
+            "display": "39",
+            "stream": "1p_sell_through"
+          },
+          "p70": {
+            "value": "52",
+            "display": "52",
+            "stream": "1p_sell_through"
+          },
+          "p80": {
+            "value": "65",
+            "display": "65",
+            "stream": "1p_sell_through"
+          },
+          "p90": {
+            "value": "91",
+            "display": "91",
+            "stream": "1p_sell_through"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -455,7 +455,7 @@
         },
         "TargetDetailV1": {
           "additionalProperties": false,
-          "description": "One target of one product.",
+          "description": "One target of one product; every Chronos-2 target measures 1P sell-through (ADR-165).",
           "properties": {
             "accuracy": {
               "anyOf": [
@@ -520,6 +520,11 @@
               "title": "P50 Totals",
               "type": "object"
             },
+            "stream": {
+              "const": "1p_sell_through",
+              "title": "Stream",
+              "type": "string"
+            },
             "withheld_reason": {
               "anyOf": [
                 {
@@ -532,6 +537,7 @@
             }
           },
           "required": [
+            "stream",
             "chosen_model",
             "withheld_reason",
             "currency_code",
@@ -940,7 +946,7 @@
         },
         "ListTargetV1": {
           "additionalProperties": false,
-          "description": "One target's stored list-row summary.",
+          "description": "One target's stored list-row summary; it measures 1P sell-through (ADR-165).",
           "properties": {
             "chosen_model": {
               "anyOf": [
@@ -985,6 +991,11 @@
               "title": "P50 Totals",
               "type": "object"
             },
+            "stream": {
+              "const": "1p_sell_through",
+              "title": "Stream",
+              "type": "string"
+            },
             "withheld_reason": {
               "anyOf": [
                 {
@@ -997,6 +1008,7 @@
             }
           },
           "required": [
+            "stream",
             "chosen_model",
             "withheld_reason",
             "currency_code",

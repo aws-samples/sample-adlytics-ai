@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "source": "amazon_data_kiosk",
+  "generation": {
+    "generation_id": "20261207-0123456789abcdef",
+    "published_at": "2026-12-08T14:00:00Z",
+    "forecast_snapshot": {
+      "marketplace_key": "fictional-marketplace",
+      "query_period_start": "2026-11-29",
+      "query_period_end": "2026-12-05",
+      "observed_day": "2026-12-07"
+    },
+    "sourcing_snapshot": {
+      "marketplace_key": "fictional-marketplace",
+      "query_period_start": "2026-11-29",
+      "query_period_end": "2026-12-05",
+      "observed_day": "2026-12-07"
+    },
+    "aligned": true
+  },
+  "freshness": {
+    "state": "fresh",
+    "age_days": 2,
+    "stale_after_days": 16,
+    "causes": []
+  },
+  "accuracy": "not_yet_measured",
+  "chronos_available": false,
+  "outcome": "not_in_forecast",
+  "asin": "B0FIXTUR92",
+  "product": null,
+  "withheld_reason": null,
+  "views": [
+    4,
+    8,
+    13
+  ],
+  "default_view_weeks": 13,
+  "sell_in_bands": [
+    "p70",
+    "p80",
+    "p90"
+  ],
+  "default_band": "p80"
+}

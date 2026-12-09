@@ -1612,6 +1612,19 @@ textarea.prompt-text:focus-visible { outline: 2px solid var(--ai); outline-offse
 .demand-forecast { container: demand-forecast / inline-size; }
 /* The list and product views. */
 .demand-forecast .df-line { display: block; }
+/* Amazon's forecast (ADR-165): the source switch, stream chips and the sell-in panel. */
+.demand-forecast .df-sources { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 12px; }
+.demand-forecast .df-sources-label { font-size: var(--size-body-sm); color: var(--df-muted); }
+.demand-forecast .df-stream { display: inline-flex; align-items: center; gap: 2px; vertical-align: middle; }
+.demand-forecast .df-sellin { margin-top: 16px; }
+.demand-forecast .df-sellin-control { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.demand-forecast .df-sellin-figure { margin: 12px 0 4px; font-size: var(--size-body); }
+.demand-forecast .df-h3 { margin: 16px 0 0; font-size: var(--size-body-sm); }
+.demand-forecast .df-inputs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 8px 0 0; }
+.demand-forecast .df-inputs > div { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: center; }
+.demand-forecast .df-inputs dt { font-weight: 600; }
+.demand-forecast .df-inputs dd { margin: 0; }
+.demand-forecast .df-streams { margin: 8px 0 0; }
 .demand-forecast .df-fresh { display: inline-flex; align-items: center; gap: 2px; }
 .demand-forecast .df-weeks { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .demand-forecast .answer-sentence { margin: 16px 0 0; overflow-wrap: anywhere; }

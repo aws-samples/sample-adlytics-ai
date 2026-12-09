@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT-0
 'use client';
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react';
 import { formatCanonicalDecimal, formatCount, formatCurrency, formatIsoDate, formatIsoInstantShort } from '@/lib/exact-format';
 import {
   asinErrorText,
@@ -48,6 +48,7 @@ import {
   type Target,
   type ViewKey,
 } from '@/lib/demand-forecast';
+import { StreamChip } from './AmazonForecastProduct';
 import { useOpenEntity } from './AppShell';
 import { AnswerSentence } from './AnswerSentence';
 import { seedAssistantQuestion } from './ChatPanel';
@@ -186,7 +187,8 @@ function useHydrated(): boolean {
   return useSyncExternalStore(subscribeNever, () => true, () => false);
 }
 
-export function DemandForecastView() {
+/** `sourceControl` is the page's forecast source switch (ADR-165), shown above the view when served. */
+export function DemandForecastView({ sourceControl = null }: { readonly sourceControl?: ReactNode } = {}) {
   // The URL is read once, on the client's first render; nothing it names renders until hydrated.
   const [boot] = useState<Boot | null>(() => (typeof window === 'undefined' ? null : bootRoute()));
   const hydrated = useHydrated();
@@ -576,7 +578,7 @@ export function DemandForecastView() {
       <ListMethod list={startComplete}/>
     </>;
   }
-  return <div className="page demand-forecast">{body}</div>;
+  return <div className="page demand-forecast">{sourceControl}{body}</div>;
 }
 
 /** The scope card and, when the list is out of date, its banner (S1, S6). */
@@ -599,6 +601,7 @@ function ScopeBlock({ list, onRetryStatus, onViewWeeks, status, viewWeeks }: {
       </>}
       windowText={weekWindowText(horizon, viewWeeks)}
     />
+    {list.entries[0] === undefined ? null : <p className="df-streams"><StreamChip stream={list.entries[0].targets[list.status_target].stream}/></p>}
     {list.freshness.state === 'stale' ? <StaleBanner freshness={list.freshness} provenance={provenance} status={readyStatus(status)}/> : null}
   </>;
 }

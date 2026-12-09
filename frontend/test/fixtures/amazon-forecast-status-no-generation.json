@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "source": "amazon_data_kiosk",
+  "generation": null,
+  "freshness": {
+    "state": "unavailable",
+    "age_days": null,
+    "stale_after_days": 16,
+    "causes": []
+  },
+  "accuracy": "not_yet_measured",
+  "chronos_available": false,
+  "outcome": "no_generation",
+  "last_attempt": {
+    "outcome": "no_forecast_input",
+    "at": "2026-12-08T14:00:00Z",
+    "code": null
+  },
+  "next_check_at": "2026-12-09T14:00:00Z"
+}

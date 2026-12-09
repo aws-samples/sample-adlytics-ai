@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "source": "amazon_data_kiosk",
+  "generation": {
+    "generation_id": "20261207-0123456789abcdef",
+    "published_at": "2026-12-08T14:00:00Z",
+    "forecast_snapshot": {
+      "marketplace_key": "fictional-marketplace",
+      "query_period_start": "2026-11-29",
+      "query_period_end": "2026-12-05",
+      "observed_day": "2026-12-07"
+    },
+    "sourcing_snapshot": {
+      "marketplace_key": "fictional-marketplace",
+      "query_period_start": "2026-11-29",
+      "query_period_end": "2026-12-05",
+      "observed_day": "2026-12-07"
+    },
+    "aligned": true
+  },
+  "freshness": {
+    "state": "fresh",
+    "age_days": 2,
+    "stale_after_days": 16,
+    "causes": []
+  },
+  "accuracy": "not_yet_measured",
+  "chronos_available": false,
+  "outcome": "published",
+  "last_attempt": {
+    "outcome": "published",
+    "at": "2026-12-08T14:00:00Z",
+    "code": null
+  },
+  "next_check_at": "2026-12-09T14:00:00Z"
+}
