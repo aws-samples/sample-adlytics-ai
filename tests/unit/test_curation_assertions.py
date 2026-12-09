@@ -169,6 +169,20 @@ class TestNonAdditiveSuppression:
         assert outcome.quarantines
         assert "invalid rows_suppressed" in outcome.violations[0].detail
 
+    @pytest.mark.parametrize("contract_id", ["vendor-demand-forecast", "vendor-sourcing-inventory"])
+    def test_a_source_that_never_suppresses_passes_without_the_column(
+        self, contract_id: str
+    ) -> None:
+        # Data Kiosk declares no suppression columns, so its rows carry no rows_suppressed; the
+        # check used to read every row as unknown and block every forecast and sourcing delivery.
+        contract = _CONTRACTS[contract_id]
+        assert contract.suppression is None
+        assert any(field.non_additive for field in contract.fields)
+        outcome = check_non_additive_suppression(
+            NonAdditiveSuppressionRequest(contract, ({"amazon_asin": "B0FIXTUR01"},))
+        )
+        assert not outcome.quarantines
+
 
 class TestCurrencyAgreement:
     """One `currency_code` per fact (ADR-021), so the narrowing must be checked not assumed."""
