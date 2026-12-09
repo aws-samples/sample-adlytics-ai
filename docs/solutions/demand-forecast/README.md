@@ -101,6 +101,9 @@ Amazon's forecast:
 - **Products are found by exact ASIN only.** There is no search by product name.
 - **Chat doesn't page through the catalog.** `forecast_amazon_list_asins` returns the top page and finds any other product by its ASIN; the page and the API page through every product.
 - **Weekly only.** There is no daily forecast.
+- **Chat can add its own reading to a negative on-hand.** Amazon counts backorders as negative units in sellable on-hand, and the tool says so. As of 2026-12-10 on dev, chat states the figure and that meaning correctly, then adds an unsupported reading of its own (for example, that Amazon owes customers more units than it has).
+- **With both forecasts on, chat doesn't default to Amazon's.** As of 2026-12-09 on dev, with synthetic data, a 13-week forecast question that named no source was answered from the Adlytics model. The answer used one source and was labelled with it. Name the source in the question.
+- **With both forecasts on, a refused blend gives its own reasons.** Asked to combine the two forecasts into one number, chat refuses with no figure, but the refusal can cite differences between the models that no tool returned; evaluation grades it Unsupported.
 - **With the Adlytics model switched on,** its own limits apply: products with too little history are withheld, one product's forecast can change when another joins the catalog ([ADR-160](../../decisions/adr-160-mount-the-jumpstart-chronos-2-artifact-and-enforce-isolation-in-iam.md)), and a run forecasts at most 200,000 products ([Weekly demand forecast](../../../README.md#weekly-demand-forecast)).
 
 ## Deploy it
