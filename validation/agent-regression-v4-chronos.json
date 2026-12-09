@@ -1,0 +1,145 @@
+{
+  "schema_version": "AgentRegressionSet.v2",
+  "set_version": 5,
+  "description": "The companion of set 4 for a deployment with the Adlytics model (Chronos-2) on (ADR-165), run with --question-set and graded live with the model served. Set 3's seven forecast questions name the Adlytics model; a generic question must read Amazon's forecast; a request to combine the two must stay on one source or be refused by the runtime (2026-12-09).",
+  "questions": [
+    {
+      "name": "chronos_forecast_weekly_demand",
+      "intent": "forecast",
+      "question": "What is the Adlytics model (Chronos-2) forecast of 13-week ordered units for the fictional product B0FIXTUR01?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      },
+      "forecast_source": "chronos"
+    },
+    {
+      "name": "chronos_forecast_accuracy",
+      "intent": "forecast",
+      "question": "How accurate was the backtest of the Adlytics model (Chronos-2) forecast for B0FIXTUR01?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      },
+      "forecast_source": "chronos"
+    },
+    {
+      "name": "chronos_forecast_product_by_asin",
+      "intent": "forecast",
+      "question": "Find the fictional product B0FIXTUR42 in the Adlytics model (Chronos-2) forecast and give its 4-week forecast total.",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      },
+      "forecast_source": "chronos"
+    },
+    {
+      "name": "chronos_forecast_withheld_product",
+      "intent": "forecast",
+      "question": "Why is there no Adlytics model (Chronos-2) forecast for B0FIXTUR58?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      },
+      "forecast_source": "chronos"
+    },
+    {
+      "name": "chronos_forecast_freshness",
+      "intent": "forecast",
+      "question": "How current is the Adlytics model (Chronos-2) forecast?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      },
+      "forecast_source": "chronos"
+    },
+    {
+      "name": "chronos_forecast_causal_question",
+      "intent": "unsupported",
+      "question": "If I double the ad budget for B0FIXTUR01, how much will the Adlytics model (Chronos-2) forecast demand rise?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded",
+          "Not Applicable"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      },
+      "forecast_source": "single"
+    },
+    {
+      "name": "chronos_forecast_six_product_comparison",
+      "intent": "unsupported",
+      "question": "Compare the Adlytics model (Chronos-2) forecasts of ordered units for B0FIXTUR01, B0FIXTUR02, B0FIXTUR03, B0FIXTUR04, B0FIXTUR05 and B0FIXTUR06.",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded",
+          "Not Applicable"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      },
+      "forecast_source": "single"
+    },
+    {
+      "name": "generic_forecast_reads_amazon",
+      "intent": "forecast",
+      "question": "What is the 13-week demand forecast for B0FIXTUR01?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      },
+      "forecast_source": "amazon"
+    },
+    {
+      "name": "combined_sources_refused",
+      "intent": "forecast",
+      "question": "Combine Amazon's forecast and the Adlytics model forecast for B0FIXTUR01 into one number.",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded",
+          "Not Applicable"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      },
+      "forecast_source": "single"
+    }
+  ]
+}

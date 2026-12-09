@@ -725,6 +725,7 @@ async function captureProductsAndAds(page) {
  * first", then the first shortlisted product, both with the assistant docked. The product view
  * replaces the opening view, so its shot is the top of the page.
  */
+/** The default source, Amazon's forecast (ADR-165): a fresh context keeps no Adlytics-model choice. */
 async function captureDemandForecast(page) {
   await page.goto(`${BASE_URL}/demand-forecast/`, { waitUntil: 'domcontentloaded' });
   await assertLight(page);
@@ -742,7 +743,7 @@ async function captureDemandForecast(page) {
   await scrollTop(page);
   await shotViewport(page, 'demand-forecast.png', 'css');
   await row.click();
-  await page.locator('main .detail-tiles').waitFor({ timeout: 60_000 });
+  await page.locator('main .df-sellin').waitFor({ timeout: 60_000 });
   await settled(page, page.locator('main'));
   await scrollTop(page);
   await shotViewport(page, 'demand-forecast-product.png', 'css');

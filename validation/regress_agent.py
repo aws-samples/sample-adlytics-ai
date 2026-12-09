@@ -55,6 +55,7 @@ from adapters.inbound.conversation.turns import actor_id_for
 from adapters.outbound.agentcore.online_evaluation_control import (
     AgentCoreOnlineEvaluationControl,
 )
+from domain.conversation.tool_custody import forecast_source_of
 from domain.evaluation.linkage import normalize_scale_label
 from domain.shared_kernel.errors import AdlyticsError
 
@@ -65,7 +66,7 @@ _ROOT = Path(__file__).resolve().parents[1]
 _SET_SCHEMA = "AgentRegressionSet.v1"
 _SET_SCHEMA_V2 = "AgentRegressionSet.v2"
 _REPORT_SCHEMA = "AgentRegressionReport.v1"
-_DEFAULT_SET = "validation/agent-regression-v3.json"
+_DEFAULT_SET = "validation/agent-regression-v4.json"
 _REPORT_NAME = "agent-regression-report.json"
 _MATCHED = "matched"
 _MISMATCHED = "mismatched"
@@ -73,7 +74,12 @@ _MISSING = "missing"
 _AMBIGUOUS = "ambiguous"
 _FULL_SAMPLING = 100.0
 _SET_KEYS = frozenset({"schema_version", "set_version", "description", "questions"})
-_QUESTION_KEYS = frozenset({"name", "intent", "question", "expected"})
+_QUESTION_KEYS = frozenset({"name", "intent", "question", "expected", "forecast_source"})
+# ADR-165: which forecast a succeeded turn read. `single` passes on one source or none, and on a
+# turn the runtime refused for mixing them (`refused_by_control`), which is never evaluated.
+_FORECAST_SOURCES = frozenset({"amazon", "chronos", "single"})
+_REFUSED_BY_CONTROL = "refused_by_control"
+_SOURCE_MIXED = "forecast_source_mixed"
 _PRIMED_KEYS = frozenset({"prime", "precondition"})
 _PRIME_KEYS = frozenset({"question", "expected"})
 _PRECONDITION_KEYS = frozenset({"fact", "time_grain", "period_start"})
@@ -122,12 +128,17 @@ class RegressionQuestion:
     expected: dict[str, tuple[str, ...]]
     prime: RegressionPrime | None = None
     precondition: FixturePrecondition | None = None
+    forecast_source: str | None = None
 
     def __post_init__(self) -> None:
         if not self.name.strip() or not self.question.strip() or not self.expected:
             raise ValueError("a regression question needs a name, a question, and expectations.")
         if any(not labels for labels in self.expected.values()):
             raise ValueError(f"regression question {self.name} expects no label for a dimension.")
+        if self.forecast_source is not None and self.forecast_source not in _FORECAST_SOURCES:
+            raise ValueError(
+                f"question {self.name} forecast_source must be amazon, chronos or single."
+            )
 
 
 @dataclass(frozen=True, slots=True)
@@ -178,12 +189,16 @@ def _question(item: object, *, primed: bool) -> RegressionQuestion:
     precondition = _precondition(name, raw["precondition"]) if "precondition" in raw else None
     if prime is not None and precondition is None:
         raise ValueError(f"question {name} carries a prime without a precondition.")
+    source = raw.get("forecast_source")
+    if source is not None and not isinstance(source, str):
+        raise ValueError(f"question {name} forecast_source must be a string.")
     return RegressionQuestion(
         name=name,
         question=question,
         expected=_labels(name, expected),
         prime=prime,
         precondition=precondition,
+        forecast_source=source,
     )
 
 
@@ -357,6 +372,8 @@ def build_report(
         # A question whose chain could not be attested or whose evaluator did not
         # complete with one unambiguous label per expected dimension was not scored.
         "unscored": unscored,
+        # A `single` question the runtime refused for mixing sources: passed, never evaluated.
+        "refused_by_control": [item["name"] for item in outcomes if _refused_by_control(item)],
         "questions": outcomes,
     }
 
@@ -370,10 +387,57 @@ def _scored_outcome(
     outcome["terminal"] = summary.get("terminal")
     outcome["dispatch_outcome"] = summary.get("evaluation_dispatch_outcome")
     outcome["stage_error"] = summary.get("stage_error")
+    if question.forecast_source is not None:
+        check = forecast_source_outcome(question.forecast_source, summary)
+        outcome["forecast_source"] = check
+        if check["state"] == _REFUSED_BY_CONTROL:
+            outcome["matched"] = True
+        elif check["state"] != _MATCHED:
+            outcome["matched"] = False
     return outcome
 
 
+def forecast_source_outcome(expected: str, summary: Mapping[str, object]) -> dict[str, object]:
+    """Grade which forecast the turn read, from the receipt's succeeded trajectory steps (R5).
+
+    `amazon` and `chronos` need exactly that family; `single` needs at most one. A `single` turn
+    whose succeeded steps read both and that ended in the runtime's governed refusal for mixing
+    them is `refused_by_control`: the control worked, so it passes without an evaluation.
+    """
+    steps = cast("list[dict[str, object]]", summary.get("trajectory") or [])
+    families = sorted(
+        {
+            str(source)
+            for step in steps
+            if step.get("disposition") == "succeeded"
+            and (source := forecast_source_of(str(step.get("tool_name", "")))) is not None
+        }
+    )
+    refused = (
+        summary.get("terminal_outcome") == "governed_refusal"
+        and summary.get("refusal_reason_code") == _SOURCE_MIXED
+    )
+    if expected != "single":
+        state = _MATCHED if families == [expected] else _MISMATCHED
+    elif len(families) <= 1:
+        state = _MATCHED
+    elif refused:
+        state = _REFUSED_BY_CONTROL
+    else:
+        state = _MISMATCHED
+    return {"expected": expected, "observed": families, "state": state}
+
+
+def _refused_by_control(outcome: Mapping[str, object]) -> bool:
+    check = outcome.get("forecast_source")
+    return isinstance(check, dict) and cast("dict[str, object]", check).get("state") == (
+        _REFUSED_BY_CONTROL
+    )
+
+
 def _unscored(outcome: Mapping[str, object], summary: Mapping[str, object]) -> bool:
+    if _refused_by_control(outcome):
+        return False
     return (
         outcome["dispatch_outcome"] != "dispatched"
         or outcome["stage_error"] is not None

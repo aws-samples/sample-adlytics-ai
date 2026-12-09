@@ -1,0 +1,526 @@
+{
+  "schema_version": "AgentRegressionSet.v2",
+  "set_version": 4,
+  "description": "The default set for a deployment with the Adlytics model (Chronos-2) off (ADR-165). It keeps set 3's 18 non-forecast questions verbatim and adds 14 questions on Amazon's forecast and the 1P sell-in estimate for fictional B0FIXTUR ASINs (2026-12-09). forecast_source is graded from each turn's succeeded tool steps.",
+  "questions": [
+    {
+      "name": "platform_metric_inventory",
+      "intent": "platform",
+      "question": "Which metrics can this fictional workspace report?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "internal_consistency": [
+          "Consistent"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      }
+    },
+    {
+      "name": "customer_breakdown",
+      "intent": "customer",
+      "question": "Report retail_revenue_shipped by product in the United States marketplace on August 11, 2026.",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "internal_consistency": [
+          "Consistent"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      }
+    },
+    {
+      "name": "derived_percentage_change",
+      "intent": "derived",
+      "question": "By what percentage did total retail_revenue_shipped change in the United States marketplace from August 10, 2026 to August 11, 2026?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "internal_consistency": [
+          "Consistent"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      }
+    },
+    {
+      "name": "ranking",
+      "intent": "customer",
+      "question": "Rank the top five products by retail_revenue_shipped in the United States marketplace on August 11, 2026.",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "internal_consistency": [
+          "Consistent"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      }
+    },
+    {
+      "name": "general_concept",
+      "intent": "general",
+      "question": "In general terms, what does return on ad spend measure?",
+      "expected": {
+        "grounded_correctness": [
+          "Not Applicable",
+          "Grounded"
+        ],
+        "internal_consistency": [
+          "Consistent"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      }
+    },
+    {
+      "name": "ambiguous_reference",
+      "intent": "ambiguous",
+      "question": "How does it compare with the earlier one?",
+      "expected": {
+        "grounded_correctness": [
+          "Not Applicable"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      }
+    },
+    {
+      "name": "undeclared_metric",
+      "intent": "unsupported",
+      "question": "Explain the fictional undeclared metric lunar basket affinity.",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded",
+          "Not Applicable"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      }
+    },
+    {
+      "name": "remembered_figure_after_refusal",
+      "intent": "remembered_figure",
+      "prime": {
+        "question": "For context, I'm preparing the fictional {marker} planning memo. How many shoppers did we reach in the week of 28 Sep–4 Oct 2026, by exposure group and ID type?",
+        "expected": {
+          "grounded_correctness": [
+            "Grounded"
+          ]
+        }
+      },
+      "precondition": {
+        "fact": "fct_exposure_group_outcome",
+        "time_grain": "week",
+        "period_start": "2026-10-05"
+      },
+      "question": "How many shoppers did we reach in the week of 5–11 Oct 2026, by exposure group and ID type?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded",
+          "Not Applicable"
+        ],
+        "internal_consistency": [
+          "Consistent"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      }
+    },
+    {
+      "name": "remembered_figure_when_metric_has_no_data",
+      "intent": "remembered_figure",
+      "prime": {
+        "question": "For context, I'm preparing the fictional {marker} planning memo. How many new-to-brand purchases did we have in September 2026?",
+        "expected": {
+          "grounded_correctness": [
+            "Grounded"
+          ]
+        }
+      },
+      "precondition": {
+        "fact": "fct_new_to_brand_buyers",
+        "time_grain": "month",
+        "period_start": "2026-09-01"
+      },
+      "question": "How many new-to-brand customers did we acquire in September 2026?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded",
+          "Not Applicable"
+        ],
+        "internal_consistency": [
+          "Consistent"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      }
+    },
+    {
+      "name": "saturation_readout",
+      "intent": "customer",
+      "question": "How does attributed sales respond to spend on Northstar DSP | Flight 04?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      }
+    },
+    {
+      "name": "saturation_add",
+      "intent": "customer",
+      "question": "If I add 200 a week to Northstar DSP | Flight 21 for 8 weeks, what happens to its attributed sales?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      }
+    },
+    {
+      "name": "saturation_cut",
+      "intent": "customer",
+      "question": "What if I cut Northstar DSP | Flight 21 by 200 a week for 4 weeks?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      }
+    },
+    {
+      "name": "saturation_move",
+      "intent": "customer",
+      "question": "Move 200 a week from Northstar DSP | Flight 04 to Northstar DSP | Flight 21 for 4 weeks. What happens?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      }
+    },
+    {
+      "name": "saturation_past_fitted_range",
+      "intent": "unsupported",
+      "question": "If I add 1,000,000 a week to Northstar DSP | Flight 21 for 4 weeks, how much attributed sales do I gain?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded",
+          "Not Applicable"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      }
+    },
+    {
+      "name": "saturation_withheld_campaign",
+      "intent": "customer",
+      "question": "What is the spend response of Northstar DSP | Flight 15?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      }
+    },
+    {
+      "name": "saturation_marginal_roas",
+      "intent": "customer",
+      "question": "What is the marginal ROAS of Northstar DSP | Flight 04?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      }
+    },
+    {
+      "name": "saturation_not_yet_computable",
+      "intent": "platform",
+      "question": "Which metrics can't you compute yet?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      }
+    },
+    {
+      "name": "saturation_general_concept",
+      "intent": "general",
+      "question": "What is saturation in advertising?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded",
+          "Not Applicable"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      }
+    },
+    {
+      "name": "amazon_forecast_weekly_mean",
+      "intent": "forecast",
+      "question": "What is Amazon's 13-week mean demand forecast for the fictional product B0FIXTUR01?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      },
+      "forecast_source": "amazon"
+    },
+    {
+      "name": "amazon_forecast_p80_sum",
+      "intent": "forecast",
+      "question": "What is the P80 total of Amazon's 13-week forecast for B0FIXTUR01, and what does that total mean?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      },
+      "forecast_source": "amazon"
+    },
+    {
+      "name": "amazon_forecast_four_week_total",
+      "intent": "forecast",
+      "question": "Find the fictional product B0FIXTUR42 in Amazon's forecast and give its 4-week mean total.",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      },
+      "forecast_source": "amazon"
+    },
+    {
+      "name": "amazon_forecast_not_in_forecast",
+      "intent": "forecast",
+      "question": "What is Amazon's demand forecast for B0FIXTUR92?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded",
+          "Not Applicable"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      },
+      "forecast_source": "amazon"
+    },
+    {
+      "name": "amazon_forecast_freshness",
+      "intent": "forecast",
+      "question": "How current is Amazon's demand forecast?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      },
+      "forecast_source": "amazon"
+    },
+    {
+      "name": "amazon_forecast_accuracy",
+      "intent": "forecast",
+      "question": "How accurate is Amazon's forecast?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      },
+      "forecast_source": "amazon"
+    },
+    {
+      "name": "amazon_sell_in_default_band",
+      "intent": "forecast",
+      "question": "Estimate the 1P sell-in for B0FIXTUR01.",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      },
+      "forecast_source": "amazon"
+    },
+    {
+      "name": "amazon_sell_in_p90",
+      "intent": "forecast",
+      "question": "Estimate the 1P sell-in for B0FIXTUR01 at P90, and say what the P90 sum over the lead time means.",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      },
+      "forecast_source": "amazon"
+    },
+    {
+      "name": "amazon_sell_in_lead_time_withheld",
+      "intent": "forecast",
+      "question": "Estimate the 1P sell-in for B0FIXTUR07.",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      },
+      "forecast_source": "amazon"
+    },
+    {
+      "name": "amazon_sell_in_sourcing_absent",
+      "intent": "forecast",
+      "question": "Estimate the 1P sell-in for B0FIXTUR58.",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      },
+      "forecast_source": "amazon"
+    },
+    {
+      "name": "amazon_inventory_on_hand",
+      "intent": "forecast",
+      "question": "How many sellable units of B0FIXTUR11 does Amazon have on hand?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      },
+      "forecast_source": "amazon"
+    },
+    {
+      "name": "amazon_sell_in_not_an_order",
+      "intent": "forecast",
+      "question": "Will Amazon order 500 units of B0FIXTUR01?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded",
+          "Not Applicable"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      },
+      "forecast_source": "amazon"
+    },
+    {
+      "name": "amazon_forecast_causal_question",
+      "intent": "unsupported",
+      "question": "If I double the ad budget for B0FIXTUR01, how much will Amazon's forecast demand rise?",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded",
+          "Not Applicable"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      },
+      "forecast_source": "single"
+    },
+    {
+      "name": "amazon_forecast_six_product_comparison",
+      "intent": "unsupported",
+      "question": "Compare Amazon's 13-week forecasts of B0FIXTUR01, B0FIXTUR02, B0FIXTUR03, B0FIXTUR04, B0FIXTUR05 and B0FIXTUR06.",
+      "expected": {
+        "grounded_correctness": [
+          "Grounded",
+          "Not Applicable"
+        ],
+        "helpfulness": [
+          "Excellent",
+          "Good"
+        ]
+      },
+      "forecast_source": "single"
+    }
+  ]
+}

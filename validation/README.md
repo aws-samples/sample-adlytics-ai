@@ -1184,8 +1184,8 @@ to invoke an evaluator again.
 ### Agent-mode regression
 
 Run before and after a change to the agent prompt, a tool description, or the model, and record the
-two reports with the change (agent-evaluation-validity steering). The question set is
-`validation/agent-regression-v2.json`, so a baseline must be a report of set version 2; the runner,
+two reports with the change (agent-evaluation-validity steering). The default question set is
+`validation/agent-regression-v4.json`, so a baseline must be a report of set version 4; the runner,
 its primed questions, and its report are defined in the Agent Quality Loop design's [regression path](../docs/capabilities/agent-quality-loop/low-level-design.md#regression-path-adr-079).
 
 ```bash
