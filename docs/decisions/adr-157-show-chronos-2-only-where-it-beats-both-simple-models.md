@@ -45,8 +45,8 @@ forecast shown, and demand can't be negative.
   which changes owner decision 4.
 - Show an untested simple model when none can be scored: a forecast without a tested accuracy.
 ## Amendment 2026-12-09: scoring Amazon's forecast
-Status: the contract is set here; the defaults marked *(owner)* await confirmation in the ADR-165
-infra ask. The scorer, its score record and its publication path are a follow-up change, which must
+Status: the contract is set here; the owner accepted the defaults marked *(owner)* on 2026-12-09, in
+the ADR-165 infra ask. The scorer, its score record and its publication path are a follow-up change, which must
 merge before any deployment holds 13 weekly snapshots (tech debt, trigger in the register).
 
 Amazon publishes no accuracy for its forecast, and Data Kiosk keeps only the current forecast. Every

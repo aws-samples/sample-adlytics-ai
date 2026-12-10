@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Level** | L2 — capability overview |
-| **Status** | Amazon's Data Kiosk demand forecast, the default: built and unit-tested on synthetic deliveries (2026-12-09); its infrastructure change awaits owner approval, then dev acceptance. Adlytics model (Chronos-2) weekly retail demand forecast: built, accepted in dev on synthetic data on 2026-11-19, and off by default behind a deploy-time switch. Ad-attributed baseline: proposed, review required before implementation |
+| **Status** | Amazon's Data Kiosk demand forecast, the default: built, and accepted in dev on synthetic data on 2026-12-09 and 2026-12-10, with known limits ([dated result](../../../validation/RESULTS.md#data-kiosk-demand-forecast-on-dev--2026-12-09-to-2026-12-10)). Adlytics model (Chronos-2) weekly retail demand forecast: built, accepted in dev on synthetic data on 2026-11-19, and off by default behind a deploy-time switch. Ad-attributed baseline: proposed, review required before implementation |
 | **Owns** | Amazon's weekly demand forecast as served, the 1P sell-in estimate and their read API; the Adlytics model's weekly retail demand forecast and its read API; offline baseline forecast artifacts for ad-attributed purchases and ad-attributed revenue. For both: the serving contract, freshness, uncertainty, and quality gates. |
 | **Conventions** | [Documentation conventions](../../conventions.md) |
 

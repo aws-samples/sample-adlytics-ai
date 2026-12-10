@@ -4,6 +4,25 @@ Publication-safe conclusions from live source probes and deployed development ac
 account, entity, instance, user, resource, execution, workflow, and invalidation identifiers remain
 in ignored `RESULTS.local.md` and `findings/`; neither is publication content. A conclusion appears
 here only after its exact local evidence was read and folded into the owning contract or design doc.
+## Data Kiosk demand forecast on dev — 2026-12-09 to 2026-12-10
+Times are UTC. Synthetic data only: nested Data Kiosk forecast, sourcing and product-hierarchy
+deliveries for a fictional manufacturer, landed through the real landing. Checked with the
+Adlytics model switch on, then off (the default), in the browser as the synthetic persona, through
+the read API and in chat. The feature branch is not merged.
+| Check | Verdict | What it showed |
+|---|---|---|
+| Landing and publish | **PASS** after one fix | The first landing blocked both forecast facts on an AMC-only suppression check; fixed and re-landed. The publisher then stored one generation for 28 products, and a second run with the same inputs recorded no change |
+| Read API | **PASS** | Totals, sell-in estimates at P70, P80 and P90, on-hand stock, and each withheld reason (product not in the forecast, lead time unavailable, sourcing row absent) match the stored generation, each with its stream label |
+| Switch off | **PASS** | The Adlytics model's compute stack, schedule, routes and chat tools are gone; its stored forecasts are kept. Amazon's status reports the model as unavailable |
+| Page | **PASS** | The Demand forecast page shows Amazon's view, its "accuracy not yet measured" label and no source control; the product view shows the weekly mean and P70 to P90 range |
+| Distributor | **PASS** | An error document was refused at landing, and the page and chat kept the last generation |
+| Chat, Amazon questions (switch off) | **13 of 14** Grounded | Every figure equals the read API's. The negative on-hand answer adds a reading no tool returned: a [known limit](../README.md#known-limits) |
+| Chat, other questions (switch off) | **PASS** after one fix | The metric inventory counted the three forecast facts as metrics but left them out of its total; chat's count then disagreed with its list. With the facts counted apart, none of the 16 scored questions is graded below its last recorded grounding or consistency verdict; the two remembered-figure questions stay unscored, as before |
+| Chat, both sources on | **4 of 9** Grounded | No answer used both sources. Four answers fall short: a question naming no source used the Adlytics model, a refused blend cites reasons no tool returned, and two Adlytics model answers fell from Grounded on 2026-11-19. All four are [known limits](../docs/solutions/demand-forecast/README.md#known-limits) of the opt-in mode |
+| Other pages | **PASS** | Overview, Campaigns, Retail health and campaign detail load; Retail health figures are unchanged after the new landings. Deep insights cite the page's figures, or sums and percentages of them |
+The conclusion is folded into [forecasting](../docs/capabilities/forecasting/README.md), the
+[Demand forecast solution](../docs/solutions/demand-forecast/README.md) and
+[ADR-165](../docs/decisions/adr-165-default-the-demand-forecast-to-amazons-data-kiosk-forecast.md).
 ## Realistic campaign data on dev — 2026-12-08
 Times are UTC. Synthetic data only: the budget plan and product families of
 [dev seeding §2](../docs/concepts/dev-seeding.md#2-declared-per-entity-scenario-shapes) plant a
