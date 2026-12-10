@@ -4,7 +4,8 @@
 1. Pin the newest CURRENT forecast, sourcing and product publications.
 2. With no forecast publication, record `no_forecast_input` (a distributor, or nothing landed).
 3. Digest the pins and the policy; an unchanged digest records `no_op_same_input`.
-4. Read the pinned rows and titles; build every figure with `amazon_generation`.
+4. Read the pinned rows and titles; build every figure with `amazon_generation`. Titles are
+   capped to `serving.title_max_bytes` (`cap_title`).
 5. Above `max_asins` products, record `roster_too_large` and raise, so the error alarm fires.
 6. Write the generation's items create-only, then advance CURRENT fenced on its version
    (ADR-158).
@@ -38,6 +39,7 @@ from domain.forecasting.amazon_generation import (
     SnapshotIdentity,
     build_amazon_generation,
 )
+from domain.forecasting.summaries import cap_title
 from ports.outbound.amazon_forecast import (
     AmazonAttempt,
     AmazonCommitRequest,
@@ -158,8 +160,12 @@ def _stored(
     generation: AmazonGeneration, request: AmazonPublishRequest, parts: _StoredParts
 ) -> AmazonStoredGeneration:
     generation_id, set_id, published_at = parts.generation_id, parts.set_id, parts.published_at
-    titles, digest = parts.titles, parts.digest
+    digest = parts.digest
     policy = request.policy.policy
+    titles = {
+        asin: cap_title(title, policy.limits.title_max_bytes).title
+        for asin, title in parts.titles.items()
+    }
     rows: list[AmazonListRowV1] = [
         build_list_row(product, policy, titles.get(product.asin)) for product in generation.products
     ]

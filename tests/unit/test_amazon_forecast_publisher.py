@@ -131,9 +131,13 @@ class FakeSource:
 
 @dataclass
 class FakeTitles:
+    by_asin: Mapping[str, str | None] = field(
+        default_factory=lambda: {"B0FIXTUR01": "Northstar Home Product 1"}
+    )
+
     def titles(self, day: date, pinned: tuple[str, ...]) -> Mapping[str, str | None]:
         assert (day, pinned) == (OBSERVED, ("products-1",))
-        return {"B0FIXTUR01": "Northstar Home Product 1"}
+        return self.by_asin
 
 
 @dataclass
@@ -182,7 +186,7 @@ def _ports(**overrides: object) -> tuple[AmazonPublishPorts, FakeStore, FakeSour
     ports = AmazonPublishPorts(
         selection=overrides.pop("selection", FakeSelection()),  # type: ignore[arg-type]
         source=source,  # type: ignore[arg-type]
-        titles=FakeTitles(),
+        titles=overrides.pop("titles", FakeTitles()),  # type: ignore[arg-type]
         store=store,  # type: ignore[arg-type]
         now=lambda: NOW,
     )
@@ -295,6 +299,24 @@ def test_a_roster_over_the_cap_records_roster_too_large_and_raises() -> None:
     assert store.current.generation_id is None
     assert store.current.last_attempt is not None
     assert store.current.last_attempt.outcome is AmazonOutcome.ROSTER_TOO_LARGE
+
+
+def test_titles_are_capped_to_the_policy_byte_limit_in_both_item_forms() -> None:
+    limit = POLICY.policy.limits.title_max_bytes
+    at_limit = "é" * (limit // 2)  # two UTF-8 bytes each: exactly the limit
+    over = at_limit + "x"
+    ports, store, _ = _ports(titles=FakeTitles({"B0FIXTUR01": at_limit, "B0FIXTUR42": over}))
+    stored = store.items[str(run_publish(REQUEST, ports).generation_id)]
+    assert isinstance(stored, AmazonStoredGeneration)
+    rows = {row.asin: row.title for page in stored.pages for row in page.rows}
+    products = {product.asin: product.title for product in stored.products}
+    for titles in (rows, products):
+        assert titles["B0FIXTUR01"] == at_limit
+        capped = titles["B0FIXTUR42"]
+        assert capped is not None
+        assert capped.endswith("…")
+        assert len(capped.encode("utf-8")) <= limit
+        assert capped.removesuffix("…") == at_limit[: len(capped) - 1]
 
 
 def test_a_fenced_conflict_publishes_nothing() -> None:
