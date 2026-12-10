@@ -222,7 +222,7 @@ def _inventory_collections(
                 completeness=CollectionCompletenessV1.COMPLETE,
                 source_paths=("catalog.served_facts",),
                 required=True,
-                count_label="metrics",
+                count_label="stored figures",
             ),
         )
     if not deferred:
@@ -268,12 +268,20 @@ def list_metrics(request: ListMetricsRequest) -> ShapedResponse:
 
     bases = catalog.bases_across(available)
 
+    # The claim's counts are the collections' counts: the metric total covers the categories,
+    # the modelled and the deferred metrics; served facts are stored figures, counted apart.
+    served = (
+        f" It also serves {len(catalog.served_facts)} stored figures through their own tools, "
+        "outside that count."
+        if catalog.served_facts
+        else ""
+    )
     narrative = [
         (
             f"The platform declares {len(available) + len(modelled) + len(deferred)} metrics: "
             f"{len(available)} are currently computable, {len(modelled)} are modelled "
             f"projections served by their own tools, and {len(deferred)} are declared but not "
-            "yet computable."
+            f"yet computable.{served}"
         ),
         "Each metric's supported breakdowns are available through the metric description "
         "operation. A request outside them is refused with a reason rather than approximated.",
