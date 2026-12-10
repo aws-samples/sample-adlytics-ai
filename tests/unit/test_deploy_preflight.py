@@ -219,13 +219,13 @@ def test_a_lambda_limit_one_below_its_minimum_refuses_with_the_increase_command(
     assert "preflight: nothing was diffed or deployed" in result.stdout
 
 
-def test_an_athena_quota_below_62_refuses(world: World) -> None:
+def test_an_athena_quota_below_63_refuses(world: World) -> None:
     world.answer("service-quotas-get-service-quota-athena-" + APP_REGION, _quota(60.0))
     result = world.run()
     assert result.returncode == 1
     assert _refusals(result) == [
         f"preflight: REFUSED Athena active DML queries L-FC5F6546 ({APP_REGION}): read 60, "
-        "minimum 62"
+        "minimum 63"
     ]
 
 

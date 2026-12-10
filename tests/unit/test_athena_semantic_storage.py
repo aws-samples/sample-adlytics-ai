@@ -237,9 +237,11 @@ def test_generated_catalog_has_complete_equal_candidate_and_current_schemas() ->
     # residual; packs 9, 13 and 8 add three source-aligned tables, dim_audience_segment, one
     # fact and its residual; packs 14 and 15 add two source-aligned tables,
     # fct_shopper_acquisition and its residual; packs 10-12 add three source-aligned tables and
-    # fct_segment_profile, which has no residual (no additive measure).
-    assert len(CATALOG.source_by_contract) == 29
-    assert len(CATALOG.candidate_by_dataset) == 25
+    # fct_segment_profile, which has no residual (no additive measure); the two Data Kiosk
+    # contracts (ADR-165) add two source-aligned tables, fct_vendor_demand_forecast and
+    # fct_vendor_sourcing_inventory, with no residual.
+    assert len(CATALOG.source_by_contract) == 31
+    assert len(CATALOG.candidate_by_dataset) == 27
     assert CATALOG.candidate_by_dataset.keys() == CATALOG.current_by_dataset.keys()
 
 

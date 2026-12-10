@@ -1121,10 +1121,12 @@ class TestSemanticV2StorageProjection:
         # Pack 5 adds sa_amc_exposure_groups and fct_exposure_group_outcome (+ _withheld); packs 6
         # and 7 add two source-aligned tables and fct_exposure_frequency (+ _withheld); packs 14
         # and 15 add two source-aligned tables and fct_shopper_acquisition (+ _withheld); packs
-        # 10-12 add three source-aligned tables and fct_segment_profile (no residual).
-        assert len(source) == 29
-        assert len(candidate) == 25
-        assert len(current) == 25
+        # 10-12 add three source-aligned tables and fct_segment_profile (no residual); the two
+        # Data Kiosk contracts (ADR-165) add two source-aligned tables and
+        # fct_vendor_demand_forecast and fct_vendor_sourcing_inventory (no residual).
+        assert len(source) == 31
+        assert len(candidate) == 27
+        assert len(current) == 27
         assert {table["name"] for table in candidate} == {table["name"] for table in current}
         assert candidate == current
         assert candidate is not current

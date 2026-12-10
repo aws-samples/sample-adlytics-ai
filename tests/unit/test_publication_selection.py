@@ -788,6 +788,8 @@ def test_publication_catalog_uses_scope_reads_and_excludes_non_fact_packs(
         "fct_segment_delivery",
         "fct_segment_profile",
         "fct_shopper_acquisition",
+        "fct_vendor_demand_forecast",
+        "fct_vendor_sourcing_inventory",
     }
 
 
