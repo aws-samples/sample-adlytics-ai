@@ -8,7 +8,8 @@
 5. Above `max_asins` products, record `roster_too_large` and raise, so the error alarm fires.
 6. Write the generation's items create-only, then advance CURRENT fenced on its version
    (ADR-158).
-7. Any other failure records `failed`, leaves the served generation unchanged, and raises.
+7. Any other failure, snapshot selection included, records `failed`, leaves the served
+   generation unchanged, and raises.
 
 Every terminal outcome is one fenced CURRENT write that keeps `last_attempt` current.
 """
@@ -205,22 +206,23 @@ def run_publish(request: AmazonPublishRequest, ports: AmazonPublishPorts) -> Ama
             )
         )
 
-    selection = ports.selection.select(request.marketplace_key)
-    forecast = _newest(selection.forecast)
-    if forecast is None:
-        return AmazonPublishResult(
-            AmazonOutcome.NO_FORECAST_INPUT, record(AmazonOutcome.NO_FORECAST_INPUT)
-        )
-    sourcing = _newest(selection.sourcing)
-    products = selection.products.pins
-    digest = input_digest(
-        (forecast[0], None if sourcing is None else sourcing[0], *products), request.policy.sha256
-    )
-    if current is not None and current.input_digest == digest:
-        return AmazonPublishResult(
-            AmazonOutcome.NO_OP_SAME_INPUT, record(AmazonOutcome.NO_OP_SAME_INPUT)
-        )
     try:
+        selection = ports.selection.select(request.marketplace_key)
+        forecast = _newest(selection.forecast)
+        if forecast is None:
+            return AmazonPublishResult(
+                AmazonOutcome.NO_FORECAST_INPUT, record(AmazonOutcome.NO_FORECAST_INPUT)
+            )
+        sourcing = _newest(selection.sourcing)
+        products = selection.products.pins
+        digest = input_digest(
+            (forecast[0], None if sourcing is None else sourcing[0], *products),
+            request.policy.sha256,
+        )
+        if current is not None and current.input_digest == digest:
+            return AmazonPublishResult(
+                AmazonOutcome.NO_OP_SAME_INPUT, record(AmazonOutcome.NO_OP_SAME_INPUT)
+            )
         rows = ports.source.read(
             AmazonSnapshotReadRequest(
                 forecast=forecast[0], sourcing=None if sourcing is None else sourcing[0]

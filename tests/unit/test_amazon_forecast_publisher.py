@@ -260,6 +260,30 @@ def test_a_failure_records_failed_and_leaves_the_served_generation() -> None:
     )
 
 
+@dataclass
+class FailingSelection:
+    def select(self, marketplace_key: str) -> AmazonSnapshotSelection:
+        raise RuntimeError(f"selection {marketplace_key}")
+
+
+def test_a_selection_failure_records_failed_and_leaves_the_served_generation() -> None:
+    # Before the fix the selector ran outside the failure boundary, so last_attempt kept the
+    # previous success and the page kept calling the old generation fresh.
+    ports, store, _ = _ports()
+    served = run_publish(REQUEST, ports).generation_id
+    failing, _, source = _ports(store=store, selection=FailingSelection())
+    with pytest.raises(RuntimeError, match="selection amazon_us"):
+        run_publish(REQUEST, failing)
+    assert source.reads == []
+    assert store.current is not None
+    assert store.current.generation_id == served
+    assert store.current.last_attempt is not None
+    assert (store.current.last_attempt.outcome, store.current.last_attempt.code) == (
+        AmazonOutcome.FAILED,
+        "RuntimeError",
+    )
+
+
 def test_a_roster_over_the_cap_records_roster_too_large_and_raises() -> None:
     small = replace(
         POLICY, policy=replace(POLICY.policy, limits=replace(POLICY.policy.limits, max_asins=1))
