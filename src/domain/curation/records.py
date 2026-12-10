@@ -92,16 +92,19 @@ def _array_segments(path: str) -> tuple[str, ...]:
 
 
 def _children(holder: object, *, where: str) -> tuple[Mapping[str, Any], ...]:
-    """Read one array's object elements; null or empty is a legitimate no-record outcome."""
+    """Read one array's object elements; null or empty is a legitimate no-record outcome.
+
+    Any other member refuses the delivery: dropping it would publish the rest as complete.
+    """
     if holder is None:
         return ()
     if not isinstance(holder, list):
         raise MappingError(f"{where} is not an array.")
-    return tuple(
-        cast("Mapping[str, Any]", item)
-        for item in cast("list[object]", holder)
-        if isinstance(item, dict)
-    )
+    items = cast("list[object]", holder)
+    for index, item in enumerate(items):
+        if not isinstance(item, dict):
+            raise MappingError(f"{where}[{index}] is not an object.")
+    return tuple(cast("Mapping[str, Any]", item) for item in items)
 
 
 def _expand(

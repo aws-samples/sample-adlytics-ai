@@ -166,6 +166,19 @@ def test_null_and_empty_inner_arrays_yield_no_records() -> None:
     )
 
 
+@pytest.mark.parametrize("member", [7, "B0FIXTUR01", None, []])
+def test_a_non_object_array_member_is_refused(member: object) -> None:
+    # A malformed member used to be dropped, so the other records published as if complete.
+    product = _product("B0FIXTUR01", _weeks(10, 11))
+    product["metrics"]["forecasting"].insert(1, member)
+    lines = (_line(US, [product, _product("B0FIXTUR42", _weeks(3))]),)
+    with pytest.raises(MappingError, match=r"metrics\.forecasting\[1\] is not an object"):
+        record_elements(RecordElementsRequest(_contract(), lines, US))
+    outer = (_line(US, [_product("B0FIXTUR42", _weeks(3)), member]),)
+    with pytest.raises(MappingError, match=r"metrics\[1\] is not an object"):
+        record_elements(RecordElementsRequest(_contract(), outer, US))
+
+
 def test_a_line_without_metrics_is_refused() -> None:
     with pytest.raises(MappingError, match="no `metrics` array"):
         record_elements(RecordElementsRequest(_contract(), ({"marketplaceId": US},), US))
