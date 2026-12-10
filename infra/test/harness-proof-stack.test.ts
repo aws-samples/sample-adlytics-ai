@@ -29,7 +29,7 @@ const RECALLED_MEMORY_RULE =
   'remembered figure.';
 /** The digest of the complete canonical prompt; change it only together with the prompt. */
 const CANONICAL_PROMPT_DIGEST =
-  'sha256:9421241c0593277eb5ebf6dc61c4d33d80eacbad311d0dcab22294119cd4b0bb';
+  'sha256:3e9255b38524f7e22a8dd6267b819bce56a73e276d08076665755a97063704bd';
 
 const template = everyTemplate().HarnessStack as Json;
 const resources = (template.Resources ?? {}) as Record<string, Json>;
