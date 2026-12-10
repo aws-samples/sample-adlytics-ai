@@ -1,0 +1,520 @@
+{
+  "schema_version": 1,
+  "source": "amazon_data_kiosk",
+  "generation": {
+    "generation_id": "20261207-0123456789abcdef",
+    "published_at": "2026-12-08T14:00:00Z",
+    "forecast_snapshot": {
+      "marketplace_key": "fictional-marketplace",
+      "query_period_start": "2026-11-29",
+      "query_period_end": "2026-12-05",
+      "observed_day": "2026-12-07"
+    },
+    "sourcing_snapshot": {
+      "marketplace_key": "fictional-marketplace",
+      "query_period_start": "2026-11-29",
+      "query_period_end": "2026-12-05",
+      "observed_day": "2026-12-07"
+    },
+    "aligned": true
+  },
+  "freshness": {
+    "state": "fresh",
+    "age_days": 2,
+    "stale_after_days": 16,
+    "causes": []
+  },
+  "accuracy": "not_yet_measured",
+  "chronos_available": false,
+  "outcome": "found",
+  "asin": "B0FIXTUR01",
+  "product": {
+    "rank": 1,
+    "asin": "B0FIXTUR01",
+    "title": "Northstar Home Product 1",
+    "release_date": null,
+    "weeks": [
+      {
+        "week_number": 0,
+        "week_start": "2026-12-06",
+        "week_end": "2026-12-12",
+        "mean": {
+          "value": "20",
+          "display": "20",
+          "stream": "1p_sell_through"
+        },
+        "p70": {
+          "value": "21",
+          "display": "21",
+          "stream": "1p_sell_through"
+        },
+        "p80": {
+          "value": "22",
+          "display": "22",
+          "stream": "1p_sell_through"
+        },
+        "p90": {
+          "value": "24",
+          "display": "24",
+          "stream": "1p_sell_through"
+        }
+      },
+      {
+        "week_number": 1,
+        "week_start": "2026-12-13",
+        "week_end": "2026-12-19",
+        "mean": {
+          "value": "20",
+          "display": "20",
+          "stream": "1p_sell_through"
+        },
+        "p70": {
+          "value": "21",
+          "display": "21",
+          "stream": "1p_sell_through"
+        },
+        "p80": {
+          "value": "22",
+          "display": "22",
+          "stream": "1p_sell_through"
+        },
+        "p90": {
+          "value": "24",
+          "display": "24",
+          "stream": "1p_sell_through"
+        }
+      },
+      {
+        "week_number": 2,
+        "week_start": "2026-12-20",
+        "week_end": "2026-12-26",
+        "mean": {
+          "value": "20",
+          "display": "20",
+          "stream": "1p_sell_through"
+        },
+        "p70": {
+          "value": "21",
+          "display": "21",
+          "stream": "1p_sell_through"
+        },
+        "p80": {
+          "value": "22",
+          "display": "22",
+          "stream": "1p_sell_through"
+        },
+        "p90": {
+          "value": "24",
+          "display": "24",
+          "stream": "1p_sell_through"
+        }
+      },
+      {
+        "week_number": 3,
+        "week_start": "2026-12-27",
+        "week_end": "2027-01-02",
+        "mean": {
+          "value": "20",
+          "display": "20",
+          "stream": "1p_sell_through"
+        },
+        "p70": {
+          "value": "21",
+          "display": "21",
+          "stream": "1p_sell_through"
+        },
+        "p80": {
+          "value": "22",
+          "display": "22",
+          "stream": "1p_sell_through"
+        },
+        "p90": {
+          "value": "24",
+          "display": "24",
+          "stream": "1p_sell_through"
+        }
+      },
+      {
+        "week_number": 4,
+        "week_start": "2027-01-03",
+        "week_end": "2027-01-09",
+        "mean": {
+          "value": "20",
+          "display": "20",
+          "stream": "1p_sell_through"
+        },
+        "p70": {
+          "value": "21",
+          "display": "21",
+          "stream": "1p_sell_through"
+        },
+        "p80": {
+          "value": "22",
+          "display": "22",
+          "stream": "1p_sell_through"
+        },
+        "p90": {
+          "value": "24",
+          "display": "24",
+          "stream": "1p_sell_through"
+        }
+      },
+      {
+        "week_number": 5,
+        "week_start": "2027-01-10",
+        "week_end": "2027-01-16",
+        "mean": {
+          "value": "20",
+          "display": "20",
+          "stream": "1p_sell_through"
+        },
+        "p70": {
+          "value": "21",
+          "display": "21",
+          "stream": "1p_sell_through"
+        },
+        "p80": {
+          "value": "22",
+          "display": "22",
+          "stream": "1p_sell_through"
+        },
+        "p90": {
+          "value": "24",
+          "display": "24",
+          "stream": "1p_sell_through"
+        }
+      },
+      {
+        "week_number": 6,
+        "week_start": "2027-01-17",
+        "week_end": "2027-01-23",
+        "mean": {
+          "value": "20",
+          "display": "20",
+          "stream": "1p_sell_through"
+        },
+        "p70": {
+          "value": "21",
+          "display": "21",
+          "stream": "1p_sell_through"
+        },
+        "p80": {
+          "value": "22",
+          "display": "22",
+          "stream": "1p_sell_through"
+        },
+        "p90": {
+          "value": "24",
+          "display": "24",
+          "stream": "1p_sell_through"
+        }
+      },
+      {
+        "week_number": 7,
+        "week_start": "2027-01-24",
+        "week_end": "2027-01-30",
+        "mean": {
+          "value": "20",
+          "display": "20",
+          "stream": "1p_sell_through"
+        },
+        "p70": {
+          "value": "21",
+          "display": "21",
+          "stream": "1p_sell_through"
+        },
+        "p80": {
+          "value": "22",
+          "display": "22",
+          "stream": "1p_sell_through"
+        },
+        "p90": {
+          "value": "24",
+          "display": "24",
+          "stream": "1p_sell_through"
+        }
+      },
+      {
+        "week_number": 8,
+        "week_start": "2027-01-31",
+        "week_end": "2027-02-06",
+        "mean": {
+          "value": "20",
+          "display": "20",
+          "stream": "1p_sell_through"
+        },
+        "p70": {
+          "value": "21",
+          "display": "21",
+          "stream": "1p_sell_through"
+        },
+        "p80": {
+          "value": "22",
+          "display": "22",
+          "stream": "1p_sell_through"
+        },
+        "p90": {
+          "value": "24",
+          "display": "24",
+          "stream": "1p_sell_through"
+        }
+      },
+      {
+        "week_number": 9,
+        "week_start": "2027-02-07",
+        "week_end": "2027-02-13",
+        "mean": {
+          "value": "20",
+          "display": "20",
+          "stream": "1p_sell_through"
+        },
+        "p70": {
+          "value": "21",
+          "display": "21",
+          "stream": "1p_sell_through"
+        },
+        "p80": {
+          "value": "22",
+          "display": "22",
+          "stream": "1p_sell_through"
+        },
+        "p90": {
+          "value": "24",
+          "display": "24",
+          "stream": "1p_sell_through"
+        }
+      },
+      {
+        "week_number": 10,
+        "week_start": "2027-02-14",
+        "week_end": "2027-02-20",
+        "mean": {
+          "value": "20",
+          "display": "20",
+          "stream": "1p_sell_through"
+        },
+        "p70": {
+          "value": "21",
+          "display": "21",
+          "stream": "1p_sell_through"
+        },
+        "p80": {
+          "value": "22",
+          "display": "22",
+          "stream": "1p_sell_through"
+        },
+        "p90": {
+          "value": "24",
+          "display": "24",
+          "stream": "1p_sell_through"
+        }
+      },
+      {
+        "week_number": 11,
+        "week_start": "2027-02-21",
+        "week_end": "2027-02-27",
+        "mean": {
+          "value": "20",
+          "display": "20",
+          "stream": "1p_sell_through"
+        },
+        "p70": {
+          "value": "21",
+          "display": "21",
+          "stream": "1p_sell_through"
+        },
+        "p80": {
+          "value": "22",
+          "display": "22",
+          "stream": "1p_sell_through"
+        },
+        "p90": {
+          "value": "24",
+          "display": "24",
+          "stream": "1p_sell_through"
+        }
+      },
+      {
+        "week_number": 12,
+        "week_start": "2027-02-28",
+        "week_end": "2027-03-06",
+        "mean": {
+          "value": "20",
+          "display": "20",
+          "stream": "1p_sell_through"
+        },
+        "p70": {
+          "value": "21",
+          "display": "21",
+          "stream": "1p_sell_through"
+        },
+        "p80": {
+          "value": "22",
+          "display": "22",
+          "stream": "1p_sell_through"
+        },
+        "p90": {
+          "value": "24",
+          "display": "24",
+          "stream": "1p_sell_through"
+        }
+      }
+    ],
+    "totals": [
+      {
+        "window_weeks": 4,
+        "mean": {
+          "value": "80",
+          "display": "80",
+          "stream": "1p_sell_through"
+        },
+        "p70": {
+          "value": "84",
+          "display": "84",
+          "stream": "1p_sell_through"
+        },
+        "p80": {
+          "value": "88",
+          "display": "88",
+          "stream": "1p_sell_through"
+        },
+        "p90": {
+          "value": "96",
+          "display": "96",
+          "stream": "1p_sell_through"
+        }
+      },
+      {
+        "window_weeks": 8,
+        "mean": {
+          "value": "160",
+          "display": "160",
+          "stream": "1p_sell_through"
+        },
+        "p70": {
+          "value": "168",
+          "display": "168",
+          "stream": "1p_sell_through"
+        },
+        "p80": {
+          "value": "176",
+          "display": "176",
+          "stream": "1p_sell_through"
+        },
+        "p90": {
+          "value": "192",
+          "display": "192",
+          "stream": "1p_sell_through"
+        }
+      },
+      {
+        "window_weeks": 13,
+        "mean": {
+          "value": "260",
+          "display": "260",
+          "stream": "1p_sell_through"
+        },
+        "p70": {
+          "value": "273",
+          "display": "273",
+          "stream": "1p_sell_through"
+        },
+        "p80": {
+          "value": "286",
+          "display": "286",
+          "stream": "1p_sell_through"
+        },
+        "p90": {
+          "value": "312",
+          "display": "312",
+          "stream": "1p_sell_through"
+        }
+      }
+    ],
+    "sell_in": [
+      {
+        "band": "p70",
+        "estimate": {
+          "value": "34",
+          "display": "34",
+          "stream": "1p_sell_in"
+        },
+        "band_sum": {
+          "value": "42",
+          "display": "42",
+          "stream": "1p_sell_through"
+        },
+        "lead_time_weeks": 2,
+        "withheld": null
+      },
+      {
+        "band": "p80",
+        "estimate": {
+          "value": "36",
+          "display": "36",
+          "stream": "1p_sell_in"
+        },
+        "band_sum": {
+          "value": "44",
+          "display": "44",
+          "stream": "1p_sell_through"
+        },
+        "lead_time_weeks": 2,
+        "withheld": null
+      },
+      {
+        "band": "p90",
+        "estimate": {
+          "value": "40",
+          "display": "40",
+          "stream": "1p_sell_in"
+        },
+        "band_sum": {
+          "value": "48",
+          "display": "48",
+          "stream": "1p_sell_through"
+        },
+        "lead_time_weeks": 2,
+        "withheld": null
+      }
+    ],
+    "sell_in_inputs": {
+      "open_purchase_order_units": {
+        "value": "5",
+        "display": "5",
+        "stream": "1p_sell_in"
+      },
+      "vendor_lead_time_days": {
+        "value": "10.5",
+        "display": "10.5",
+        "stream": "1p_sell_in"
+      },
+      "sellable_on_hand_units": {
+        "value": "3",
+        "display": "3",
+        "stream": "amazon_inventory"
+      },
+      "sellable_in_transit_units": {
+        "value": "100",
+        "display": "100",
+        "stream": "amazon_inventory"
+      },
+      "confirmed_units": null,
+      "most_recent_submitted_units": null,
+      "net_received_units": null
+    }
+  },
+  "withheld_reason": null,
+  "views": [
+    4,
+    8,
+    13
+  ],
+  "default_view_weeks": 13,
+  "sell_in_bands": [
+    "p70",
+    "p80",
+    "p90"
+  ],
+  "default_band": "p80"
+}

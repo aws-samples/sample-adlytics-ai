@@ -32,6 +32,7 @@ from opentelemetry.trace import Status, StatusCode
 
 from adapters.outbound.telemetry.generated_spans import (
     AGENT_QUALITY_PROCESS,
+    AMAZON_FORECAST_PUBLISH,
     ARTIFACT_WRITE,
     ATHENA_QUERY,
     ATHENA_STATEMENT,
@@ -119,6 +120,7 @@ if TYPE_CHECKING:  # pragma: no cover — typing only
 
 __all__ = [
     "AGENT_QUALITY_PROCESS",
+    "AMAZON_FORECAST_PUBLISH",
     "ARTIFACT_WRITE",
     "ATHENA_QUERY",
     "ATHENA_STATEMENT",

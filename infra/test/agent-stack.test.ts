@@ -34,7 +34,7 @@ import {
 import type { AppConfig } from '../lib/config';
 import { dataBucketName } from '../lib/mixins/storage';
 import { tracingEnvironment } from '../lib/telemetry';
-import { TEST_CONFIG, configWith } from './support/config';
+import { TEST_CONFIG, TEST_CONFIG_CHRONOS_OFF, configWith } from './support/config';
 
 /** Any directory will do: `Code.fromAsset` only needs one to exist at synth. */
 const ASSET = __dirname;
@@ -219,8 +219,36 @@ describe('the two tool functions', () => {
     const [read] = reads;
     expect(read?.Action).toBe('dynamodb:GetItem');
     expect(read?.Condition).toEqual({
-      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['SET#*', 'GEN#*'] },
+      'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['ASET#*', 'AGEN#*', 'SET#*', 'GEN#*'] },
     });
+  });
+  it('with the Adlytics model off, reads only the Amazon keys and serves only Amazon tools (ADR-165)', () => {
+    const template = synth(TEST_CONFIG_CHRONOS_OFF);
+    const reads = allStatements(template).filter(
+      (statement) => (statement as { Sid?: string }).Sid === 'ReadDemandForecast',
+    );
+    expect(reads.map((statement) => statement.Condition)).toEqual([
+      { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['ASET#*', 'AGEN#*'] } },
+    ]);
+    template.hasResourceProperties('AWS::Lambda::Function', {
+      Handler: 'adapters.inbound.tool_handlers.forecast_entrypoint.handler',
+      Environment: {
+        Variables: Match.objectLike({ ADL_DEMAND_FORECAST_CHRONOS_ENABLED: 'false' }),
+      },
+    });
+    const gated = (
+      JSON.parse(fs.readFileSync(TOOL_SCHEMA, 'utf8')) as { sourceGates: { chronos: string[] } }
+    ).sourceGates.chronos;
+    expect(gated.length).toBeGreaterThan(0);
+    const target = Object.values(resources(template)).find(
+      (resource) =>
+        resource.Type === 'AWS::BedrockAgentCore::GatewayTarget' &&
+        String((resource.Properties ?? {}).Name) === 'forecast',
+    );
+    const rendered = JSON.stringify(target);
+    expect(rendered).toContain('forecast_amazon_list_asins');
+    expect(rendered).toContain('forecast_sell_in_estimate');
+    for (const name of gated) expect(rendered).not.toContain(`"${name}"`);
   });
 
   it('names them from the environment', () => {

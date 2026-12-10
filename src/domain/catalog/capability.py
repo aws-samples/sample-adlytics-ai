@@ -809,6 +809,45 @@ class ModelledMetric:
 
 
 @dataclass(frozen=True, slots=True)
+class ServedFact:
+    """A stored figure set that dedicated tools serve and the lake never plans (ADR-165).
+
+    `canonical_datasets` names the facts it is stored from, so their loads bind to the
+    dictionary without becoming summable metrics; `explanation` is what a refusal says.
+    """
+
+    name: str
+    label: str
+    basis: MeasurementBasis
+    canonical_datasets: tuple[str, ...]
+    served_by: tuple[str, ...]
+    explanation: str
+    aliases: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if not self.name or not self.label.strip() or not self.explanation.strip():
+            raise CatalogError("a served fact requires a name, a label and an explanation.")
+        for label, values in (
+            ("aliases", self.aliases),
+            ("canonical_datasets", self.canonical_datasets),
+            ("served_by", self.served_by),
+        ):
+            if not isinstance(cast("object", values), tuple) or any(
+                not value.strip() for value in values
+            ):
+                raise CatalogError(f"{self.name}: served fact {label} must be nonblank text.")
+        if not self.served_by:
+            raise CatalogError(f"{self.name}: a served fact names the tools that serve it.")
+
+    @property
+    def surfaces(self) -> frozenset[str]:
+        """Its exact-normalized name, label and aliases."""
+        return frozenset(
+            normalize_exact_text(surface) for surface in (self.name, self.label, *self.aliases)
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class Catalog:
     """Every declared metric, its governed inventory categories, and what is deferred.
 
@@ -822,6 +861,8 @@ class Catalog:
     inventory_categories: tuple[InventoryCategory, ...]
     modelled: tuple[ModelledMetric, ...] = ()
     """Projections served by their own tools (ADR-164); never computable through planning."""
+    served_facts: tuple[ServedFact, ...] = ()
+    """Stored figures served by their own tools (ADR-165); never computable through planning."""
 
     def __post_init__(  # noqa: PLR0912 -- validates independent catalog registry invariants
         self,
@@ -927,6 +968,18 @@ class Catalog:
             for surface in (metric.name, metric.label, *metric.aliases)
         }
         seen: set[str] = set()
+        served_names = [fact.name for fact in self.served_facts]
+        if len(set(served_names)) != len(served_names):
+            raise CatalogError("a served fact is declared twice.")
+        for fact in self.served_facts:
+            if fact.name in names or fact.name in deferred_names:
+                raise CatalogError(f"{fact.name} is a served fact and also computable or deferred.")
+            if fact.surfaces & (computable_surfaces | deferred_surfaces | seen):
+                raise CatalogError(
+                    f"{fact.name}: a served fact name, label, or alias normalizes onto another "
+                    "metric's surface, so a reference to it would resolve two ways."
+                )
+            seen |= fact.surfaces
         for metric in self.modelled:
             if metric.name in names or metric.name in deferred_names:
                 raise CatalogError(f"{metric.name} is modelled and also computable or deferred.")
@@ -936,6 +989,19 @@ class Catalog:
                     "metric's surface, so a reference to it would resolve two ways."
                 )
             seen |= metric.surfaces
+
+    def served_fact_candidates(self, reference: str) -> tuple[ServedFact, ...]:
+        """Find served facts by exact-normalized name, label or alias."""
+        expected = normalize_exact_text(reference)
+        if not expected:
+            return ()
+        return tuple(fact for fact in self.served_facts if expected in fact.surfaces)
+
+    def served_fact_for_dataset(self, dataset: str) -> ServedFact | None:
+        """Return the served fact a canonical dataset is stored for, if any."""
+        return next(
+            (fact for fact in self.served_facts if dataset in fact.canonical_datasets), None
+        )
 
     def modelled_candidates(self, reference: str) -> tuple[ModelledMetric, ...]:
         """Find modelled metrics by exact-normalized name, label or alias."""
@@ -1158,16 +1224,21 @@ class Catalog:
         Whether this deployment has received a paid feature is a separate question, answered by
         `refusal_in_deployment`, which runs these checks first.
         """
+        served = self.served_fact_candidates(name)
         modelled = self.modelled_candidates(name)
-        if modelled:
+        if served or modelled:
             return Refusal(
                 requested=name,
                 reason=RefusalReason.SERVED_BY_TOOL,
                 explanation=(
-                    f"{modelled[0].label} is a modelled projection from stored fitted curves, "
-                    "served by its own tools rather than measured."
+                    served[0].explanation
+                    if served
+                    else (
+                        f"{modelled[0].label} is a modelled projection from stored fitted curves, "
+                        "served by its own tools rather than measured."
+                    )
                 ),
-                offer_instead=modelled[0].served_by,
+                offer_instead=served[0].served_by if served else modelled[0].served_by,
             )
         if self.is_deferred(name):
             return Refusal(

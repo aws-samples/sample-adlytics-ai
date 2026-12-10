@@ -27,6 +27,7 @@ a column's type is.
 from __future__ import annotations
 
 import hashlib
+import json
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, time, timedelta
@@ -167,6 +168,7 @@ class Fixture:
             SourceFormat.CSV: "csv",
             SourceFormat.JSON_DUAL_ARRAY: "json",
             SourceFormat.JSONL: "jsonl",
+            SourceFormat.JSONL_RECORDS: "jsonl",
         }[self.source_format]
 
 
@@ -596,6 +598,18 @@ def build(
             document=document,
         )
 
+    if contract.source_format is SourceFormat.JSONL_RECORDS:
+        manifest = _declaration(contract, selected)
+        return Fixture(
+            contract_id=contract.contract_id,
+            source_format=contract.source_format,
+            manifest=manifest,
+            rows=_record_lines(
+                in_document,
+                tuple(row for row in range(rows) if provider is None or provider.include_row(row)),
+                (provider, str(manifest["period_end"])),
+            ),
+        )
     # CSV and JSONL are both flat and one record per row. They differ only in how they are
     # serialised, which is the writer's concern rather than the shape's.
     physical_rows = (
@@ -614,6 +628,40 @@ def build(
         manifest=_declaration(contract, selected),
         rows=_result_rows(contract, rows_out, selected),
     )
+
+
+def _record_lines(
+    fields: tuple[_Field, ...],
+    rows: tuple[int, ...],
+    context: tuple[GovernedValueProvider | None, str],
+) -> tuple[dict[str, Any], ...]:
+    """Lay records out as nested Data Kiosk view lines, one line per marketplace.
+
+    Each line carries `startDate`, `endDate`, the line-root fields (`marketplaceId`), an empty
+    `totals{}` and `metrics[]`, the shape a real delivery has (report 2026-12-08 section 6). The
+    query period is the declaration's last day. Only a one-level record path (`metrics[]`) is
+    laid out here; the forecast's deeper path has its own builder (`data_kiosk.py`).
+    """
+    provider, query_day = context
+    lines: dict[str, dict[str, Any]] = {}
+    for row in rows:
+        root: dict[str, Any] = {}
+        element: dict[str, Any] = {}
+        for entry in fields:
+            path = entry.mapping.source_path
+            value = _value_for(entry, row, provider)
+            if "[]" in path:
+                _, remainder = path.split("[].", maxsplit=1)
+                _assign(element, remainder.split("."), value)
+            else:
+                _assign(root, path.split("."), value)
+        key = json.dumps(root, sort_keys=True, default=str)
+        line = lines.setdefault(
+            key,
+            {"startDate": query_day, "endDate": query_day, **root, "totals": {}, "metrics": []},
+        )
+        cast("list[dict[str, Any]]", line["metrics"]).append(element)
+    return tuple(lines.values())
 
 
 def _drop_absent_rows(document: dict[str, Any], rows: int, provider: GovernedValueProvider) -> None:

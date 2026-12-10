@@ -18,6 +18,7 @@ import {
   noForecastYetText,
 } from '@/components/DemandForecastView';
 import { PAID_FEATURE_NEXT_STEP } from '@/components/PageAbsence';
+import { AMAZON_NO_FORECAST_TEXT, AMAZON_NOT_IN_TEXT, AMAZON_READ_FAILED_TEXT, amazonNotInTitle } from '@/lib/amazon-forecast';
 import { PI_DOMAIN_FALLBACK } from '@/components/PresentationV2RouteController';
 import {
   RETAIL_HEALTH_ABSENCE_NO_PERIOD,
@@ -68,4 +69,9 @@ test('ABS-DF rows in docs/ui/page-absence-copy.md are the Demand forecast absenc
   assert.equal(notIn.title?.replace('{asin}', 'B0NOTREAL0'), notInForecastTitle('B0NOTREAL0'));
   assert.equal(notIn.text?.replace('{item_count}', '61'), notInForecastText(61));
   assert.equal(row('ABS-DF-3').text, DEMAND_FORECAST_READ_FAILED_TEXT);
+  assert.deepEqual(row('ABS-DF-4'), { text: AMAZON_NO_FORECAST_TEXT, title: DEMAND_FORECAST_NO_FORECAST_TITLE });
+  const amazonNotIn = row('ABS-DF-5');
+  assert.equal(amazonNotIn.title?.replace('{asin}', 'B0NOTREAL0'), amazonNotInTitle('B0NOTREAL0'));
+  assert.equal(amazonNotIn.text, AMAZON_NOT_IN_TEXT);
+  assert.equal(row('ABS-DF-6').text, AMAZON_READ_FAILED_TEXT);
 });

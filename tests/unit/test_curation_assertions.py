@@ -15,6 +15,7 @@ assertion here catches a delivery that is internally inconsistent; this one catc
 deliveries that are each perfectly correct and cannot both be live.
 """
 
+import dataclasses
 import pathlib
 from datetime import date
 from decimal import Decimal
@@ -165,6 +166,31 @@ class TestNonAdditiveSuppression:
         reach = _CONTRACTS["amc-reach-frequency"]
         outcome = check_non_additive_suppression(
             NonAdditiveSuppressionRequest(reach, ({"rows_suppressed": "yes"},))
+        )
+        assert outcome.quarantines
+        assert "invalid rows_suppressed" in outcome.violations[0].detail
+
+    @pytest.mark.parametrize("contract_id", ["vendor-demand-forecast", "vendor-sourcing-inventory"])
+    def test_a_source_that_never_suppresses_passes_without_the_column(
+        self, contract_id: str
+    ) -> None:
+        # Data Kiosk declares no suppression columns, so its rows carry no rows_suppressed; the
+        # check used to read every row as unknown and block every forecast and sourcing delivery.
+        contract = _CONTRACTS[contract_id]
+        assert contract.suppression is None
+        assert any(field.non_additive for field in contract.fields)
+        outcome = check_non_additive_suppression(
+            NonAdditiveSuppressionRequest(contract, ({"amazon_asin": "B0FIXTUR01"},))
+        )
+        assert not outcome.quarantines
+
+    def test_an_amc_contract_without_declared_suppression_still_fails_closed(self) -> None:
+        # The Data Kiosk exemption is keyed on the source: AMC nulls rows below its threshold
+        # whether or not a contract declares the discriminator.
+        contract = dataclasses.replace(_CONTRACTS["amc-reach-frequency"], suppression=None)
+        assert contract.is_amc
+        outcome = check_non_additive_suppression(
+            NonAdditiveSuppressionRequest(contract, ({"reach_users": 1},))
         )
         assert outcome.quarantines
         assert "invalid rows_suppressed" in outcome.violations[0].detail

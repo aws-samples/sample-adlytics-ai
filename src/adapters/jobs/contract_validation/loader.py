@@ -260,6 +260,7 @@ def contract_from_mapping(raw: Mapping, *, where: str) -> DataContract:
             raw.get("marketplace_filter_check"), where=where
         ),
         repeated_totals=_repeated_totals(raw.get("repeated_totals"), where=where),
+        record_path=_optional_str(raw, "record_path", where=where),
         variant_follows=(
             None
             if raw.get("variant_follows") is None

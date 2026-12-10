@@ -67,6 +67,11 @@ def test_the_catalog_doc_and_the_domain_catalog_are_equal() -> None:
         "ABS-DF-1",
         "ABS-DF-2",
         "ABS-DF-3",
+        # Amazon's forecast: no generation, not in Amazon's forecast and read failure (ADR-165),
+        # browser-owned.
+        "ABS-DF-4",
+        "ABS-DF-5",
+        "ABS-DF-6",
     }
 
 

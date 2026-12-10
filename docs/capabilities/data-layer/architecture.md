@@ -31,6 +31,8 @@ Semantic V2 keeps five distinct immutable layers: retained raw manifest-bound by
 | `fct_conversion_path` | conversion | ✓ | ✓ | — | — | — | — | — | ✓ |
 | `fct_attributed_conversion_by_traffic_date` | conversion | ✓ | ✓ | ✓ | — | ✓ | ✓ | — | ✓ |
 | `fct_product_page_views` | retail_demand | ✓ | — | ✓ | ✓ | — | — | — | ✓ |
+| `fct_vendor_demand_forecast` | retail_demand | ✓ | — | ✓ | ✓ | — | — | — | ✓ |
+| `fct_vendor_sourcing_inventory` | retail_demand | ✓ | — | ✓ | ✓ | — | — | — | ✓ |
 | `fct_retail_purchase_amc_withheld` | retail_demand | ✓ | — | ✓ | ✓ | — | — | — | ✓ |
 | `snap_promotion_status` | retail_demand | ✓ | — | — | — | — | — | — | ✓ |
 | `snap_product_availability` | retail_availability | ✓ | — | ✓ | ✓ | — | — | — | ✓ |
@@ -49,7 +51,22 @@ Semantic V2 keeps five distinct immutable layers: retained raw manifest-bound by
 | `fct_lift_test_result` | incrementality | ✓ | — | — | — | — | — | — | ✓ |
 | `fct_cross_channel_performance` | cross_channel_performance | ✓ | ✓ | ✓ | ✓ | — | — | — | ✓ |
 
-One verified parse feeds both source-aligned materialization and canonical candidate mapping. Candidate records preserve source versions/checksums, identity, grain, basis, units, exact buckets, and typed suppression, mapping, DQ, and control evidence.
+One verified parse feeds both source-aligned materialization and canonical candidate mapping.
+
+### Readers
+
+`source_format` picks the reader; a new format is a reader value, never a new pipeline.
+
+| `source_format` | Shape | Records |
+|---|---|---|
+| `csv` | AMC workflow output | one per row |
+| `json_dual_array` | Vendor Central report, two sibling arrays | one per element of the contract's one array |
+| `jsonl` | flat JSON lines | one per line |
+| `jsonl_records` | Data Kiosk view lines, nested ([ADR-089](../../decisions/adr-089-onboard-api-sources-through-governed-operation-packs-and-resolve-campaigns-at-read-time.md) point 5) | one per element at the contract's `record_path`, e.g. `metrics[].metrics.forecasting[]` |
+
+- For `jsonl_records`, a path under the record path resolves against its ancestor and any other path from the line root. The mapper and the source compiler expand records through one function (`domain/curation/records.py`), so their rows pair by ordinal.
+- A line for another marketplace than the manifest's is excluded and counted (`excluded_marketplace_lines` on the sidecar receipt).
+- A Data Kiosk error document refuses the delivery as `BLOCKED` with `DATA_KIOSK_ERROR_DOCUMENT`. Its envelope is an assumed shape [unverified]. Candidate records preserve source versions/checksums, identity, grain, basis, units, exact buckets, and typed suppression, mapping, DQ, and control evidence.
 
 ## 5. Key runtime flows
 

@@ -24,6 +24,11 @@ entries:
       - tests/fixtures/traps/vendor-negative-units.*
       - tests/fixtures/traps/vendor-mixed-currency.*
     evidence: docs/sources/vendor-central.md
+  - id: data-kiosk-source-invariants
+    class: source_invariant_synthetic
+    patterns:
+      - tests/fixtures/traps/vendor-demand-forecast-distributor-error.*
+    evidence: docs/sources/vendor-central.md#data-kiosk--the-second-vendor-surface
   - id: cross-contract-consistency
     class: consistency_scenario
     patterns:

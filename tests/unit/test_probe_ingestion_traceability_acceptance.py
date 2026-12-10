@@ -570,6 +570,9 @@ def _templates(general: int = 8) -> dict[str, dict[str, Any]]:
         "Adlytics-DemandForecast-dev": {
             "Resources": {"ForecastInputFunctionFixture": _function(1)}
         },
+        "Adlytics-AmazonDemandForecast-dev": {
+            "Resources": {"AmazonForecastPublisherFunctionFixture": _function(1)}
+        },
     }
 
 

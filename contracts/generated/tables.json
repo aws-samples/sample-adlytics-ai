@@ -316,27 +316,27 @@
           "name": "amazon_asin",
           "type": "string",
           "nullable": false,
-          "comment": "vendor-product-hierarchy: asin"
+          "comment": "vendor-product-hierarchy: metrics[].groupByKey.asin"
         },
         {
           "name": "amazon_parent_asin",
           "type": "string",
           "nullable": true,
-          "comment": "vendor-product-hierarchy: parentAsin",
+          "comment": "vendor-product-hierarchy: metrics[].groupByKey.parentAsin",
           "nullMeaning": "unsupported_by_channel"
         },
         {
           "name": "brand",
           "type": "string",
           "nullable": true,
-          "comment": "vendor-product-hierarchy: brand",
+          "comment": "vendor-product-hierarchy: metrics[].groupByKey.brand",
           "nullMeaning": "not_yet_available"
         },
         {
           "name": "brand_code",
           "type": "string",
           "nullable": true,
-          "comment": "vendor-product-hierarchy: brandCode",
+          "comment": "vendor-product-hierarchy: metrics[].groupByKey.brandCode",
           "nullMeaning": "not_yet_available"
         },
         {
@@ -349,7 +349,7 @@
           "name": "product_title",
           "type": "string",
           "nullable": true,
-          "comment": "vendor-product-hierarchy: productTitle",
+          "comment": "vendor-product-hierarchy: metrics[].groupByKey.productTitle",
           "nullMeaning": "not_yet_available"
         },
         {
@@ -4053,6 +4053,273 @@
           "nullable": true,
           "comment": "amc-acquisition-cohorts: derived from conversions.total_product_sales \u00b7 amc-acquisition-cohorts-arp: derived from unit_price, purchase_units_sold",
           "nullMeaning": "not_returned"
+        }
+      ]
+    },
+    {
+      "name": "fct_vendor_demand_forecast",
+      "kind": "fact",
+      "load": "partition_overwrite",
+      "grain": [
+        "amazon_asin",
+        "forecast_week_number",
+        "marketplace_key",
+        "valid_from"
+      ],
+      "partitionKeys": [
+        "marketplace_key"
+      ],
+      "measurementBases": [
+        "amazon_forecast"
+      ],
+      "writtenBy": [
+        "vendor-demand-forecast"
+      ],
+      "canonicalPublisher": "canonical-curation",
+      "columns": [
+        {
+          "name": "basis_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: literal 'amazon_forecast'"
+        },
+        {
+          "name": "ecosystem_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: governed ecosystem 'amazon'"
+        },
+        {
+          "name": "marketplace_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: marketplaceId"
+        },
+        {
+          "name": "platform_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: governed platform 'amazon_retail'"
+        },
+        {
+          "name": "amazon_asin",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: metrics[].groupByKey.asin"
+        },
+        {
+          "name": "forecast_units_mean",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "vendor-demand-forecast: metrics[].metrics.forecasting[].demand.mean",
+          "nullMeaning": "not_yet_available"
+        },
+        {
+          "name": "forecast_units_p70",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "vendor-demand-forecast: metrics[].metrics.forecasting[].demand.p70",
+          "nullMeaning": "not_yet_available"
+        },
+        {
+          "name": "forecast_units_p80",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "vendor-demand-forecast: metrics[].metrics.forecasting[].demand.p80",
+          "nullMeaning": "not_yet_available"
+        },
+        {
+          "name": "forecast_units_p90",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "vendor-demand-forecast: metrics[].metrics.forecasting[].demand.p90",
+          "nullMeaning": "not_yet_available"
+        },
+        {
+          "name": "forecast_week_end_date",
+          "type": "date",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: metrics[].metrics.forecasting[].endDate"
+        },
+        {
+          "name": "forecast_week_number",
+          "type": "int",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: metrics[].metrics.forecasting[].weekNumber"
+        },
+        {
+          "name": "forecast_week_start_date",
+          "type": "date",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: metrics[].metrics.forecasting[].startDate"
+        },
+        {
+          "name": "query_period_end_date",
+          "type": "date",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: endDate"
+        },
+        {
+          "name": "query_period_start_date",
+          "type": "date",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: startDate"
+        },
+        {
+          "name": "release_date",
+          "type": "date",
+          "nullable": true,
+          "comment": "vendor-demand-forecast: metrics[].groupByKey.releaseDate",
+          "nullMeaning": "not_yet_available"
+        },
+        {
+          "name": "source_timezone",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: literal 'PST'"
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamp",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: assigned by the load"
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamp",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: assigned by the load"
+        }
+      ]
+    },
+    {
+      "name": "fct_vendor_sourcing_inventory",
+      "kind": "fact",
+      "load": "partition_overwrite",
+      "grain": [
+        "amazon_asin",
+        "marketplace_key",
+        "valid_from"
+      ],
+      "partitionKeys": [
+        "marketplace_key"
+      ],
+      "measurementBases": [
+        "retail_actual"
+      ],
+      "writtenBy": [
+        "vendor-sourcing-inventory"
+      ],
+      "canonicalPublisher": "canonical-curation",
+      "columns": [
+        {
+          "name": "basis_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-sourcing-inventory: literal 'retail_actual'"
+        },
+        {
+          "name": "ecosystem_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-sourcing-inventory: governed ecosystem 'amazon'"
+        },
+        {
+          "name": "marketplace_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-sourcing-inventory: marketplaceId"
+        },
+        {
+          "name": "platform_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-sourcing-inventory: governed platform 'amazon_retail'"
+        },
+        {
+          "name": "amazon_asin",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-sourcing-inventory: metrics[].groupByKey.asin"
+        },
+        {
+          "name": "confirmed_units",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "vendor-sourcing-inventory: metrics[].metrics.sourcing.confirmedUnits",
+          "nullMeaning": "not_yet_available"
+        },
+        {
+          "name": "most_recent_submitted_units",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "vendor-sourcing-inventory: metrics[].metrics.sourcing.mostRecentSubmitted",
+          "nullMeaning": "not_yet_available"
+        },
+        {
+          "name": "net_received_units",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "vendor-sourcing-inventory: metrics[].metrics.sourcing.netReceived.units",
+          "nullMeaning": "not_yet_available"
+        },
+        {
+          "name": "open_purchase_order_units",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "vendor-sourcing-inventory: metrics[].metrics.sourcing.openPurchaseOrderQuantity",
+          "nullMeaning": "not_yet_available"
+        },
+        {
+          "name": "query_period_end_date",
+          "type": "date",
+          "nullable": false,
+          "comment": "vendor-sourcing-inventory: endDate"
+        },
+        {
+          "name": "query_period_start_date",
+          "type": "date",
+          "nullable": false,
+          "comment": "vendor-sourcing-inventory: startDate"
+        },
+        {
+          "name": "sellable_in_transit_units",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "vendor-sourcing-inventory: metrics[].metrics.productAvailability.sellableInTransitInventory",
+          "nullMeaning": "not_yet_available"
+        },
+        {
+          "name": "sellable_on_hand_units",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "vendor-sourcing-inventory: metrics[].metrics.productAvailability.sellableOnHandInventory.units",
+          "nullMeaning": "not_yet_available"
+        },
+        {
+          "name": "source_timezone",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-sourcing-inventory: literal 'PST'"
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamp",
+          "nullable": false,
+          "comment": "vendor-sourcing-inventory: assigned by the load"
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamp",
+          "nullable": false,
+          "comment": "vendor-sourcing-inventory: assigned by the load"
+        },
+        {
+          "name": "vendor_lead_time_days",
+          "type": "decimal(38,4)",
+          "nullable": true,
+          "comment": "vendor-sourcing-inventory: metrics[].metrics.sourcing.overallVendorLeadTime",
+          "nullMeaning": "not_yet_available"
         }
       ]
     }

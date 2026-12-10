@@ -28,14 +28,18 @@ from tool_caller_support import import_tool_entrypoint, with_bearer
 
 from adapters.inbound.tool_handlers.catalog import CatalogTool
 from adapters.inbound.tool_handlers.forecast import ForecastTool
+from adapters.inbound.tool_handlers.forecast_amazon import AmazonForecastTool
 from adapters.inbound.tool_handlers.measurement import MeasurementTool
 from adapters.inbound.tool_handlers.schemas import (
+    SOURCE_SUFFIXES,
     TOOL_CONTRACTS,
     Argument,
     ArgumentType,
+    ForecastSource,
     ToolContract,
     as_tool_definitions,
     contract_for,
+    source_gates,
 )
 from adapters.inbound.tool_handlers.spend_response import SpendResponseTool
 
@@ -143,6 +147,7 @@ class TestTheDeclarationMatchesTheHandler:
             {member.value for member in CatalogTool}
             | {member.value for member in MeasurementTool}
             | {member.value for member in ForecastTool}
+            | {member.value for member in AmazonForecastTool}
             | {member.value for member in SpendResponseTool}
         )
         declared = tuple(contract.name for contract in TOOL_CONTRACTS)
@@ -159,6 +164,10 @@ class TestTheDeclarationMatchesTheHandler:
             "forecast_query_asins",
             "forecast_summarize_asin",
             "forecast_compare_asins",
+            "forecast_amazon_list_asins",
+            "forecast_amazon_query_asins",
+            "forecast_amazon_compare_asins",
+            "forecast_sell_in_estimate",
         )
 
     def test_the_retired_finalizer_is_not_declared(self) -> None:
@@ -492,3 +501,20 @@ def test_no_tool_can_reach_a_bake_ceiling_and_a_bake_width_is_refused_from_the_w
     with pytest.raises(ValidationError, match="must be between 1 and 10000"):
         _request(50_000, RowCeiling.NARRATION)
     assert _request(BAKE_MAX_ROWS, RowCeiling.BAKE).max_rows == BAKE_MAX_ROWS
+
+
+def test_source_gates_name_exactly_the_chronos_forecast_tools() -> None:
+    """ADR-165: a deployment with Chronos-2 off leaves out exactly these tools."""
+    assert set(source_gates()) == {"chronos"}
+    assert set(source_gates()["chronos"]) == {member.value for member in ForecastTool}
+    rendered = {
+        definition["name"]: definition["description"] for definition in as_tool_definitions()
+    }
+    assert all(
+        rendered[member.value].endswith(SOURCE_SUFFIXES[ForecastSource.AMAZON])
+        for member in AmazonForecastTool
+    )
+    assert all(
+        rendered[member.value].endswith(SOURCE_SUFFIXES[ForecastSource.CHRONOS])
+        for member in ForecastTool
+    )

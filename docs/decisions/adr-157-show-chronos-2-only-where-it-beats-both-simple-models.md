@@ -44,3 +44,22 @@ forecast shown, and demand can't be negative.
 - Compare only the comparators that could be scored: would show Chronos-2 when it beats ETS alone,
   which changes owner decision 4.
 - Show an untested simple model when none can be scored: a forecast without a tested accuracy.
+## Amendment 2026-12-09: scoring Amazon's forecast
+Status: the contract is set here; the owner accepted the defaults marked *(owner)* on 2026-12-09, in
+the ADR-165 infra ask. The scorer, its score record and its publication path are a follow-up change, which must
+merge before any deployment holds 13 weekly snapshots (tech debt, trigger in the register).
+
+Amazon publishes no accuracy for its forecast, and Data Kiosk keeps only the current forecast. Every
+weekly retrieval is therefore kept as its own immutable snapshot from the first load (ADR-165 point
+3), so the scorer can compare what Amazon forecast with what then happened.
+
+| Term | Contract |
+|---|---|
+| Actuals *(owner)* | Vendor Central weekly ordered units under `distributorView = MANUFACTURING` (`units_ordered`), the same 1P sell-through stream, marketplace, ASIN and Sunday-start week as the forecast. Default chosen because Amazon's forecast is of customer demand; shipped units is the alternative. |
+| Grain | One ASIN, one marketplace, one forecast week, at lead 0: week 0 of the snapshot retrieved before that week began. Later leads are kept and not scored in the first version. |
+| Mean metric *(owner)* | WAPE over the scored weeks: the sum of absolute misses of the weekly mean divided by the sum of actual units. |
+| Band metric *(owner)* | For each of P70, P80 and P90: weighted quantile loss over the scored weeks, and coverage, the number of weeks whose actual was at or below that band. |
+| Maturity | A week is scored once its actual is published and its `lastUpdatedDate` watermark is at least 14 days old ([Vendor Central §7](../sources/vendor-central.md#7-freshness-and-restatement)). A product is scored once it has 13 scored weeks; the score uses the latest 13. |
+| Insufficient actuals | Fewer than 13 scored weeks, or any of the 13 with an unknown actual, keeps the product `accuracy_not_yet_measured`. A zero actual is a known week. Nothing is extrapolated from fewer weeks. |
+| Display | Unscored: "Accuracy not yet measured". Scored: "Over the last 13 weeks, Amazon's week-ahead forecast missed ordered units by {WAPE} on average; actuals were at or below P80 in {n} of 13 weeks." Every figure is the score record's; nothing is computed at read time. |
+| Transition | The read API, page and tools show `accuracy: not_yet_measured` until a valid score record exists for the generation's product; then they show that record's figures with its window. |

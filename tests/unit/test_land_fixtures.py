@@ -2891,21 +2891,20 @@ def test_the_hierarchy_chunks_are_whole_complete_snapshots_covering_every_row_on
     chunks = [item for item in plan if item.fixture.startswith(f"{_HIERARCHY}#chunk=")]
     assert all(item.delivery_class is DeliveryClass.WHOLE for item in chunks)
     assert all(item.run_day == item.manifest.period_end for item in chunks)
-    assert "".join(item.data[0].body.decode() for item in chunks) == (
-        (FIXTURES / _HIERARCHY).read_text()
-    )
+    # The fixture is one Data Kiosk view line; each chunk is that line with `metrics[]` cut to
+    # its records, and the chunks' records in order are the file's records.
+    whole = json.loads((FIXTURES / _HIERARCHY).read_text())
+    bodies = [json.loads(item.data[0].body.decode()) for item in chunks]
+    assert all({**body, "metrics": whole["metrics"]} == whole for body in bodies)
+    assert [record for body in bodies for record in body["metrics"]] == whole["metrics"]
     span = load_synthetic_entity_catalog(ROOT).shape.fixture_span
     assert chunks[0].manifest.period_start == span.first_day
     assert chunks[-1].manifest.period_end == span.last_day
     for earlier, later in itertools.pairwise(chunks):
         assert later.manifest.period_start == earlier.manifest.period_end + timedelta(days=1)
-    products = {
-        json.loads(line)["asin"] for line in (FIXTURES / _HIERARCHY).read_text().splitlines()
-    }
-    for chunk in chunks:
-        assert {
-            json.loads(line)["asin"] for line in chunk.data[0].body.decode().splitlines()
-        } == products
+    products = {record["groupByKey"]["asin"] for record in whole["metrics"]}
+    for body in bodies:
+        assert {record["groupByKey"]["asin"] for record in body["metrics"]} == products
     assert len({item.manifest.prefix for item in chunks}) == len(chunks)
     # Both chunks land in phase 0, ahead of every seal and AMC fact; an increment takes the last.
     seals_and_facts = [
@@ -2927,13 +2926,21 @@ def test_a_hierarchy_split_with_a_chunk_smaller_than_the_catalogue_is_refused() 
     shape = load_synthetic_entity_catalog(ROOT).shape
     first = date(2025, 7, 1)
 
-    def runs(rows: int, products: int) -> tuple[Any, ...]:
-        text = "".join(
-            json.dumps({"asin": f"B0FIXTUR{index % products:02d}"}) + "\n" for index in range(rows)
-        )
+    def runs(records: int, products: int) -> tuple[Any, ...]:
+        line: dict[str, object] = {
+            "startDate": "2026-11-12",
+            "endDate": "2026-11-12",
+            "marketplaceId": "ATVPDKIKX0DER",
+            "totals": {},
+            "metrics": [
+                {"groupByKey": {"asin": f"B0FIXTUR{index % products:02d}"}}
+                for index in range(records)
+            ],
+        }
+        text = json.dumps(line, separators=(",", ":")) + "\n"
         declaration: dict[str, object] = {
             "period_start": first.isoformat(),
-            "period_end": (first + timedelta(days=rows - 1)).isoformat(),
+            "period_end": (first + timedelta(days=records - 1)).isoformat(),
         }
         return bundle_module._whole_chunk_runs(  # pyright: ignore[reportPrivateUsage]
             bundle_module._SourceRunsRequest(  # pyright: ignore[reportPrivateUsage]
@@ -2941,14 +2948,14 @@ def test_a_hierarchy_split_with_a_chunk_smaller_than_the_catalogue_is_refused() 
             )
         )
 
-    # 239 rows split 120/119: 119 products fit, 120 do not.
-    assert [len(run[1].splitlines()) for run in runs(239, 119)] == [120, 119]
+    # 239 records split 120/119: 119 products fit, 120 do not.
+    assert [len(json.loads(run[1])["metrics"]) for run in runs(239, 119)] == [120, 119]
     with pytest.raises(LandingError) as refused:
         runs(239, 120)
     assert str(refused.value) == (
-        f"{_HIERARCHY}: 120 products in 239 rows split into 2 chunks of at most 238 rows leave a "
-        "119-row chunk, so it is not a complete snapshot (dev fixture limit: 119 products on "
-        "this span, 119 on any)."
+        f"{_HIERARCHY}: 120 products in 239 records split into 2 chunks of at most 238 records "
+        "leave a 119-record chunk, so it is not a complete snapshot (dev fixture limit: 119 "
+        "products on this span, 119 on any)."
     )
 
 
@@ -2973,11 +2980,13 @@ def test_the_split_leaves_production_ingestion_unchanged() -> None:
             if isinstance(node, ast.ImportFrom) and node.module:
                 assert not node.module.startswith("adapters.jobs.land_fixtures"), path
     # A fixture at or under the chunk size stays one delivery, as before the split.
-    small = "".join(
-        line + "\n"
-        for line in (FIXTURES / _HIERARCHY)
-        .read_text()
-        .splitlines()[: bundle_module.HIERARCHY_ROWS_PER_DELIVERY]
+    whole = json.loads((FIXTURES / _HIERARCHY).read_text())
+    small = (
+        json.dumps(
+            {**whole, "metrics": whole["metrics"][: bundle_module.HIERARCHY_ROWS_PER_DELIVERY]},
+            separators=(",", ":"),
+        )
+        + "\n"
     )
     runs = bundle_module._whole_chunk_runs(  # pyright: ignore[reportPrivateUsage]
         bundle_module._SourceRunsRequest(  # pyright: ignore[reportPrivateUsage]

@@ -3306,6 +3306,37 @@ modelled:
     qualifiers: [attributed_not_incremental, projection]
     policy: contracts/saturation/campaign-spend-response.yaml
     served_by: [measurement_campaign_spend_response, measurement_simulate_spend_change]
+# Stored figure sets that dedicated tools serve and the lake never plans (ADR-165). Each binds
+# the facts it is stored from, so their loads pass the dictionary rule without becoming summable
+# metrics; a request for one is refused SERVED_BY_TOOL with its explanation.
+served_facts:
+  - metric_id: amazon_forecast_units
+    label: Amazon forecast units
+    aliases: [Amazon demand forecast, Amazon forecast, Data Kiosk forecast]
+    basis: amazon_forecast
+    canonical_datasets: [fct_vendor_demand_forecast]
+    served_by: [forecast_amazon_list_asins, forecast_amazon_query_asins, forecast_amazon_compare_asins]
+    explanation: >-
+      Amazon forecast units are Amazon's own weekly demand forecast, stored once a week and
+      served by its own tools rather than computed from the lake.
+  - metric_id: amazon_sell_in_estimate
+    label: 1P sell-in estimate
+    aliases: [sell-in estimate, purchase order estimate]
+    basis: modelled
+    canonical_datasets: []
+    served_by: [forecast_sell_in_estimate]
+    explanation: >-
+      The 1P sell-in estimate is stored by the forecast publisher from Amazon's forecast and the
+      vendor's sourcing figures, and served by its own tool.
+  - metric_id: amazon_inventory_position
+    label: Amazon inventory position
+    aliases: [Amazon on-hand inventory, Amazon in-transit inventory, open purchase orders]
+    basis: retail_actual
+    canonical_datasets: [fct_vendor_sourcing_inventory]
+    served_by: [forecast_sell_in_estimate]
+    explanation: >-
+      Amazon's on-hand and in-transit inventory and the vendor's open purchase orders are
+      stored with each sell-in estimate and served by its tool.
 # CloudWatch metrics the demand forecast and the Vendor Central producer emit
 # (demand-forecast design section 9). They are operational signals, not business
 # metrics: load_catalog() never returns them. Each entry is keyed by its metric

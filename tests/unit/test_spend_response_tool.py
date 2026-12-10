@@ -582,6 +582,10 @@ def test_served_by_names_declared_tools() -> None:
     declared = {contract.name for contract in TOOL_CONTRACTS}
     for metric in CATALOG.modelled:
         assert set(metric.served_by) <= declared
+    # ADR-165: every served fact names declared tools too.
+    assert CATALOG.served_facts
+    for fact in CATALOG.served_facts:
+        assert set(fact.served_by) <= declared
 
 
 def test_a_marginal_roas_measurement_is_refused_naming_the_tools_that_answer_it() -> None:

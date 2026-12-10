@@ -63,6 +63,7 @@ READER_ENV = {
     "ADL_DEMAND_FORECAST_TABLE": "adlytics-test-demand-forecast",
     "ADL_DEMAND_FORECAST_MARKETPLACE_KEY": "fictional-marketplace",
     "ADL_DEMAND_FORECAST_CHECK_SCHEDULE": "cron(0 13 * * ? *)",
+    "ADL_DEMAND_FORECAST_CHRONOS_ENABLED": "true",
     "AWS_DEFAULT_REGION": "us-east-1",
 }
 
@@ -101,7 +102,8 @@ def test_the_list_carries_stored_unit_totals_by_asin_with_its_forecast_qualifier
     assert [field.units for field in answer.data.claim_fields][:3] == [Units(UnitKind.COUNT)] * 3
     assert answer.data.values[2]["withheld_reason"] == "INSUFFICIENT_CONTEXT"
     assert answer.data.values[2]["p50_total_4w"] is None
-    assert _qualifiers(answer) == [QualifierKind.FORECAST]
+    # ADR-165: every Chronos-2 answer states its stream, 1P sell-through.
+    assert _qualifiers(answer) == [QualifierKind.FORECAST, QualifierKind.STREAM]
     assert answer.narrative.count(FORECAST_RENDERING) == 1
     assert answer.metadata.measurement_basis == (MeasurementBasis.MODELLED,)
     assert answer.metadata.suppression.rows_suppressed is False
@@ -268,7 +270,11 @@ def test_summarize_pairs_the_forecast_with_recent_weeks_under_mixed_basis() -> N
         MeasurementBasis.MODELLED,
         MeasurementBasis.RETAIL_ACTUAL,
     )
-    assert _qualifiers(answer) == [QualifierKind.FORECAST, QualifierKind.MIXED_BASIS]
+    assert _qualifiers(answer) == [
+        QualifierKind.FORECAST,
+        QualifierKind.STREAM,
+        QualifierKind.MIXED_BASIS,
+    ]
     assert answer.narrative.count(MIXED_RENDERING) == 1
     assert answer.metadata.coverage_start == datetime(2026, 8, 9, tzinfo=UTC)
     claims = [answer.narrative[i] for i in answer.data.claim_narrative_indices]

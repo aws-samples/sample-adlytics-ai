@@ -22,7 +22,7 @@ export type ConversationStreamV3Event =
   | { readonly schema_version: 'ConversationStream.v3'; readonly kind: 'refused'; readonly reason_code: 'output_intervened' | 'dependency_unavailable' | 'publication_refused' | 'unsupported_operation'; readonly reason: string; readonly audit_id?: string };
 
 export type ConversationActivityStageV4 = 'understanding_request' | 'retrieving_governed_data';
-export type ConversationRefusalReasonCodeV4 = 'dependency_unavailable' | 'no_answer';
+export type ConversationRefusalReasonCodeV4 = 'dependency_unavailable' | 'no_answer' | 'forecast_source_mixed';
 
 /** One ConversationStream.v4 event (ADR-083): progress, a Markdown text delta, or the terminal. */
 export type ConversationStreamV4Event =
@@ -488,7 +488,7 @@ function decodeV4(value: { readonly [key: string]: JsonValue }): ConversationStr
       return freeze({
         schema_version: 'ConversationStream.v4',
         kind: 'refused',
-        reason_code: literal(item.reason_code, ['dependency_unavailable', 'no_answer'], 'refusal code'),
+        reason_code: literal(item.reason_code, ['dependency_unavailable', 'no_answer', 'forecast_source_mixed'], 'refusal code'),
         reason: characters(item.reason, 'refusal reason', 4_000),
         ...supportReference(item),
       });

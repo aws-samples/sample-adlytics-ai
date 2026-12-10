@@ -113,6 +113,8 @@ class StreamRefusalReasonCodeV4(StrEnum):
 
     DEPENDENCY_UNAVAILABLE = "dependency_unavailable"
     NO_ANSWER = "no_answer"
+    FORECAST_SOURCE_MIXED = "forecast_source_mixed"
+    """A turn's succeeded tool calls drew on both demand forecasts (ADR-165): it stops there."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

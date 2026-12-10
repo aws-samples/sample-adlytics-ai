@@ -54,6 +54,7 @@
       "title_truncated": false,
       "targets": {
         "units_shipped": {
+          "stream": "1p_sell_through",
           "chosen_model": "chronos2",
           "withheld_reason": null,
           "currency_code": null,
@@ -73,6 +74,7 @@
           }
         },
         "units_ordered": {
+          "stream": "1p_sell_through",
           "chosen_model": "chronos2",
           "withheld_reason": null,
           "currency_code": null,
@@ -92,6 +94,7 @@
           }
         },
         "revenue_shipped": {
+          "stream": "1p_sell_through",
           "chosen_model": "chronos2",
           "withheld_reason": null,
           "currency_code": "USD",
@@ -111,6 +114,7 @@
           }
         },
         "cogs_shipped": {
+          "stream": "1p_sell_through",
           "chosen_model": "chronos2",
           "withheld_reason": null,
           "currency_code": "USD",
@@ -139,6 +143,7 @@
       "title_truncated": false,
       "targets": {
         "units_shipped": {
+          "stream": "1p_sell_through",
           "chosen_model": "chronos2",
           "withheld_reason": null,
           "currency_code": null,
@@ -158,6 +163,7 @@
           }
         },
         "units_ordered": {
+          "stream": "1p_sell_through",
           "chosen_model": "chronos2",
           "withheld_reason": null,
           "currency_code": null,
@@ -177,6 +183,7 @@
           }
         },
         "revenue_shipped": {
+          "stream": "1p_sell_through",
           "chosen_model": "chronos2",
           "withheld_reason": null,
           "currency_code": "USD",
@@ -196,6 +203,7 @@
           }
         },
         "cogs_shipped": {
+          "stream": "1p_sell_through",
           "chosen_model": "chronos2",
           "withheld_reason": null,
           "currency_code": "USD",
@@ -224,6 +232,7 @@
       "title_truncated": false,
       "targets": {
         "units_shipped": {
+          "stream": "1p_sell_through",
           "chosen_model": null,
           "withheld_reason": "INSUFFICIENT_CONTEXT",
           "currency_code": null,
@@ -234,6 +243,7 @@
           }
         },
         "units_ordered": {
+          "stream": "1p_sell_through",
           "chosen_model": null,
           "withheld_reason": "INSUFFICIENT_CONTEXT",
           "currency_code": null,
@@ -244,6 +254,7 @@
           }
         },
         "revenue_shipped": {
+          "stream": "1p_sell_through",
           "chosen_model": null,
           "withheld_reason": "INSUFFICIENT_CONTEXT",
           "currency_code": "USD",
@@ -254,6 +265,7 @@
           }
         },
         "cogs_shipped": {
+          "stream": "1p_sell_through",
           "chosen_model": null,
           "withheld_reason": "INSUFFICIENT_CONTEXT",
           "currency_code": "USD",

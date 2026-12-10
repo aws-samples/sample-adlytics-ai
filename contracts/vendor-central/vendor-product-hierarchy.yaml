@@ -24,13 +24,17 @@
 # docs/concepts/slowly-changing-dimensions.md.
 
 contract_id: vendor-product-hierarchy
-contract_version: 1
+contract_version: 2
 
 source_system: vendor_data_kiosk
 source_dataset: analytics_vendorAnalytics_2024_09_30
-# JSONL, flatter than the Reports API's dual-array documents. The one other reader this
-# model needs, and the reason source_format is declared as data rather than written as code.
-source_format: jsonl
+# Query Q0: a manufacturingView grouped by asin, parentAsin, productTitle, brand and brandCode
+# (docs/sources/vendor-central.md section 10). Real Data Kiosk JSONL is nested: one line per
+# marketplace and query period, holding startDate, endDate, marketplaceId, totals{} and
+# metrics[{groupByKey{...}}] [verified, report 2026-12-08 section 6]. Each record is one metrics[]
+# element; marketplaceId resolves from the line root (ADR-089 point 5).
+source_format: jsonl_records
+record_path: metrics[]
 
 target_table: dim_product
 
@@ -74,14 +78,14 @@ source_tables: []
 
 fields:
   # --- identity --------------------------------------------------------------
-  - source_path: asin
+  - source_path: metrics[].groupByKey.asin
     target_column: amazon_asin
     target_type: string
     # The child ASIN, and the natural key every fact joins on. Namespaced deliberately:
     # ASIN is an identifier namespace, not a concept, so nothing in the model is named
     # after it and a second platform adds a column rather than a table.
 
-  - source_path: parentAsin
+  - source_path: metrics[].groupByKey.parentAsin
     target_column: amazon_parent_asin
     target_type: string
     nullable: true
@@ -98,19 +102,19 @@ fields:
   - source_path: marketplaceId
     target_column: marketplace_key
     target_type: string
-    # Data Kiosk returns multiple marketplaces per call, unlike the Reports API's one per
-    # document. Resolved against dim_marketplace on the marketplace_id namespace — the
+    # Data Kiosk returns one line per marketplace per call, unlike the Reports API's one per
+    # document; a line for another store than the manifest's is excluded and counted. Resolved against dim_marketplace on the marketplace_id namespace — the
     # same namespace the vendor fact contracts use, so no conformance work is needed.
 
   # --- attributes ------------------------------------------------------------
-  - source_path: productTitle
+  - source_path: metrics[].groupByKey.productTitle
     target_column: product_title
     target_type: string
     nullable: true
     null_meaning: not_yet_available
     # Can lag for a newly listed ASIN.
 
-  - source_path: brand
+  - source_path: metrics[].groupByKey.brand
     target_column: brand
     target_type: string
     nullable: true
@@ -123,7 +127,7 @@ fields:
     # which tells you a halo product shares the brand without ever naming it. That is why
     # "how did brand X perform" was in the never-answerable bucket.
 
-  - source_path: brandCode
+  - source_path: metrics[].groupByKey.brandCode
     target_column: brand_code
     target_type: string
     nullable: true

@@ -13,11 +13,15 @@ from domain.conversation.contract_common import require_text
 from domain.narrative.publication import GroundingSet, RenderingKind
 
 __all__ = [
+    "AMAZON_FORECAST_TOOLS",
+    "CHRONOS_FORECAST_TOOLS",
     "AgentToolCustodyV1",
+    "ForecastSource",
     "HarnessStepDispositionV1",
     "HarnessToolStepV1",
     "ToolCustodyDispositionV1",
     "ValidatedToolResultV1",
+    "forecast_source_of",
     "validate_harness_trajectory",
 ]
 
@@ -34,8 +38,48 @@ _ALLOWED_TOOLS = frozenset(
         "forecast_query_asins",
         "forecast_summarize_asin",
         "forecast_compare_asins",
+        "forecast_amazon_list_asins",
+        "forecast_amazon_query_asins",
+        "forecast_amazon_compare_asins",
+        "forecast_sell_in_estimate",
     }
 )
+
+
+class ForecastSource(StrEnum):
+    """The two demand forecasts an answer may draw on, never both in one turn (ADR-165)."""
+
+    AMAZON = "amazon"
+    CHRONOS = "chronos"
+
+
+CHRONOS_FORECAST_TOOLS = frozenset(
+    {
+        "forecast_list_asins",
+        "forecast_query_asins",
+        "forecast_summarize_asin",
+        "forecast_compare_asins",
+    }
+)
+"""The Chronos-2 tools; a test pins them to `tools.json` `sourceGates.chronos`."""
+AMAZON_FORECAST_TOOLS = frozenset(
+    {
+        "forecast_amazon_list_asins",
+        "forecast_amazon_query_asins",
+        "forecast_amazon_compare_asins",
+        "forecast_sell_in_estimate",
+    }
+)
+"""The tools that answer from Amazon's Data Kiosk forecast."""
+
+
+def forecast_source_of(tool_name: str) -> ForecastSource | None:
+    """Return the forecast a tool answers from, or None for a tool that reads no forecast."""
+    if tool_name in AMAZON_FORECAST_TOOLS:
+        return ForecastSource.AMAZON
+    if tool_name in CHRONOS_FORECAST_TOOLS:
+        return ForecastSource.CHRONOS
+    return None
 
 
 _RESULT_REF = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")

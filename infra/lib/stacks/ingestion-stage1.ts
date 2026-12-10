@@ -117,6 +117,8 @@ export const CANONICAL_DATASET_PREFIXES = [
   'fct_segment_profile',
   'fct_shopper_acquisition',
   'fct_shopper_acquisition_withheld',
+  'fct_vendor_demand_forecast',
+  'fct_vendor_sourcing_inventory',
 ] as const;
 
 /** `CANONICAL_DATASET_PREFIXES` as `dynamodb:LeadingKeys` patterns. */

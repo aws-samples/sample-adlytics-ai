@@ -1,0 +1,54 @@
+# The Amazon Data Kiosk forecast policy (ADR-165). Validated by `make validate-contracts` against
+# amazon-demand-forecast.schema.json and loaded by src/adapters/outbound/amazon_forecast_policy.py
+# into src/domain/forecasting/amazon_generation.py. A change is a new owner approval.
+schema_version: 1
+input:
+  forecast: fct_vendor_demand_forecast
+  sourcing: fct_vendor_sourcing_inventory
+  # Titles only.
+  product_metadata: dim_product
+  # Sunday, in the date.weekday() convention; Data Kiosk weeks start on Sunday [verified].
+  week_starts_on: 6
+  # Amazon forecasts weeks 0 to 47 [verified, dataset guide 2026-12-08]; the lake keeps all 48.
+  horizon_weeks: 48
+# Amazon's measures, units only (P1). No revenue or cost is derived from units.
+bands: [mean, p70, p80, p90]
+serving:
+  # One missed weekly retrieval plus two days.
+  stale_after_days: 16
+  page_rows: 50
+  tool_list_max: 50
+  compare_max_asins: 5
+  # The page's 4-, 8- and 13-week windows (P1); 48 weeks is declined for this slice (ADR-165).
+  views: [4, 8, 13]
+  default_view_weeks: 13
+  served_weeks: 13
+  rank_by: mean_13w
+  search: exact_asin
+  title_max_bytes: 400
+  item_max_bytes: 350000
+  max_asins: 50000
+# P3: shown labelled "accuracy not yet measured"; ADR-157 owns the scoring contract.
+accuracy:
+  state: not_yet_measured
+  score_after_weekly_snapshots: 13
+# P2, P5: the band summed over the lead time in whole weeks, minus on-hand, minus open POs.
+sell_in:
+  bands: [p70, p80, p90]
+  default_band: p80
+  lead_time_rounding: ceil_week
+  # Open POs may already include in-transit units [unverified], so it is shown, never subtracted.
+  subtract_in_transit: false
+  open_po_source: sourcing_view
+  alignment: same_marketplace_query_period_and_observed_day
+# D5, P4: the stream every served figure measures. 3P is out of scope.
+streams:
+  forecast: 1p_sell_through
+  open_purchase_order_units: 1p_sell_in
+  vendor_lead_time_days: 1p_sell_in
+  confirmed_units: 1p_sell_in
+  most_recent_submitted_units: 1p_sell_in
+  net_received_units: 1p_sell_in
+  sell_in_estimate: 1p_sell_in
+  sellable_on_hand_units: amazon_inventory
+  sellable_in_transit_units: amazon_inventory

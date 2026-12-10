@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "source": "amazon_data_kiosk",
+  "generation": null,
+  "freshness": {
+    "state": "unavailable",
+    "age_days": null,
+    "stale_after_days": 16,
+    "causes": []
+  },
+  "accuracy": "not_yet_measured",
+  "chronos_available": false,
+  "outcome": "no_generation",
+  "page": 1,
+  "page_count": 1,
+  "product_count": 0,
+  "withheld_count": 0,
+  "views": [
+    4,
+    8,
+    13
+  ],
+  "default_view_weeks": 13,
+  "sell_in_bands": [
+    "p70",
+    "p80",
+    "p90"
+  ],
+  "default_band": "p80",
+  "rows": []
+}

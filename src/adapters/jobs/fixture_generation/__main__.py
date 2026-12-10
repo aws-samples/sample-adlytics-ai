@@ -11,7 +11,8 @@ generates its inputs proves only that the generator agrees with itself, and revi
 change to a fixture is how a change to a source shape becomes visible in a diff.
 
 Serialisation lives here rather than in `shapes.py` because it is an adapter concern: the
-same flat rows become a CSV for AMC and JSONL for Data Kiosk, and the shape does not care.
+same flat rows become a CSV for AMC, and Data Kiosk view lines become JSONL; the shape does
+not care.
 
 Stdout is the interface, the same as the other gates: a command-line tool run by a make
 target, not a service.
@@ -40,6 +41,12 @@ from adapters.jobs.fixture_generation.conformance import (
     run_conformance,
 )
 from adapters.jobs.fixture_generation.daily import DAILY_BOUNDS, DailyInputs, build_daily
+from adapters.jobs.fixture_generation.data_kiosk import (
+    DATA_KIOSK_FACTS,
+    HIERARCHY_CONTRACT,
+    build_data_kiosk,
+    with_new_products,
+)
 from adapters.jobs.fixture_generation.deduplicated import (
     DEDUPLICATED_BOUND,
     DEDUPLICATED_CONTRACT,
@@ -126,7 +133,7 @@ def render(fixture: Fixture) -> str:
     if fixture.source_format is SourceFormat.JSON_DUAL_ARRAY:
         return json.dumps(fixture.document, indent=2) + "\n"
 
-    if fixture.source_format is SourceFormat.JSONL:
+    if fixture.source_format in {SourceFormat.JSONL, SourceFormat.JSONL_RECORDS}:
         return "".join(json.dumps(row, separators=(",", ":")) + "\n" for row in fixture.rows)
 
     # CSV, in AMC's dialect: a free-text value holding a quote is quoted with the quote
@@ -267,7 +274,7 @@ def build_fixtures(root: pathlib.Path) -> tuple[Fixture, ...]:
                 ),
             )
             for contract in contracts
-            if not periodic(contract.contract_id)
+            if not periodic(contract.contract_id) and contract.contract_id not in DATA_KIOSK_FACTS
         ),
         reported_units_adjustments(entity_catalog.shape),
     )
@@ -279,6 +286,11 @@ def build_fixtures(root: pathlib.Path) -> tuple[Fixture, ...]:
 
     def laid_out(contract: DataContract) -> Fixture:  # noqa: PLR0911 -- one return per layout
         contract_id = contract.contract_id
+        if contract_id in DATA_KIOSK_FACTS:
+            # The Data Kiosk forecast and sourcing views, nested, from `shape.data_kiosk`.
+            return build_data_kiosk(contract, entity_catalog)
+        if contract_id == HIERARCHY_CONTRACT:
+            return with_new_products(by_id[contract_id], entity_catalog)
         if contract_id in AUDIENCE_CONTRACTS:
             return build_audience(
                 packs[contract_id],

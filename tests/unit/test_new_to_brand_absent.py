@@ -152,8 +152,9 @@ def test_the_catalog_lists_the_gated_metric_once_beside_the_advertised_only_coun
     listed = _listed()
     # 64 before pack 5, which adds 15 metrics and the deferred window spend (design §6.3); packs
     # 6 and 7 add 11 frequency metrics; pack 8 adds 9 segment delivery metrics; packs 14 and 15
-    # add 15 cohort metrics (design §6.6).
-    assert len(listed) == 124
+    # add 15 cohort metrics (design §6.6); the Data Kiosk forecast adds 3 served facts
+    # (ADR-165): Amazon forecast units, the 1P sell-in estimate and Amazon inventory position.
+    assert len(listed) == 127
     assert listed.count(GATED_LABEL) == 1
     kept = catalog.metric(KEPT)
     assert kept is not None

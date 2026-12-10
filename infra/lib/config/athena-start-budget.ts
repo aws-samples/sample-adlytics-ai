@@ -21,6 +21,8 @@ export const PROVIDER_ATTEMPT_RECONCILER_RESERVED_CONCURRENCY = 1;
 export const INSIGHT_PRECOMPUTE_RESERVED_CONCURRENCY = 2;
 /** The demand-forecast input builder: one invocation at a time, its three statements in turn. */
 export const DEMAND_FORECAST_INPUT_RESERVED_CONCURRENCY = 1;
+/** Amazon's forecast publisher (ADR-165): one invocation at a time, its two statements in turn. */
+export const AMAZON_FORECAST_PUBLISHER_RESERVED_CONCURRENCY = 1;
 /** Each operator row is one process at a time per environment, by the runbook rule (F5). */
 export const OPERATOR_PROCESSES_PER_ROW = 1;
 /** A sequential caller drives one execution to terminal before starting the next (S3 census). */
@@ -36,6 +38,7 @@ export const ATHENA_START_BUDGET_ROW_IDS = [
   'reprocess_operator',
   'insight_precompute',
   'demand_forecast_input',
+  'amazon_forecast_publisher',
 ] as const;
 export type AthenaStartBudgetRowId = (typeof ATHENA_START_BUDGET_ROW_IDS)[number];
 
@@ -79,7 +82,11 @@ export type AthenaStartBudgetVerdict =
       readonly limit: number | string | null;
     };
 
-/** The eight rows at their configured maximum (the load row is its active-state value). */
+/**
+ * The nine rows at their configured maximum (the load row is its active-state value). The
+ * `demand_forecast_input` row is static: it is counted whether or not the Adlytics model is
+ * switched on, so switching it on never needs a budget change.
+ */
 export function athenaStartBudgetRows(config: AppConfig): readonly AthenaStartBudgetRow[] {
   const sequential = (rowId: AthenaStartBudgetRowId, reservedConcurrency: number) => ({
     rowId,
@@ -103,6 +110,7 @@ export function athenaStartBudgetRows(config: AppConfig): readonly AthenaStartBu
       startCap: config.athenaStartBudget.insightStartCap,
     },
     sequential('demand_forecast_input', DEMAND_FORECAST_INPUT_RESERVED_CONCURRENCY),
+    sequential('amazon_forecast_publisher', AMAZON_FORECAST_PUBLISHER_RESERVED_CONCURRENCY),
   ];
 }
 

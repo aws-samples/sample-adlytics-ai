@@ -45,12 +45,14 @@ from domain.curation.ingestion import (
 )
 from domain.curation.landing import Manifest
 from domain.curation.mapping import SourceDocument, suppression_flag
+from domain.curation.records import RecordElementsRequest, record_elements
 from domain.data_contracts.contract import (
     CELL_STATE_COLUMN,
     ContractError,
     DataContract,
     ExpectedCellSet,
     NullMeaning,
+    SourceFormat,
 )
 from domain.data_contracts.schema import (
     CONFORMED_PROVENANCE_COLUMNS,
@@ -248,8 +250,12 @@ class SemanticSidecarReceipt:
     predecessor_attempt_id: AttemptId | None = None
     terminal_event_kind: AttemptEventKind | None = None
     write_plan_key: str | None = None
+    excluded_marketplace_lines: int = 0
+    """Data Kiosk lines for another store than the manifest's, excluded and never loaded."""
 
     def __post_init__(self) -> None:
+        if self.excluded_marketplace_lines < 0:
+            raise ValueError("semantic sidecar excluded marketplace lines cannot be negative.")
         if self.write_plan_key is not None and not self.write_plan_key.strip():
             raise ValueError("semantic sidecar receipt write plan key cannot be blank.")
         if not self.source_publications:
@@ -659,6 +665,18 @@ def _metric_semantics_result(request: _CandidateRulesRequest) -> PrepublicationR
             for table, column in references_in_definition(metric.definition)
         )
     )
+    served = request.catalog.served_fact_for_dataset(request.pack.dataset.value)
+    if not metrics and served is not None:
+        # A served fact (ADR-165) binds its datasets to the dictionary without making them
+        # summable metrics: its tools serve stored figures, and no plan reads the lake for it.
+        return _rule(
+            _RuleSpec(
+                PrepublicationRuleFamily.METRIC_SEMANTICS,
+                f"metric.{request.pack.contract_id}.v2",
+                True,
+                f"Served by its own tools: {', '.join(served.served_by)}.",
+            )
+        )
     if not metrics:
         expected = (
             request.pack.role is SourcePackRole.FACT
@@ -2486,8 +2504,23 @@ class _ReceiptRequest:
     terminal_event_kind: AttemptEventKind
 
 
+def _excluded_marketplace_lines(request: SemanticSidecarRequest) -> int:
+    """Count a nested Data Kiosk delivery's lines for another store (`records.py`)."""
+    nested = [c for c in request.contracts if c.source_format is SourceFormat.JSONL_RECORDS]
+    if not nested:
+        return 0
+    return record_elements(
+        RecordElementsRequest(
+            contract=nested[0],
+            lines=request.document.rows,
+            marketplace=request.manifest.marketplace,
+        )
+    ).excluded_marketplace_lines
+
+
 def _receipt(request: _ReceiptRequest) -> SemanticSidecarReceipt:
     return SemanticSidecarReceipt(
+        excluded_marketplace_lines=_excluded_marketplace_lines(request.group.request),
         landed_delivery=request.group.request.landed_delivery,
         source_publications=request.prepared.sources,
         candidate=request.candidate,
@@ -2839,6 +2872,7 @@ class _PreparedDelivery:
     identity_failures: dict[str, str]
     sources: dict[str, SourceAlignedPublication]
     partitions: tuple[_PreparedPartition, ...]
+    excluded_marketplace_lines: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -3077,6 +3111,7 @@ def _prepare_delivery(
         identity_failures=identity_failures,
         sources=sources,
         partitions=tuple(prepared),
+        excluded_marketplace_lines=_excluded_marketplace_lines(request),
     )
 
 
@@ -3088,10 +3123,13 @@ class _ResultRequest:
     outcomes: dict[tuple[str, str], _PartitionOutcome]
 
 
-def _source_receipt(publication: SourceAlignedPublication) -> SemanticSidecarReceipt:
+def _source_receipt(
+    publication: SourceAlignedPublication, excluded_marketplace_lines: int = 0
+) -> SemanticSidecarReceipt:
     return SemanticSidecarReceipt(
         landed_delivery=publication.landed_delivery,
         source_publications=(publication,),
+        excluded_marketplace_lines=excluded_marketplace_lines,
     )
 
 
@@ -3124,14 +3162,24 @@ def _contract_result(request: _ResultRequest) -> SemanticSidecarResult:
             contract_id,
             SemanticSidecarOutcome.SOURCE_ONLY,
             "Empty source publication retained; no canonical bucket was invented.",
-            receipts=(_source_receipt(request.delivery.sources[contract_id]),),
+            receipts=(
+                _source_receipt(
+                    request.delivery.sources[contract_id],
+                    request.delivery.excluded_marketplace_lines,
+                ),
+            ),
         )
     if contract_id in request.delivery.identity_failures:
         return SemanticSidecarResult(
             contract_id,
             SemanticSidecarOutcome.BLOCKED,
             request.delivery.identity_failures[contract_id],
-            receipts=(_source_receipt(request.delivery.sources[contract_id]),),
+            receipts=(
+                _source_receipt(
+                    request.delivery.sources[contract_id],
+                    request.delivery.excluded_marketplace_lines,
+                ),
+            ),
         )
     candidates = tuple(
         item for item in request.controlled if item.reporting_contract_id == contract_id
@@ -3192,6 +3240,28 @@ def _prepared_projection_plan(
     )
 
 
+def _report_excluded_marketplace_lines(request: SemanticSidecarRequest, excluded: int) -> None:
+    """Log the Data Kiosk lines left out because they carry another store's data (ADR-165)."""
+    if excluded == 0:
+        return
+    report_operation(
+        OperationLog(
+            operation="ingest.excluded_marketplace_lines",
+            component="semantic_sidecar",
+            phase="prepare",
+            outcome="excluded",
+            severity=LogSeverity.INFO,
+            description="Data Kiosk lines for another store than the manifest's were left out.",
+            details={
+                "source_dataset": request.manifest.source_dataset,
+                "marketplace": request.manifest.marketplace,
+                "excluded_marketplace_lines": excluded,
+            },
+        ),
+        _LOGGER,
+    )
+
+
 @trace_boundary(INGEST_DELIVERY, INGEST_PARTITION)
 def run_semantic_sidecar(
     request: SemanticSidecarRequest,
@@ -3217,6 +3287,7 @@ def run_semantic_sidecar(
         contract_ids=contract_ids,
     ) as delivery_span:
         delivery = _prepare_delivery(request, tooling)
+        _report_excluded_marketplace_lines(request, delivery.excluded_marketplace_lines)
         controlled = _bind_controls(delivery.partitions, tooling.columns)
         groups = _prepared_groups(controlled)
         # Write-discipline §2.1: the feasibility callback sees the complete prepared roster

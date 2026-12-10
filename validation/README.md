@@ -1184,8 +1184,8 @@ to invoke an evaluator again.
 ### Agent-mode regression
 
 Run before and after a change to the agent prompt, a tool description, or the model, and record the
-two reports with the change (agent-evaluation-validity steering). The question set is
-`validation/agent-regression-v2.json`, so a baseline must be a report of set version 2; the runner,
+two reports with the change (agent-evaluation-validity steering). The default question set is
+`validation/agent-regression-v4.json`, so a baseline must be a report of set version 4; the runner,
 its primed questions, and its report are defined in the Agent Quality Loop design's [regression path](../docs/capabilities/agent-quality-loop/low-level-design.md#regression-path-adr-079).
 
 ```bash
@@ -1710,6 +1710,11 @@ before the shot. The other images are still the 2026-10-23 capture.
   Demand forecast page (`feat/forecast-ui-phase1` `3d29360a` with PR #7). Exit 0. Both were
   viewed, then copied into `docs/images/`: synthetic data only, no email address, account number,
   host name or token. `docs/images/` totals 5,262,043 bytes within the 6 MiB budget.
+- **Demand forecast recaptured, 2026-12-09.** `demand-forecast.png` and `demand-forecast-product.png`
+  were captured at 21:54 UTC at the Data Kiosk forecast's dev acceptance, against the dev website
+  origin holding synthetic data, with the Adlytics model switched off. They show Amazon's
+  forecast view. Both were viewed, then copied into `docs/images/`: synthetic data only, no email
+  address, account number, host name or token.
 - **Realistic campaign data, 2026-12-08.** Captured 20:45 to 20:46 UTC with
   `ADL_CAPTURE_ONLY=spend-response,products-and-ads,reach,audiences` and `ADL_CAPTURE_OUT`, persona
   `probe-a`, against the dev website origin holding the

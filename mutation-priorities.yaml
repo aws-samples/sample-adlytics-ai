@@ -531,6 +531,9 @@ tiers:
       - tests/unit/test_probe_evaluation_custody.py
       - tests/unit/test_quality_review_client.py
       - tests/unit/test_record_family_stores.py
+    - unit: src/domain/forecasting/amazon_generation.py
+      tests:
+      - tests/unit/test_amazon_forecast_generation.py
     - unit: src/domain/forecasting/artifact_roster.py
       tests:
       - tests/unit/test_forecasting_artifact_roster.py

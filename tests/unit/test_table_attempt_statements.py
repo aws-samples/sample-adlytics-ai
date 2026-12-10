@@ -533,7 +533,8 @@ def test_t2_both_envelopes_stay_under_the_bound_for_every_catalog_table() -> Non
             *CATALOG.current_by_dataset.values(),
         )
     }
-    assert len(tables) == 54
+    # 54 before the two Data Kiosk contracts (ADR-165): two source-aligned tables, two facts.
+    assert len(tables) == 58
     unit = tuple(f"{index:03d}" + "i" * 125 for index in range(37))
     union = tuple(f"{index:03d}" + "u" * 125 for index in range(888))
     assert {len(identity.encode("utf-8")) for identity in (*unit, *union)} == {128}

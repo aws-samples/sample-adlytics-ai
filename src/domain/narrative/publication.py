@@ -80,6 +80,16 @@ class QualifierKind(StrEnum):
     """A spend-response figure (ADR-164) holds only within the weekly spend it was fitted on."""
     SEPARATE_LINES = "separate_lines"
     """A move's campaign lines (ADR-164, Q2) are never added or netted into one sales figure."""
+    STREAM = "stream"
+    """The stream a figure measures (ADR-165): 1P sell-through, 1P sell-in or Amazon inventory."""
+    ACCURACY_NOT_MEASURED = "accuracy_not_measured"
+    """Amazon's forecast (ADR-165): shown with no measured accuracy until ADR-157 scores it."""
+    ESTIMATE = "estimate"
+    """The 1P sell-in estimate (ADR-165): our arithmetic on Amazon's figures, never an order."""
+    BAND_SUM = "band_sum"
+    """A sum of weekly percentiles (ADR-165): an upper sum, never the percentile of the total."""
+    BACKORDER = "backorder"
+    """A negative sellable on-hand (ADR-165): Amazon counts backorders as negative units."""
 
 
 @dataclass(frozen=True, slots=True)

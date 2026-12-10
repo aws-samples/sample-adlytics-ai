@@ -25,6 +25,13 @@ import forecastList from '../test/fixtures/demand-forecast-list.json';
 import forecastDetail from '../test/fixtures/demand-forecast-detail.json';
 import forecastNotForecast from '../test/fixtures/demand-forecast-detail-not-forecast.json';
 import forecastStatus from '../test/fixtures/demand-forecast-status-stale.json';
+import amazonDetail from '../test/fixtures/amazon-forecast-detail.json';
+import amazonNotIn from '../test/fixtures/amazon-forecast-detail-not-in.json';
+import amazonList from '../test/fixtures/amazon-forecast-list.json';
+import amazonListNone from '../test/fixtures/amazon-forecast-list-no-generation.json';
+import amazonStatus from '../test/fixtures/amazon-forecast-status.json';
+import amazonStatusChronos from '../test/fixtures/amazon-forecast-status-stale-chronos.json';
+import amazonStatusNone from '../test/fixtures/amazon-forecast-status-no-generation.json';
 
 const canonicalRoutes = ['/campaigns/'] as const;
 
@@ -846,11 +853,17 @@ test('a serving refusal shows the server\'s own text, and the status region keep
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
-/** The forecast read routes from the shared wire fixtures; B0FIXTUR01 reads its forecast, any other product the no-forecast one. */
+/**
+ * The Adlytics model's forecast read routes from the shared wire fixtures; B0FIXTUR01 reads its
+ * forecast, any other product the no-forecast one. The page keeps the Adlytics model as its chosen
+ * source, and Amazon's status says the deployment serves it (ADR-165).
+ */
 async function mockForecast(page: Page, { detail = forecastDetail, list = forecastList }: {
   readonly detail?: typeof forecastDetail;
   readonly list?: typeof forecastList;
 } = {}): Promise<void> {
+  await page.addInitScript(() => { localStorage.setItem('adlytics.forecast-source', 'chronos'); });
+  await page.route('**/api/amazon-forecast**', (route) => route.fulfill({ body: JSON.stringify(amazonStatusChronos), contentType: 'application/json', status: 200 }));
   await page.route('**/api/demand-forecast**', (route) => {
     const url = new URL(route.request().url());
     const asin = url.searchParams.get('asin');
@@ -860,6 +873,37 @@ async function mockForecast(page: Page, { detail = forecastDetail, list = foreca
     return route.fulfill({ body: JSON.stringify(body), contentType: 'application/json', status: 200 });
   });
 }
+/** Amazon's forecast read routes (ADR-165): B0FIXTUR01 reads its stored item, any other ASIN `not_in_forecast`. */
+async function mockAmazonForecast(page: Page, { none = false }: { readonly none?: boolean } = {}): Promise<void> {
+  await page.route('**/api/amazon-forecast**', (route) => {
+    const url = new URL(route.request().url());
+    const asin = url.searchParams.get('asin');
+    const body = url.pathname.endsWith('/status')
+      ? (none ? amazonStatusNone : amazonStatus)
+      : asin === null ? (none ? amazonListNone : amazonList) : asin === 'B0FIXTUR01' ? amazonDetail : amazonNotIn;
+    return route.fulfill({ body: JSON.stringify(body), contentType: 'application/json', status: 200 });
+  });
+}
+test("/demand-forecast/ opens on Amazon's forecast, its product and sell-in panel fit at 390 px, and no generation shows ABS-DF-4 (M1)", async ({ page }) => {
+  await mockAuthenticatedV2(page);
+  await mockAmazonForecast(page);
+  await page.setViewportSize({ height: 1000, width: 1440 });
+  expect((await page.goto('/demand-forecast/'))?.ok()).toBe(true);
+  await expect(page.getByRole('table', { name: /^Check these first: largest forecast demand, 13 weeks of Amazon's forecast/ })).toBeVisible();
+  await expect(page.getByText('Accuracy not yet measured')).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Forecast source' })).toHaveCount(0);
+  await axeClean(page);
+  await page.setViewportSize({ height: 844, width: 390 });
+  await page.goto('/demand-forecast/?asin=B0FIXTUR01');
+  await expect(page.getByRole('region', { name: 'Estimated 1P sell-in' })).toContainText('36 units');
+  await noSidewaysOverflow(page);
+  await axeClean(page);
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await mockAuthenticatedV2(page);
+  await mockAmazonForecast(page, { none: true });
+  await page.goto('/demand-forecast/');
+  await expect(page.getByText("Amazon hasn't published a demand forecast for this vendor. Amazon forecasts only products a vendor manufactures.")).toBeVisible();
+});
 /** Tab forward until the focused element is the one named, or give up after `limit` presses. */
 async function tabTo(page: Page, within: string, label: string, limit = 80): Promise<boolean> {
   for (let press = 0; press < limit; press += 1) {

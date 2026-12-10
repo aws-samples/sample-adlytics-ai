@@ -197,6 +197,19 @@ DEEP_INPUT_REVISIONS: Final[tuple[tuple[str, str], ...]] = (
     # Retail health render format 14: the body states its page-wide freshness qualifiers once
     # and the decoder expands them back into each row; deep inputs are unchanged.
     ("2026-12-08.1", "f7f45368e60cf9b4514abb400aeff9f80b6d26ca4a63935f669fea009a11e10e"),
+    # Data Kiosk forecast (ADR-165): MeasurementBasis gains AMAZON_FORECAST and the catalog its
+    # served facts; deep inputs are unchanged.
+    ("2026-12-09.1", "db2780b9bf6e20547890407e45e4b4502d7e4b6b7605f30e2ccf94f07efcdca4"),
+    # Data Kiosk forecast (ADR-165): the span contract gains AMAZON_FORECAST_PUBLISH; deep
+    # inputs are unchanged. Deploys with 2026-12-09.1.
+    ("2026-12-09.2", "25a7131f49908d4af9bec0d31eda7218e36a735ce9264020733b00c924464392"),
+    # Data Kiosk forecast (ADR-165): QualifierKind gains STREAM, ACCURACY_NOT_MEASURED, ESTIMATE
+    # and BAND_SUM, and the dictionary its served facts; deep inputs are unchanged. Deploys with
+    # 2026-12-09.1 and .2.
+    ("2026-12-09.3", "d62b40e64d6c53e291ad52956a24a5b9ef87722e6f6fb9a0f60a8ee5175a00d8"),
+    # Data Kiosk forecast (ADR-165): QualifierKind gains BACKORDER for a negative on-hand; deep
+    # inputs are unchanged. Deploys with 2026-12-09.1 to .3.
+    ("2026-12-09.4", "e173386138da6fbe8cb2c8fee2fb72b341590f12fec0391f4c1d1af50a3442df"),
 )
 DEEP_INPUT_REVISION: Final[str] = DEEP_INPUT_REVISIONS[-1][0]
 """The revision every deep cache key carries (``#DEEPINPUT#<revision>``)."""

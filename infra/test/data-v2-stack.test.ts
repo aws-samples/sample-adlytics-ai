@@ -117,7 +117,7 @@ describe('isolated retained Semantic V2 storage', () => {
       ...generated.sourceAlignedTables.map((table) => table.name),
       ...generated.canonicalCandidateTables.map((table) => table.name),
     ]).size;
-    expect(staging).toBe(54);
+    expect(staging).toBe(58);
     const expected =
       generated.sourceAlignedTables.length +
       generated.canonicalCandidateTables.length +
@@ -487,7 +487,7 @@ describe('ADR-149 staging storage (ING-INFRA, T-14)', () => {
     };
     expect(() => stagingTables(loaded)).toThrow(/candidate and current columns differ/);
     // Control: the committed catalog stages cleanly.
-    expect(stagingTables(loadGeneratedV2Storage(TABLES))).toHaveLength(54);
+    expect(stagingTables(loadGeneratedV2Storage(TABLES))).toHaveLength(58);
   });
 
   it('refuses at synth a catalog column named like a staging column', () => {

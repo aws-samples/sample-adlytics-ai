@@ -5617,6 +5617,7 @@ ATHENA_STATIC_CALLER_ROWS: Final = {
     "reprocess_operator": 1,
     "insight_precompute": 8,
     "demand_forecast_input": 1,
+    "amazon_forecast_publisher": 1,
 }
 ATHENA_ACTIVE_DML_QUOTA: Final = 200
 ATHENA_CHAT_RESERVE: Final = 20

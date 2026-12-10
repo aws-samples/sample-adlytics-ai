@@ -68,6 +68,7 @@ from domain.shared_kernel.errors import (
 )
 from domain.shared_kernel.provenance import FreshnessStatus
 from domain.shared_kernel.values import DateRange
+from ports.outbound.amazon_forecast import AmazonSnapshotSelection
 from ports.outbound.forecast_history_selection import (
     ForecastHistorySelectionRequest,
     ForecastHistorySelectionResult,
@@ -1295,6 +1296,50 @@ class _ForecastHistoryRead(NamedTuple):
 
 
 @dataclass(frozen=True, slots=True)
+class _HistorySources:
+    current: CurrentPublicationInspectionPort
+    packs: tuple[SourcePack, ...]
+    contracts: tuple[DataContract, ...]
+    bridge: CommerceIdentityBridge
+
+
+def _pinned_history(sources: _HistorySources, read: _ForecastHistoryRead) -> PinnedContractHistory:
+    """Pin one contract's CURRENT publications in a window, oldest bucket first."""
+    contract_id, filters, horizon, window = read
+    pack = next((item for item in sources.packs if item.contract_id == contract_id), None)
+    contract = next((item for item in sources.contracts if item.contract_id == contract_id), None)
+    if pack is None or contract is None:
+        raise ValueError(f"{contract_id}: no declared source pack and contract.")
+    found: dict[str, SuccessfulPublication] = {}
+    for scope in publication_scopes_for(
+        PublicationScopeRequest(pack, contract, sources.bridge, filters)
+    ):
+        for publication in sources.current.current_for_scope(scope, horizon=horizon):
+            bucket = publication.partition.bucket.window
+            if bucket.end <= window.end and bucket.start >= window.start:
+                found[publication.partition.identity] = publication
+    ordered = sorted(
+        found.values(),
+        key=lambda item: (item.partition.bucket.window.start, item.partition.identity),
+    )
+    return PinnedContractHistory(
+        contract_id=contract_id,
+        pins=tuple(
+            PinnedPublication(
+                item.partition.identity,
+                item.publication_id.value,
+                item.fencing_token,
+                publication_digest(item),
+            )
+            for item in ordered
+        ),
+        buckets=tuple(item.partition.bucket.window for item in ordered),
+        covered=_normalize(tuple(item.partition.bucket.window for item in ordered)),
+        newest_published_at=max((item.published_at for item in ordered), default=None),
+    )
+
+
+@dataclass(frozen=True, slots=True)
 class ForecastHistorySelector:
     """`ForecastHistorySelectionPort` over the publisher-identical scopes of three contracts.
 
@@ -1311,37 +1356,8 @@ class ForecastHistorySelector:
     bridge: CommerceIdentityBridge
 
     def _history(self, read: _ForecastHistoryRead) -> PinnedContractHistory:
-        contract_id, filters, horizon, window = read
-        pack = next((item for item in self.packs if item.contract_id == contract_id), None)
-        contract = next((item for item in self.contracts if item.contract_id == contract_id), None)
-        if pack is None or contract is None:
-            raise ValueError(f"{contract_id}: no declared source pack and contract.")
-        found: dict[str, SuccessfulPublication] = {}
-        for scope in publication_scopes_for(
-            PublicationScopeRequest(pack, contract, self.bridge, filters)
-        ):
-            for publication in self.current.current_for_scope(scope, horizon=horizon):
-                bucket = publication.partition.bucket.window
-                if bucket.end <= window.end and bucket.start >= window.start:
-                    found[publication.partition.identity] = publication
-        ordered = sorted(
-            found.values(),
-            key=lambda item: (item.partition.bucket.window.start, item.partition.identity),
-        )
-        return PinnedContractHistory(
-            contract_id=contract_id,
-            pins=tuple(
-                PinnedPublication(
-                    item.partition.identity,
-                    item.publication_id.value,
-                    item.fencing_token,
-                    publication_digest(item),
-                )
-                for item in ordered
-            ),
-            buckets=tuple(item.partition.bucket.window for item in ordered),
-            covered=_normalize(tuple(item.partition.bucket.window for item in ordered)),
-            newest_published_at=max((item.published_at for item in ordered), default=None),
+        return _pinned_history(
+            _HistorySources(self.current, self.packs, self.contracts, self.bridge), read
         )
 
     def select(self, request: ForecastHistorySelectionRequest) -> ForecastHistorySelectionResult:
@@ -1364,6 +1380,43 @@ class ForecastHistorySelector:
                     DateRange(date.min, request.window.end),
                 )
             ),
+        )
+
+
+AMAZON_FORECAST_CONTRACT: Final = "vendor-demand-forecast"
+AMAZON_SOURCING_CONTRACT: Final = "vendor-sourcing-inventory"
+
+
+@dataclass(frozen=True, slots=True)
+class AmazonSnapshotSelector:
+    """`AmazonSnapshotSelectionPort`: the newest CURRENT forecast, sourcing and product pins.
+
+    The same scope walk as `ForecastHistorySelector`, newest-first, one publication per contract:
+    each Data Kiosk retrieval is a system-first-observed snapshot, so the newest bucket is the
+    newest retrieval (ADR-165).
+    """
+
+    current: CurrentPublicationInspectionPort
+    packs: tuple[SourcePack, ...]
+    contracts: tuple[DataContract, ...]
+    bridge: CommerceIdentityBridge
+
+    def select(self, marketplace_key: str) -> AmazonSnapshotSelection:
+        """Return the newest pin of each contract; a scope with none contributes no pin."""
+        sources = _HistorySources(self.current, self.packs, self.contracts, self.bridge)
+        filters = {"marketplace_key": marketplace_key}
+        everything = DateRange(date.min, date.max)
+
+        def newest(contract_id: str) -> PinnedContractHistory:
+            return _pinned_history(
+                sources,
+                _ForecastHistoryRead(contract_id, filters, ScopeHorizon(newest=1), everything),
+            )
+
+        return AmazonSnapshotSelection(
+            forecast=newest(AMAZON_FORECAST_CONTRACT),
+            sourcing=newest(AMAZON_SOURCING_CONTRACT),
+            products=newest(FORECAST_PRODUCTS_CONTRACT),
         )
 
 

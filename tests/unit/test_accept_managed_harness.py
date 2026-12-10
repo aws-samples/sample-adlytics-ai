@@ -458,8 +458,15 @@ def test_a_receipt_that_is_not_the_streamed_shape_is_refused(
 
 @pytest.mark.covers("ADR-083", "ADR-163")
 def test_the_declared_tools_are_catalog_measurement_and_forecast_only() -> None:
-    names = harness._tool_contract()  # pyright: ignore[reportPrivateUsage]
+    names = harness._tool_contract(chronos_enabled=True)  # pyright: ignore[reportPrivateUsage]
     assert set(names) == set(harness._DIRECT_QUESTIONS)  # pyright: ignore[reportPrivateUsage]
+    default = harness._tool_contract()  # pyright: ignore[reportPrivateUsage]
+    assert set(names) - set(default) == {
+        "forecast_list_asins",
+        "forecast_query_asins",
+        "forecast_summarize_asin",
+        "forecast_compare_asins",
+    }
     assert {harness._tool_family(name) for name in names} == {  # pyright: ignore[reportPrivateUsage]
         "catalog",
         "measurement",

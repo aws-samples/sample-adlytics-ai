@@ -289,6 +289,22 @@ def checksum_of(body: bytes) -> str:
     return f"{CHECKSUM_PREFIX}{hashlib.sha256(body).hexdigest()}"
 
 
+def _leaf_paths(value: dict[str, object], prefix: str = "") -> set[str]:
+    """Name every scalar leaf of a nested line in canonical notation (`metrics[].x`)."""
+    found: set[str] = set()
+    for name, item in value.items():
+        path = f"{prefix}{name}"
+        if isinstance(item, dict):
+            found |= _leaf_paths(cast("dict[str, object]", item), f"{path}.")
+        elif isinstance(item, list):
+            for element in cast("list[object]", item):
+                if isinstance(element, dict):
+                    found |= _leaf_paths(cast("dict[str, object]", element), f"{path}[].")
+        else:
+            found.add(path)
+    return found
+
+
 def declared_columns_of(text: str, *, source_format: str) -> tuple[str, ...]:
     """Read the column names a delivered object actually contains.
 
@@ -296,10 +312,12 @@ def declared_columns_of(text: str, *, source_format: str) -> tuple[str, ...]:
     evidence. Taking it from the contract would make the header assertion compare a contract
     against itself and pass whatever arrived.
 
-    Three shapes, matching the three readers. A CSV's header is its first line. A JSONL file's
-    columns are the union of its records' keys. A vendor document's columns are the union of
-    the keys of every repeating array's elements — found by shape rather than by name, because
-    naming the array here would duplicate a contract's own knowledge of which one it reads.
+    Four shapes, matching the four readers. A CSV's header is its first line. A nested Data Kiosk
+    file's columns are the canonical leaf paths of its lines, so `metrics[].groupByKey.asin` is
+    evidence the nested shape arrived. A JSONL file's columns are the union of its records' keys.
+    A vendor document's columns are the union of the keys of every repeating array's elements —
+    found by shape rather than by name, because naming the array here would duplicate a
+    contract's own knowledge of which one it reads.
     """
     if source_format == "csv":
         # Through AMC's dialect like every other AMC CSV read; only the header line is needed.
@@ -307,6 +325,12 @@ def declared_columns_of(text: str, *, source_format: str) -> tuple[str, ...]:
         names = read_rows(header.strip())[:1]
         return tuple(name.strip() for row in names for name in row if name.strip())
 
+    if source_format == "jsonl_records":
+        leaves: set[str] = set()
+        for line in text.splitlines():
+            if line.strip():
+                leaves |= _leaf_paths(_mapping(json.loads(line), key="a Data Kiosk line"))
+        return tuple(sorted(leaves))
     if source_format == "jsonl":
         found: set[str] = set()
         for line in text.splitlines():

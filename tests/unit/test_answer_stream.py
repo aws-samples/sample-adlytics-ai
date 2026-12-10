@@ -76,6 +76,7 @@ def test_activity_and_refusal_vocabularies_are_closed() -> None:
     assert {code.value for code in StreamRefusalReasonCodeV4} == {
         "dependency_unavailable",
         "no_answer",
+        "forecast_source_mixed",
     }
 
 

@@ -210,6 +210,18 @@ class DemandForecastPublisherSettings:
 
 
 @dataclass(frozen=True, slots=True)
+class AmazonForecastPublisherSettings:
+    """The Amazon forecast publisher's lake, table and set (ADR-165). All required."""
+
+    semantic_publications_table: str
+    semantic_v2_bucket: str
+    athena_batch_workgroup: str
+    semantic_v2_current_database: str
+    forecast_table: str
+    marketplace_key: str
+
+
+@dataclass(frozen=True, slots=True)
 class PresetArtifactBackfillSettings:
     """The declared FIFO target consumed only by the backfill custom resource."""
 
@@ -503,6 +515,35 @@ def demand_forecast_publisher_settings(
             context={"missing": missing},
         )
     return DemandForecastPublisherSettings(**found)
+
+
+_AMAZON_FORECAST_PUBLISHER_ENV: tuple[tuple[str, str], ...] = (
+    ("semantic_publications_table", "SEMANTIC_PUBLICATIONS_TABLE"),
+    ("semantic_v2_bucket", "SEMANTIC_V2_BUCKET"),
+    ("athena_batch_workgroup", "SEMANTIC_V2_ATHENA_BATCH_WORKGROUP"),
+    ("semantic_v2_current_database", "SEMANTIC_V2_CURRENT_DATABASE"),
+    ("forecast_table", "DEMAND_FORECAST_TABLE"),
+    ("marketplace_key", "DEMAND_FORECAST_MARKETPLACE_KEY"),
+)
+
+
+def amazon_forecast_publisher_settings(
+    source: Mapping[str, str] | None = None,
+) -> AmazonForecastPublisherSettings:
+    """Resolve the Amazon publisher's settings; refuse, naming each, any missing value."""
+    values = source if source is not None else os.environ
+    found = {
+        field: values.get(f"{ENV_PREFIX}{name}", "").strip()
+        for field, name in _AMAZON_FORECAST_PUBLISHER_ENV
+    }
+    missing = sorted(field for field, value in found.items() if not value)
+    if missing:
+        raise InvariantError(
+            CONFIG_UNRESOLVED,
+            "Amazon forecast publisher configuration is incomplete.",
+            context={"missing": missing},
+        )
+    return AmazonForecastPublisherSettings(**found)
 
 
 @lru_cache(maxsize=1)
@@ -1726,6 +1767,10 @@ class Settings(BaseSettings):
     """ADR-163: blank by default; only the forecast read functions require the three."""
     demand_forecast_marketplace_key: str = ""
     demand_forecast_check_schedule: str = ""
+    demand_forecast_chronos_enabled: bool = False
+    """ADR-165: Chronos-2 routes and tools are served only when this is exactly `true`."""
+    amazon_forecast_check_schedule: str = ""
+    """ADR-165: the Amazon publisher's daily schedule; blank means no next check is reported."""
     athena_result_reuse_max_age_minutes: int = Field(ge=0, le=MAX_RESULT_REUSE_MINUTES)
     athena_query_batch_max_concurrency: int = Field(ge=1)
 
@@ -1787,6 +1832,8 @@ class Settings(BaseSettings):
             raise ValueError("the demand forecast reader settings must be configured together")
         if self.demand_forecast_check_schedule:
             parse_daily_schedule(self.demand_forecast_check_schedule)
+        if self.amazon_forecast_check_schedule:
+            parse_daily_schedule(self.amazon_forecast_check_schedule)
         return self
 
     @property
@@ -1975,6 +2022,8 @@ class DemandForecastReaderValues:
     forecast_table: str
     marketplace_key: str
     check_schedule: DailySchedule
+    chronos_enabled: bool = False
+    amazon_check_schedule: DailySchedule | None = None
 
 
 def demand_forecast_reader(value: Settings) -> DemandForecastReaderValues:
@@ -1998,6 +2047,12 @@ def demand_forecast_reader(value: Settings) -> DemandForecastReaderValues:
         forecast_table=value.demand_forecast_table,
         marketplace_key=value.demand_forecast_marketplace_key,
         check_schedule=parse_daily_schedule(value.demand_forecast_check_schedule),
+        chronos_enabled=value.demand_forecast_chronos_enabled,
+        amazon_check_schedule=(
+            parse_daily_schedule(value.amazon_forecast_check_schedule)
+            if value.amazon_forecast_check_schedule
+            else None
+        ),
     )
 
 

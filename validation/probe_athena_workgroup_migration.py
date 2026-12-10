@@ -80,6 +80,7 @@ BUDGETED_FUNCTIONS: Final = {
     "provider_attempt_reconciler": "ProviderAttemptReconciler",
     "insight_precompute": "InsightPrecompute",
     "demand_forecast_input": "DemandForecastInput",
+    "amazon_forecast_publisher": "AmazonForecastPublisher",
 }
 """Each Lambda budget row and its function, `adlytics-<env>-<name>`."""
 CAPPED_ROWS: Final = frozenset({"baker", "insight_precompute"})

@@ -357,6 +357,7 @@ def _target(
     currency: str | None, display: str, totals: tuple[str, ...] = ("4", "8", "13")
 ) -> dict[str, object]:
     return {
+        "stream": "1p_sell_through",
         "chosen_model": "chronos2",
         "withheld_reason": None,
         "currency_code": currency,

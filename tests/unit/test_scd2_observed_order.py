@@ -125,5 +125,10 @@ def test_pb2_every_dimension_phase_b_lands_buckets_by_its_source_business_date()
         for cid, pack in packs.items()
         if pack["time"]["observationBasis"] == "system_first_observed"
     }
-    assert first_observed == {"vendor-product-hierarchy"}
-    assert not any("vendor-product-hierarchy" in item.fixture for item in phase_b())
+    # The hierarchy, and Amazon's forecast and sourcing snapshots (ADR-165 point 2).
+    assert first_observed == {
+        "vendor-product-hierarchy",
+        "vendor-demand-forecast",
+        "vendor-sourcing-inventory",
+    }
+    assert not any(cid in item.fixture for item in phase_b() for cid in first_observed)

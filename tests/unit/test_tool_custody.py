@@ -1,16 +1,23 @@
 # SPDX-License-Identifier: MIT-0
 """What tool custody and the governed trajectory retain, so audit and evaluation can use them."""
 
+import json
+from pathlib import Path
+
 import pytest
 from governed_evidence_fixture import FIXTURE_TOOL_RESULT_REF, shaped_response
 
 from domain.conversation.tool_custody import (
+    AMAZON_FORECAST_TOOLS,
+    CHRONOS_FORECAST_TOOLS,
     AgentToolCustodyV1,
+    ForecastSource,
     HarnessStepDispositionV1,
     HarnessToolStepV1,
     ToolCustodyDispositionV1,
     ValidatedToolResultV1,
     evaluation_grounding_sets,
+    forecast_source_of,
     validate_harness_trajectory,
 )
 from domain.narrative.publication import (
@@ -20,6 +27,8 @@ from domain.narrative.publication import (
     RenderingKind,
     grounded_refusal,
 )
+
+ROOT_FOR_GATES = Path(__file__).resolve().parents[2]
 
 pytestmark = pytest.mark.unit
 
@@ -325,3 +334,17 @@ def test_a_superseded_refusal_carrying_a_qualifier_keeps_its_obligations() -> No
     projected = evaluation_grounding_sets(value)
 
     assert projected[0] == qualified
+
+
+@pytest.mark.covers("ADR-165")
+def test_the_forecast_source_sets_match_the_generated_source_gates() -> None:
+    """The runtime's source control and the deploy-time switch name the same Chronos-2 tools."""
+    document = json.loads((ROOT_FOR_GATES / "contracts/generated/tools.json").read_text())
+    declared = {tool["name"] for tool in document["tools"]}
+    chronos = set(document["sourceGates"]["chronos"])
+    forecasts = {name for name in declared if name.startswith("forecast_")}
+    assert chronos == set(CHRONOS_FORECAST_TOOLS)
+    assert forecasts - chronos == set(AMAZON_FORECAST_TOOLS)
+    assert {forecast_source_of(name) for name in AMAZON_FORECAST_TOOLS} == {ForecastSource.AMAZON}
+    assert {forecast_source_of(name) for name in CHRONOS_FORECAST_TOOLS} == {ForecastSource.CHRONOS}
+    assert forecast_source_of("catalog_list_metrics") is None

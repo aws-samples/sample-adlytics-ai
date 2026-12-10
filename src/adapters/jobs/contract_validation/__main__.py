@@ -25,7 +25,7 @@ from domain.data_contracts.validation import (
 )
 from domain.presentation.insights import validate_insight_contracts
 
-from .forecast_policy import validate_forecast_policy
+from .forecast_policy import validate_amazon_forecast_policy, validate_forecast_policy
 from .insight_loader import load_insight_contracts
 from .loader import load_contracts, load_registry
 from .saturation_policy import validate_saturation_policy
@@ -40,12 +40,12 @@ def _repo_root() -> Path:
 
 
 def _forecast_policy_valid(root: Path) -> bool:
-    """Report the demand-forecast policy's findings; True when it has none."""
-    findings = validate_forecast_policy(root)
+    """Report both demand-forecast policies' findings; True when they have none."""
+    findings = (*validate_forecast_policy(root), *validate_amazon_forecast_policy(root))
     for finding in findings:
         print(f"  {finding}", file=sys.stderr)
     if not findings:
-        print("  demand-forecast policy: OK")
+        print("  demand-forecast policies (Chronos-2 and Amazon): OK")
     return not findings
 
 

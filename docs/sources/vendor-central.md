@@ -33,9 +33,9 @@ All eight vendor report types are current. All are **Vendor only**, role **Brand
 |---|---|
 | `GET_VENDOR_SALES_REPORT` | current — **in scope** |
 | `GET_VENDOR_TRAFFIC_REPORT` | current — **in scope** |
-| `GET_VENDOR_INVENTORY_REPORT` | current |
+| `GET_VENDOR_INVENTORY_REPORT` | current — not built; Data Kiosk `sourcingView` supplies its sourcing and stock fields ([ADR-165](../decisions/adr-165-default-the-demand-forecast-to-amazons-data-kiosk-forecast.md)) |
 | `GET_VENDOR_NET_PURE_PRODUCT_MARGIN_REPORT` | current |
-| `GET_VENDOR_FORECASTING_REPORT` | current |
+| `GET_VENDOR_FORECASTING_REPORT` | current — not built; the documented fallback for Data Kiosk's forecast, with `forecastGenerationDate` and RETAIL/FRESH ([ADR-165](../decisions/adr-165-default-the-demand-forecast-to-amazons-data-kiosk-forecast.md)) |
 | `GET_VENDOR_REAL_TIME_SALES_REPORT` | current |
 | `GET_VENDOR_REAL_TIME_TRAFFIC_REPORT` | current |
 | `GET_VENDOR_REAL_TIME_INVENTORY_REPORT` | current |
@@ -278,7 +278,7 @@ Details **[verified]**:
 
 ### Data Kiosk — the second vendor surface
 
-**Committed as the source of the ASIN hierarchy, and only that** ([ADR-020](../decisions/adr-020-vendor-sources-split-by-capability.md)). It is also where Amazon's vendor-analytics development is actually happening — every 2025–2026 vendor-analytics release note lands there, not in the Reports API. Dataset `analytics_vendorAnalytics_2024_09_30`. **[verified]**
+**Committed as the source of the ASIN hierarchy, Amazon's demand forecast and the vendor's sourcing position** ([ADR-020](../decisions/adr-020-vendor-sources-split-by-capability.md), amended by [ADR-165](../decisions/adr-165-default-the-demand-forecast-to-amazons-data-kiosk-forecast.md)). It is also where Amazon's vendor-analytics development is actually happening — every 2025–2026 vendor-analytics release note lands there, not in the Reports API. Dataset `analytics_vendorAnalytics_2024_09_30`. **[verified]**
 
 **Hierarchy time is technical first observation, not Amazon business-effective time.** The dataset
 exposes current hierarchy attributes and no verified observation/effective-date field, and this
@@ -290,12 +290,20 @@ the first snapshot is unknown, changes between snapshots collapse, a source corr
 indistinguishable from a hierarchy change, and this technical day must never be joined to Vendor
 fact dates as though both were business dates.
 
+**Query Q0, the hierarchy.** A `manufacturingView` grouped by `asin`, `parentAsin`, `productTitle`, `brand` and `brandCode`. Each result line holds `startDate`, `endDate`, `marketplaceId`, `totals{}` and `metrics[{groupByKey{…}}]` [verified, schema and GitHub #5455, read 2026-12-08]. Contract `vendor-product-hierarchy` reads it as `source_format: jsonl_records` with `record_path: metrics[]`; a line for another store than the manifest's is excluded and counted.
+
+**Query Q1, the forecast.** A `manufacturingView` grouped by `asin` and `releaseDate`, with `forecasting { weekNumber startDate endDate demand { mean p70 p80 p90 } }`. No `vendorCode`: it can't be combined with `forecasting` [verified, dataset guide "Column Compatibilities", read 2026-12-08]. A vendor group that manufactures nothing gets an error instead [verified]; the envelope that error is written in is an assumed shape [unverified]. Contract `vendor-demand-forecast`, `record_path: metrics[].metrics.forecasting[]`.
+
+**Query Q2, sourcing and stock.** A `sourcingView` grouped by `asin`, with `sourcing { openPurchaseOrderQuantity overallVendorLeadTime confirmedUnits mostRecentSubmitted netReceived { units } }` and `productAvailability { sellableOnHandInventory { units } sellableInTransitInventory }`. No `vendorCode`, so one query covers the vendor group. Contract `vendor-sourcing-inventory`, `record_path: metrics[]`.
+
+Both are retrieved weekly for the last complete Sunday-to-Saturday week, and each retrieval is kept as its own snapshot: Data Kiosk keeps no forecast history.
+
 The comparison below is why the current design keeps facts on the Reports API despite Data Kiosk being the stronger long-term surface: our field-level knowledge of the Reports API is `[verified]` against published JSON Schemas, and our knowledge of Data Kiosk is one page deep. Revisit once the vendor surface has live validation.
 
 | | Reports API | Data Kiosk |
 |---|---|---|
 | Interface | REST, one report at a time | GraphQL |
-| Output | JSON, two grains per document | **JSONL** — flatter |
+| Output | JSON, two grains per document | **JSONL**, nested: one line per marketplace and query period, records in `metrics[]` |
 | **`parentAsin`** | absent | **present** in `groupByKey` |
 | Cross-domain joins | no — separate reports | **yes, one query** |
 | Multi-marketplace | one per report | **multiple per call** |

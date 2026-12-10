@@ -5,6 +5,7 @@ from typing import Final
 
 __all__ = [
     "AGENT_QUALITY_PROCESS",
+    "AMAZON_FORECAST_PUBLISH",
     "ARTIFACT_WRITE",
     "ATHENA_QUERY",
     "ATHENA_STATEMENT",
@@ -158,5 +159,6 @@ EXECUTION_GRAPH_PROMOTER_DOMAIN: Final = "execution_graph.promoter_domain"
 DEMAND_FORECAST_SELECT: Final = "demand_forecast.input.select"
 DEMAND_FORECAST_BUILD: Final = "demand_forecast.input.build"
 DEMAND_FORECAST_PUBLISH: Final = "demand_forecast.publish"
+AMAZON_FORECAST_PUBLISH: Final = "amazon_forecast.publish"
 DEMAND_FORECAST_READ: Final = "demand_forecast.read"
 FORECAST_GATEWAY: Final = "tool.forecast_gateway"

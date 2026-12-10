@@ -212,6 +212,19 @@ def _inventory_collections(
                 count_label="metrics",
             ),
         )
+    if catalog.served_facts:
+        available = (
+            *available,
+            GroundedCollectionV1(
+                collection_id="catalog:served_facts",
+                heading="Served by dedicated tools",
+                items=tuple(fact.label for fact in catalog.served_facts),
+                completeness=CollectionCompletenessV1.COMPLETE,
+                source_paths=("catalog.served_facts",),
+                required=True,
+                count_label="stored figures",
+            ),
+        )
     if not deferred:
         return available
     pending = GroundedCollectionV1(
@@ -255,12 +268,20 @@ def list_metrics(request: ListMetricsRequest) -> ShapedResponse:
 
     bases = catalog.bases_across(available)
 
+    # The claim's counts are the collections' counts: the metric total covers the categories,
+    # the modelled and the deferred metrics; served facts are stored figures, counted apart.
+    served = (
+        f" It also serves {len(catalog.served_facts)} stored figures through their own tools, "
+        "outside that count."
+        if catalog.served_facts
+        else ""
+    )
     narrative = [
         (
             f"The platform declares {len(available) + len(modelled) + len(deferred)} metrics: "
             f"{len(available)} are currently computable, {len(modelled)} are modelled "
             f"projections served by their own tools, and {len(deferred)} are declared but not "
-            "yet computable."
+            f"yet computable.{served}"
         ),
         "Each metric's supported breakdowns are available through the metric description "
         "operation. A request outside them is refused with a reason rather than approximated.",
@@ -270,6 +291,12 @@ def list_metrics(request: ListMetricsRequest) -> ShapedResponse:
             f"Modelled projections, available from their own tools: "
             f"{', '.join(metric.label for metric in modelled)}. Each is fitted from stored "
             "weekly history and labelled a projection, attributed and not incremental."
+        )
+    if catalog.served_facts:
+        narrative.append(
+            "Stored figures served by their own tools: "
+            f"{', '.join(fact.label for fact in catalog.served_facts)}. Each is read from a "
+            "stored generation, never computed from the lake."
         )
     if deferred:
         narrative.append(

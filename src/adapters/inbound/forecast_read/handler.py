@@ -1,5 +1,10 @@
 # SPDX-License-Identifier: MIT-0
-"""`GET /api/demand-forecast` and `GET /api/demand-forecast/status` (ADR-163).
+"""The demand forecast read routes (ADR-163, ADR-165).
+
+`GET /api/amazon-forecast` and `GET /api/amazon-forecast/status` serve Amazon's Data Kiosk
+forecast, the default. `GET /api/demand-forecast` and `GET /api/demand-forecast/status` serve the
+Chronos-2 forecast only where `ADL_DEMAND_FORECAST_CHRONOS_ENABLED` is `true`; elsewhere they are
+refused `ROUTE_UNKNOWN` (404), as a route this function doesn't serve.
 
 Behind the existing session authorizer. Any verified session may read, the same audience as every
 page route; neither route is under `/api/operations/`. The function reads the projected subject
@@ -22,9 +27,12 @@ from aws_lambda_powertools import Logger
 from adapters.config import demand_forecast_reader, settings_without_client_secret, tracing_settings
 from adapters.inbound.auth_handlers import events
 from adapters.inbound.correlation import current_correlation_id, returns_correlation
+from adapters.inbound.forecast_read.amazon_service import AmazonForecastReadService
 from adapters.inbound.forecast_read.service import ForecastReadService, ReadContext
 from adapters.inbound.tool_handlers.gateway import contracts_root
+from adapters.outbound.amazon_forecast_policy import AMAZON_POLICY_PATH, load_amazon_policy
 from adapters.outbound.demand_forecast_policy import load_policy
+from adapters.outbound.dynamodb.amazon_forecast_store import DynamoDbAmazonForecastStore
 from adapters.outbound.dynamodb.demand_forecast_store import (
     READER_CLIENT_CONFIG,
     DynamoDbForecastStore,
@@ -39,7 +47,7 @@ from adapters.outbound.telemetry.reporting import (
     report_operation,
 )
 from adapters.outbound.telemetry.tracing import DEMAND_FORECAST_READ, span, trace_boundary
-from domain.forecasting import read_api
+from domain.forecasting import amazon_read_api, read_api
 from domain.identity.session import IdentityError
 from domain.shared_kernel.errors import (
     AdlyticsError,
@@ -54,6 +62,7 @@ LOGGER: Final = Logger(service="adlytics-demand-forecast-read")
 _OPERATION: Final = DEMAND_FORECAST_READ
 _COMPONENT: Final = "forecast_read.handler"
 _LIST_PARAMETERS: Final = frozenset({"asin", "status", "page"})
+_AMAZON_LIST_PARAMETERS: Final = frozenset({"asin", "page"})
 _STATUS_BY_CLASS: Final = {
     ErrorClass.VALIDATION: 400,
     ErrorClass.DOMAIN: 400,
@@ -65,16 +74,23 @@ class _Clock(Protocol):
     def get_remaining_time_in_millis(self) -> int: ...
 
 
-def _service() -> ForecastReadService:
+def _services() -> tuple[ForecastReadService, AmazonForecastReadService]:
     values = demand_forecast_reader(settings_without_client_secret())
     policy = load_policy(contracts_root() / "contracts/forecasting/demand-forecast.yaml").policy
+    amazon = load_amazon_policy(contracts_root() / AMAZON_POLICY_PATH).policy
     client = boto3.client("dynamodb", config=READER_CLIENT_CONFIG)
     store = DynamoDbForecastStore(values.forecast_table, policy.serving.item_max_bytes, client)
-    return ForecastReadService(store, values, policy)
+    amazon_store = DynamoDbAmazonForecastStore(
+        values.forecast_table, amazon.limits.item_max_bytes, client
+    )
+    return (
+        ForecastReadService(store, values, policy),
+        AmazonForecastReadService(amazon_store, values, amazon),
+    )
 
 
 _TRACING: Final = configure_tracing(tracing_settings())
-SERVICE: Final = _service()
+SERVICE, AMAZON_SERVICE = _services()
 
 
 def _response(status: int, body: dict[str, object]) -> dict[str, Any]:
@@ -116,6 +132,11 @@ def _dispatch(
 ) -> tuple[dict[str, object], int, str]:
     """Serve the route; return the body, the items read and the freshness state."""
     query = events.query(event)
+    if route in amazon_read_api.API_ROUTES:
+        return _amazon_dispatch(query, context, route)
+    if route in read_api.API_ROUTES and not AMAZON_SERVICE.chronos_available:
+        # ADR-165: Chronos-2 is off in this deployment, so its routes are not served here.
+        raise InvariantError(read_api.ROUTE_UNKNOWN, f"The route {route!r} is not served here.")
     if route == read_api.STATUS_ROUTE:
         if query:
             raise _query_invalid()
@@ -133,6 +154,25 @@ def _dispatch(
     else:
         raise InvariantError(read_api.ROUTE_UNKNOWN, f"The route {route!r} is not served here.")
     return body.model_dump(mode="json"), status.items_read, body.freshness.state
+
+
+def _amazon_dispatch(
+    query: dict[str, str], context: ReadContext, route: str
+) -> tuple[dict[str, object], int, str]:
+    """Serve an Amazon forecast route; return the body, the items read and the freshness."""
+    if route == amazon_read_api.AMAZON_STATUS_ROUTE:
+        if query:
+            raise _query_invalid()
+        status = AMAZON_SERVICE.status(context)
+        return status.model_dump(mode="json"), 2, status.freshness.state
+    if set(query) - _AMAZON_LIST_PARAMETERS or ("asin" in query and len(query) > 1):
+        raise _query_invalid()
+    if "asin" in query:
+        detail = AMAZON_SERVICE.detail(read_api.parse_asin(query["asin"]), context)
+        return detail.model_dump(mode="json"), 3, detail.freshness.state
+    page = read_api.list_request(None, query.get("page")).page
+    listed = AMAZON_SERVICE.list_page(page, context)
+    return listed.model_dump(mode="json"), 2 if page == 1 else 3, listed.freshness.state
 
 
 def _report(error: BaseException) -> None:

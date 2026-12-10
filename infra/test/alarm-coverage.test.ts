@@ -74,7 +74,7 @@ import {
   providerFramework,
   stackFunctions,
 } from '../lib/mixins/function-error-alarms';
-import { TEST_CONFIG } from './support/config';
+import { TEST_CONFIG, TEST_CONFIG_CHRONOS_OFF } from './support/config';
 import { everyStack } from './support/templates';
 
 type Json = Record<string, any>;
@@ -627,12 +627,13 @@ describe('T2 alarm coverage (ADR-133 clause 4)', () => {
         String(alarm.AlarmName).endsWith('-function-errors'),
       ),
     );
-    // Not vacuous: 61 functions, 6 exempt, 55 alarmed (feat-3-verify.md lists the first 57; the
+    // Not vacuous: 62 functions, 6 exempt, 56 alarmed (feat-3-verify.md lists the first 57; the
     // 58th and 59th are DemandForecastStack's input builder and publisher, the 60th and 61st
-    // AgentStack's forecast tool and ApiStack's forecast read function, ADR-163).
-    expect(functions).toHaveLength(61);
+    // AgentStack's forecast tool and ApiStack's forecast read function, ADR-163; the 62nd
+    // AmazonDemandForecastStack's publisher, ADR-165).
+    expect(functions).toHaveLength(62);
     expect(alarmed).toHaveLength(functions.length - coverage.flatMap((item) => item.exempted).length);
-    expect(alarmed).toHaveLength(55);
+    expect(alarmed).toHaveLength(56);
   });
 
   it('names the functions RCA R7 and the brief require', () => {
@@ -1234,5 +1235,24 @@ describe('T2 alarm coverage (ADR-133 clause 4)', () => {
         nonAlarmingErrorClasses(source),
       );
     });
+  });
+});
+describe('T2 alarm coverage with the Adlytics model off (ADR-165)', () => {
+  const stacks = everyStack(TEST_CONFIG_CHRONOS_OFF);
+  const templates = templatesOf(stacks);
+  it('alarms on every function no rule exempts, with the Chronos input builder and publisher absent', () => {
+    const coverage = Object.entries(stacks).map(([name, stack]) =>
+      functionCoverage(stack, templates[name] ?? {}, TEST_CONFIG_CHRONOS_OFF),
+    );
+    expect(coverage.flatMap((item) => item.violations)).toStrictEqual([]);
+    expect(Object.keys(stacks)).not.toContain('DemandForecastStack');
+    const functions = Object.values(templates).flatMap((template) =>
+      resourcesOf(template, 'AWS::Lambda::Function'),
+    );
+    expect(functions).toHaveLength(60);
+    const names = Object.values(templates).flatMap((template) =>
+      resourcesOf(template, 'AWS::CloudWatch::Alarm').map(([, alarm]) => String(alarm.AlarmName)),
+    );
+    expect(names).toContain('adlytics-dev-AmazonForecastPublisher-function-errors');
   });
 });

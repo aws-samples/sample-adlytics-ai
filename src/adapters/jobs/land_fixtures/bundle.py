@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import pathlib
 from dataclasses import dataclass, replace
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import ROUND_FLOOR, ROUND_HALF_EVEN, Decimal
 from enum import StrEnum
 from typing import Final, cast
@@ -67,6 +67,7 @@ __all__ = [
     "LANDABLE",
     "MAX_SEAL_DELIVERIES_PER_FIXTURE",
     "PROBE_SLOT_COUNT",
+    "REFUSAL_PROBE_FIXTURES",
     "DeliveryClass",
     "LandedDelivery",
     "PlanSelection",
@@ -349,6 +350,14 @@ def _watermark(fixture: str, period: tuple[date, date], normal: date) -> date:
     return normal if floor is None or floor <= normal else floor
 
 
+REFUSAL_PROBE_FIXTURES: tuple[str, ...] = ("traps/vendor-demand-forecast-distributor-error.jsonl",)
+"""Deliveries the load must refuse, landed only by a dev-only refusal probe, never in `LANDABLE`.
+
+The distributor's `manufacturingView` error document (ADR-165) is BLOCKED with
+`DATA_KIOSK_ERROR_DOCUMENT`, which counts in the BlockedPartitions alarm, so it is landed on its
+own, on purpose, and its refusal is the evidence."""
+
+
 LANDABLE: tuple[str, ...] = (
     # Enumerated, never globbed, and each entry carries its directory. Half the files in the trap
     # directory exist precisely to be *rejected*, and landing one would put a delivery in the
@@ -384,6 +393,11 @@ LANDABLE: tuple[str, ...] = (
     # SCD2 dimension rather than colliding.
     "traps/vendor-hierarchy-matching-control-total.jsonl",
     "generated/vendor-product-hierarchy.jsonl",
+    # Amazon's Data Kiosk sourcing and forecast views (ADR-165), after the hierarchy their
+    # products resolve against, sourcing first. Both carry one query week and one retrieved_at,
+    # so landed together they share an observed day and the sell-in estimate aligns.
+    "generated/vendor-sourcing-inventory.jsonl",
+    "generated/vendor-demand-forecast.jsonl",
     # Generated Vendor source documents now carry both sibling arrays. One landable delivery
     # per source dataset avoids a raw-prefix collision while both matching contracts consume it.
     "generated/vendor-sales-by-asin.json",
@@ -581,17 +595,29 @@ def _extension(fixture: str) -> str:
 def _format_name(fixture: str) -> str:
     """Name the reader shape from the fixture's extension.
 
-    Three extensions, three readers. `json` is a vendor dual-array document rather than plain
-    JSON, which is why this maps rather than passes the extension through.
+    Three extensions, three readers. `jsonl` is nested Data Kiosk view lines and `json` a vendor
+    dual-array document rather than plain JSON, which is why this maps rather than passes the
+    extension through.
     """
     extension = _extension(fixture)
     if extension == "csv":
         return "csv"
     if extension == "jsonl":
-        return "jsonl"
+        # Every landed JSONL fixture is a nested Data Kiosk delivery (ADR-089 point 5).
+        return "jsonl_records"
     if extension == "json":
         return "json_dual_array"
     raise LandingError(f"{fixture}: no reader shape is known for a .{extension} object.")
+
+
+def plan_refusal_probe(root: pathlib.Path, fixture: str) -> tuple[LandedDelivery, ...]:
+    """Plan exactly one refusal-probe delivery; anything not in the probe roster is refused."""
+    if fixture not in REFUSAL_PROBE_FIXTURES:
+        raise LandingError(
+            f"{fixture} is not a refusal probe; the probes are {list(REFUSAL_PROBE_FIXTURES)}."
+        )
+    shape = load_synthetic_entity_catalog(root).shape
+    return tuple(_plan_fixture(_plan_context(root, shape), fixture))
 
 
 def plan_landings(
@@ -891,6 +917,8 @@ def _plan_fixture(context: _PlanContext, fixture: str) -> list[LandedDelivery]:
             )
         )
     ]
+    if fixture.startswith("generated/") and declaration.get("source_system") == DATA_KIOSK:
+        runs = [_data_kiosk_generation(run, context.shape) for run in runs]
     if fixture in CAMPAIGN_DIMENSION_FIXTURES and contract is not None:
         runs.extend(
             (run_name, run_text, run_declaration, None, DeliveryClass.SEAL)
@@ -900,6 +928,27 @@ def _plan_fixture(context: _PlanContext, fixture: str) -> list[LandedDelivery]:
         )
 
     return _landed(context, fixture, runs)
+
+
+DATA_KIOSK: Final = "vendor_data_kiosk"
+
+
+def _data_kiosk_generation(
+    run: tuple[str, str, dict[str, object], date | None, DeliveryClass], shape: CatalogShape
+) -> tuple[str, str, dict[str, object], date | None, DeliveryClass]:
+    """Move a generated Data Kiosk run up by its retrieval generation, in seconds (ADR-165).
+
+    The nested hierarchy and the first forecast and sourcing deliveries replace bytes landed
+    at the generation-0 keys, so they land at fresh keys one generation up; the shared replay
+    base of every generated declaration is unchanged.
+    """
+    name, text, declaration, day, delivery_class = run
+    seconds = shape.data_kiosk.retrieval_generation
+    if seconds == 0:
+        return run
+    base = datetime.fromisoformat(str(declaration["retrieved_at"]).replace("Z", "+00:00"))
+    moved = (base + timedelta(seconds=seconds)).astimezone(UTC).isoformat()
+    return name, text, {**declaration, "retrieved_at": moved}, day, delivery_class
 
 
 def _landed(
@@ -1124,44 +1173,50 @@ CHUNKED_WHOLE_FIXTURES: Final = {
 def _whole_chunk_runs(
     request: _SourceRunsRequest,
 ) -> tuple[tuple[str, str, dict[str, object], date | None], ...]:
-    """Split a whole JSONL fixture into equal consecutive row chunks with their own day windows.
+    """Split a whole nested Data Kiosk fixture into equal consecutive record chunks.
 
-    Row `i` belongs to day `period_start + i`, as the generator writes one row per span day, so a
-    chunk's window is its rows' days and every chunk gets its own raw prefix. A fixture at or under
-    the chunk size stays one delivery, byte-identical to before the split. A split whose smallest
-    chunk has fewer rows than the fixture has products is refused: that chunk would land as an
-    incomplete newest snapshot.
+    The fixture is one view line per marketplace holding `metrics[]`. Record `i` belongs to day
+    `period_start + i`, as the generator writes one record per span day, so a chunk's window is
+    its records' days and every chunk gets its own raw prefix; each chunk is the same line with
+    `metrics[]` cut to its records. A fixture at or under the chunk size stays one delivery,
+    byte-identical to its file. A split whose smallest chunk has fewer records than the fixture
+    has products is refused: that chunk would land as an incomplete newest snapshot.
     """
     size = CHUNKED_WHOLE_FIXTURES[request.fixture]
-    lines = request.text.splitlines(keepends=True)
-    if len(lines) <= size:
+    lines = [json.loads(line) for line in request.text.splitlines() if line.strip()]
+    if len(lines) != 1:
+        raise LandingError(f"{request.fixture}: a chunked fixture is one Data Kiosk view line.")
+    line = lines[0]
+    records = list(line["metrics"])
+    if len(records) <= size:
         return ((request.fixture, request.text, request.declaration, None),)
     try:
         first = date.fromisoformat(str(request.declaration["period_start"]))
         last = date.fromisoformat(str(request.declaration["period_end"]))
     except KeyError, ValueError:
         raise LandingError(f"{request.fixture}: its declared period is invalid.") from None
-    if (last - first).days + 1 != len(lines):
-        raise LandingError(f"{request.fixture}: its rows do not match its declared days.")
-    count = -(-len(lines) // size)
-    smallest, longer = divmod(len(lines), count)
-    products = len({json.loads(line)["asin"] for line in lines})
+    if (last - first).days + 1 != len(records):
+        raise LandingError(f"{request.fixture}: its records do not match its declared days.")
+    count = -(-len(records) // size)
+    smallest, longer = divmod(len(records), count)
+    products = len({record["groupByKey"]["asin"] for record in records})
     if smallest < products:
         raise LandingError(
-            f"{request.fixture}: {products} products in {len(lines)} rows split into {count} "
-            f"chunks of at most {size} rows leave a {smallest}-row chunk, so it is not a complete "
-            f"snapshot (dev fixture limit: {smallest} products on this span, 119 on any)."
+            f"{request.fixture}: {products} products in {len(records)} records split into "
+            f"{count} chunks of at most {size} records leave a {smallest}-record chunk, so it is "
+            f"not a complete snapshot (dev fixture limit: {smallest} products on this span, 119 "
+            "on any)."
         )
     runs: list[tuple[str, str, dict[str, object], date | None]] = []
     start = 0
     for index in range(count):
-        chunk = lines[start : start + smallest + (1 if index < longer else 0)]
+        chunk = records[start : start + smallest + (1 if index < longer else 0)]
         chunk_first = first + timedelta(days=start)
         chunk_last = chunk_first + timedelta(days=len(chunk) - 1)
         runs.append(
             (
                 f"{request.fixture}#chunk={chunk_first.isoformat()}..{chunk_last.isoformat()}",
-                "".join(chunk),
+                json.dumps({**line, "metrics": chunk}, separators=(",", ":")) + "\n",
                 {
                     **request.declaration,
                     "period_start": chunk_first.isoformat(),

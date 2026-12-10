@@ -1,0 +1,110 @@
+# vendor-sourcing-inventory — the vendor's open POs, lead time and Amazon's stock, from Data Kiosk.
+#
+# Query Q2: a sourcingView grouped by asin, with sourcing { openPurchaseOrderQuantity
+# overallVendorLeadTime confirmedUnits mostRecentSubmitted netReceived { units } } and
+# productAvailability { sellableOnHandInventory { units } sellableInTransitInventory } (ADR-165,
+# docs/sources/vendor-central.md section 10). sourcingView covers only ASINs sourced directly from
+# this vendor, so the sell-in estimate is scoped to the vendor's own supply [verified, guide].
+#
+# STREAMS (D5, P4). Open PO, lead time, confirmed, submitted and net received are 1P sell-in.
+# On-hand and in-transit are Amazon inventory: a stock position, not a flow.
+#
+# NULL IS UNAVAILABLE, ZERO IS MEASURED. Data Kiosk returns null for a delayed day and 0 for a day
+# with none [verified, guide FAQ], and can't tell a delayed value from no PO history
+# [verified, third-party, GitHub #5455]. Every metric is nullable with not_yet_available, and the
+# product copy says "unavailable" without claiming why.
+#
+# SIGNS. Open PO units can be negative when a vendor shipped more than Amazon asked for, and
+# on-hand is negative for a backorder [verified, Reports API vendorInventoryReport schema]. Both
+# are stored as reported.
+#
+# No check_bar, currency, marketplace-filter or repeated-total check: Data Kiosk has no privacy
+# threshold and these are units and days, not money.
+contract_id: vendor-sourcing-inventory
+contract_version: 1
+source_system: vendor_data_kiosk
+source_dataset: analytics_vendorAnalytics_2024_09_30.sourcingView
+source_format: jsonl_records
+record_path: metrics[]
+target_table: fct_vendor_sourcing_inventory
+grain:
+  - amazon_asin
+  - marketplace_key
+  - valid_from
+partition_keys:
+  - marketplace_key
+measurement_basis: retail_actual
+source_timezone: PST
+ecosystem_key: amazon
+platform_key: amazon_retail
+restatement_window_days: 0
+staleness_threshold_hours: 384
+source_tables: []
+fields:
+  - source_path: marketplaceId
+    target_column: marketplace_key
+    target_type: string
+  - source_path: startDate
+    target_column: query_period_start_date
+    target_type: date
+    # The same names as the forecast's, so snapshot alignment compares like with like.
+  - source_path: endDate
+    target_column: query_period_end_date
+    target_type: date
+  - source_path: metrics[].groupByKey.asin
+    target_column: amazon_asin
+    target_type: string
+  - source_path: metrics[].metrics.sourcing.openPurchaseOrderQuantity
+    target_column: open_purchase_order_units
+    target_type: bigint
+    nullable: true
+    null_meaning: not_yet_available
+    non_additive: true
+  - source_path: metrics[].metrics.sourcing.overallVendorLeadTime
+    target_column: vendor_lead_time_days
+    target_type: decimal(38,4)
+    nullable: true
+    null_meaning: not_yet_available
+    non_additive: true
+    # Days from the vendor receiving a PO to the stock being received in an FC [verified,
+    # schema]. A Float in the schema, stored exactly as decimal.
+  - source_path: metrics[].metrics.sourcing.confirmedUnits
+    target_column: confirmed_units
+    target_type: bigint
+    nullable: true
+    null_meaning: not_yet_available
+    non_additive: true
+  - source_path: metrics[].metrics.sourcing.mostRecentSubmitted
+    target_column: most_recent_submitted_units
+    target_type: bigint
+    nullable: true
+    null_meaning: not_yet_available
+    non_additive: true
+  - source_path: metrics[].metrics.sourcing.netReceived.units
+    target_column: net_received_units
+    target_type: bigint
+    nullable: true
+    null_meaning: not_yet_available
+    non_additive: true
+  - source_path: metrics[].metrics.productAvailability.sellableOnHandInventory.units
+    target_column: sellable_on_hand_units
+    target_type: bigint
+    nullable: true
+    null_meaning: not_yet_available
+    non_additive: true
+  - source_path: metrics[].metrics.productAvailability.sellableInTransitInventory
+    target_column: sellable_in_transit_units
+    target_type: bigint
+    nullable: true
+    null_meaning: not_yet_available
+    non_additive: true
+  - target_column: valid_from
+    target_type: timestamp
+    assigned_by_load: true
+  - target_column: valid_to
+    target_type: timestamp
+    assigned_by_load: true
+tags:
+  - vendor-central
+  - data-kiosk
+  - sourcing

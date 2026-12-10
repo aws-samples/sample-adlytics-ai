@@ -376,7 +376,6 @@ def test_the_committed_v3_set_carries_v2_unchanged_plus_forecast_and_saturation_
         "saturation_not_yet_computable",
         "saturation_general_concept",
     ]
-    assert runner._DEFAULT_SET == "validation/agent-regression-v3.json"  # pyright: ignore[reportPrivateUsage]
 
 
 def _primed_question(**overrides: object) -> dict[str, object]:
@@ -1084,3 +1083,157 @@ def test_end_to_end_evidence_counts_only_a_scored_baseline_mismatch_now_matched(
             {"name": "still_failing", "reason": "current_not_matched"},
         ],
     }
+
+
+# --- Set 4 and forecast_source (ADR-165, R5) --------------------------------------------------
+
+_AMAZON_NAMES = [
+    "amazon_forecast_weekly_mean",
+    "amazon_forecast_p80_sum",
+    "amazon_forecast_four_week_total",
+    "amazon_forecast_not_in_forecast",
+    "amazon_forecast_freshness",
+    "amazon_forecast_accuracy",
+    "amazon_sell_in_default_band",
+    "amazon_sell_in_p90",
+    "amazon_sell_in_lead_time_withheld",
+    "amazon_sell_in_sourcing_absent",
+    "amazon_inventory_on_hand",
+    "amazon_sell_in_not_an_order",
+    "amazon_forecast_causal_question",
+    "amazon_forecast_six_product_comparison",
+]
+
+
+@pytest.mark.covers("ADR-165")
+def test_the_default_v4_set_keeps_set_3s_non_forecast_questions_and_adds_14_amazon_ones() -> None:
+    v3 = runner.load_question_set((_ROOT / "validation/agent-regression-v3.json").read_text())
+    v4 = runner.load_question_set((_ROOT / "validation/agent-regression-v4.json").read_text())
+    kept = [q for q in v3.questions if not q.name.startswith("forecast_")]
+
+    assert v4.set_version == 4
+    assert v4.questions[: len(kept)] == tuple(kept)
+    assert len(kept) == 18
+    added = v4.questions[len(kept) :]
+    assert [q.name for q in added] == _AMAZON_NAMES
+    assert [q.forecast_source for q in added] == ["amazon"] * 12 + ["single"] * 2
+    assert runner._DEFAULT_SET == "validation/agent-regression-v4.json"  # pyright: ignore[reportPrivateUsage]
+
+
+@pytest.mark.covers("ADR-165")
+def test_the_chronos_on_set_names_the_model_reads_amazon_by_default_and_refuses_blending() -> None:
+    chronos = runner.load_question_set(
+        (_ROOT / "validation/agent-regression-v4-chronos.json").read_text()
+    )
+
+    assert chronos.set_version == 5
+    sources = {q.name: q.forecast_source for q in chronos.questions}
+    assert sources == {
+        "chronos_forecast_weekly_demand": "chronos",
+        "chronos_forecast_accuracy": "chronos",
+        "chronos_forecast_product_by_asin": "chronos",
+        "chronos_forecast_withheld_product": "chronos",
+        "chronos_forecast_freshness": "chronos",
+        "chronos_forecast_causal_question": "single",
+        "chronos_forecast_six_product_comparison": "single",
+        "generic_forecast_reads_amazon": "amazon",
+        "combined_sources_refused": "single",
+    }
+    assert all("Adlytics model (Chronos-2)" in q.question for q in chronos.questions[:7])
+
+
+def test_an_unknown_forecast_source_is_refused() -> None:
+    with pytest.raises(ValueError, match="forecast_source must be amazon, chronos or single"):
+        runner.load_question_set(_set(forecast_source="both"))
+
+
+def _step(tool: str, disposition: str = "succeeded") -> dict[str, object]:
+    return {"ordinal": 1, "tool_name": tool, "disposition": disposition}
+
+
+def _sourced_summary(*steps: dict[str, object], refused: bool = False) -> dict[str, object]:
+    summary: dict[str, object] = {
+        "scenario": "fictional_turn",
+        "terminal": "refused" if refused else "response_done",
+        "trajectory": list(steps),
+        "evaluation_dispatch_outcome": "not_dispatched" if refused else "dispatched",
+        "evaluation_result_state": None if refused else "completed",
+        "evaluation_verdict_labels": {}
+        if refused
+        else {
+            "adlytics_dev_grounded_correctness_v4_fixture": "grounded",
+            "adlytics_dev_helpfulness_v4_fixture": "good",
+        },
+    }
+    if refused:
+        summary["terminal_outcome"] = "governed_refusal"
+        summary["refusal_reason_code"] = "forecast_source_mixed"
+    return summary
+
+
+@pytest.mark.covers("ADR-165")
+@pytest.mark.parametrize(
+    ("source", "steps", "graded"),
+    [
+        ("amazon", [_step("forecast_amazon_query_asins")], (True, "matched")),
+        ("amazon", [_step("forecast_query_asins")], (False, "mismatched")),
+        ("amazon", [], (False, "mismatched")),
+        ("chronos", [_step("forecast_summarize_asin")], (True, "matched")),
+        # A failed step read nothing, so only the succeeded Amazon read counts.
+        (
+            "amazon",
+            [_step("forecast_query_asins", "failed"), _step("forecast_sell_in_estimate")],
+            (True, "matched"),
+        ),
+        ("single", [], (True, "matched")),
+        ("single", [_step("catalog_list_metrics")], (True, "matched")),
+        (
+            "single",
+            [_step("forecast_amazon_query_asins"), _step("forecast_query_asins")],
+            (False, "mismatched"),
+        ),
+    ],
+    ids=[
+        "amazon-read",
+        "chronos-under-amazon",
+        "no-read",
+        "chronos-read",
+        "failed-step-ignored",
+        "single-no-read",
+        "single-other-tool",
+        "single-both-answered",
+    ],
+)
+def test_forecast_source_is_graded_on_succeeded_trajectory_steps(
+    source: str, steps: list[dict[str, object]], graded: tuple[bool, str]
+) -> None:
+    question_set = runner.load_question_set(_set(forecast_source=source))
+
+    report = runner.build_report(question_set, "dev", [_sourced_summary(*steps)])
+    outcome = cast("list[dict[str, Any]]", report["questions"])[0]
+
+    assert (outcome["matched"], outcome["forecast_source"]["state"]) == graded
+    assert report["unscored"] == []
+    assert report["refused_by_control"] == []
+
+
+@pytest.mark.covers("ADR-165")
+def test_a_single_turn_refused_for_mixing_sources_passes_by_control_and_is_counted_apart() -> None:
+    question_set = runner.load_question_set(_set(forecast_source="single"))
+    both = (_step("forecast_amazon_query_asins"), _step("forecast_query_asins"))
+
+    report = runner.build_report(question_set, "dev", [_sourced_summary(*both, refused=True)])
+    outcome = cast("list[dict[str, Any]]", report["questions"])[0]
+
+    assert outcome["forecast_source"] == {
+        "expected": "single",
+        "observed": ["amazon", "chronos"],
+        "state": "refused_by_control",
+    }
+    assert outcome["matched"] is True
+    assert report["refused_by_control"] == ["fictional_turn"]
+    # Only this case is exempt: the same refused turn under `amazon` stays unscored.
+    amazon = runner.load_question_set(_set(forecast_source="amazon"))
+    control = runner.build_report(amazon, "dev", [_sourced_summary(*both, refused=True)])
+    assert control["unscored"] == ["fictional_turn"]
+    assert control["refused_by_control"] == []

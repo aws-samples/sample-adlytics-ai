@@ -1,0 +1,11 @@
+{
+  "marketplace": "ATVPDKIKX0DER",
+  "option_set": {},
+  "period_end": "2025-06-21",
+  "period_start": "2025-06-15",
+  "retrieved_at": "2026-12-09T06:00:00+00:00",
+  "source_dataset": "analytics_vendorAnalytics_2024_09_30.manufacturingView",
+  "source_system": "vendor_data_kiosk",
+  "source_scope": {"namespace": "vendor_data_kiosk.vendor_group", "value": "fictional-trap-distributor-vendor-group"},
+  "source_watermark": null
+}

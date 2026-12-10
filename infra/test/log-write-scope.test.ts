@@ -18,8 +18,10 @@ import { evaluationResultLogGroupName, paramPath } from '../lib/config';
 import { RESULT_GROUP_PARAMETER } from '../lib/constructs/agent-quality/evaluation-gate';
 import { grantOwnLogWrites, lambdaRole } from '../lib/mixins/logging';
 import {
+  DEFAULT_CONTEXT,
   LOG_WRITE_PINS,
   type LogWritePin,
+  logWritePins,
   type ScopeContext,
   ownLogGroupControl,
   r1ManagedPolicies,
@@ -31,6 +33,7 @@ import {
   r4ResourcePolicies,
   unusedPins,
 } from './support/log-write-scope';
+import { TEST_CONFIG_CHRONOS_OFF } from './support/config';
 import { everyTemplate } from './support/templates';
 
 type Json = Record<string, unknown>;
@@ -413,5 +416,20 @@ describe('every synthesised stack', () => {
     expect(resources.filter((r) => r.Type === 'Custom::S3AutoDeleteObjects')).toEqual([]);
     expect(resources.filter((r) => r.Type === 'AWS::IAM::Role'
       && (r.Properties as Json | undefined)?.ManagedPolicyArns !== undefined)).toEqual([]);
+  });
+});
+describe('every synthesised stack with the Adlytics model off (ADR-165)', () => {
+  const templates = everyTemplate(TEST_CONFIG_CHRONOS_OFF) as Record<string, Json>;
+  const pins = logWritePins(DEFAULT_CONTEXT, { chronosEnabled: false });
+  it('keeps every log write on its own group or a pin, with no Processing-role pin', () => {
+    expect(templates.DemandForecastStack).toBeUndefined();
+    expect(pins.map((pin) => pin.name)).not.toContain('ForecastProcessingRole');
+    expect(Object.entries(templates).flatMap(([name, template]) => r2LogWrites(name, template, DEFAULT_CONTEXT, pins)))
+      .toEqual([]);
+    expect(Object.entries(templates).flatMap(([name, template]) => ownLogGroupControl(name, template))).toEqual([]);
+    expect(unusedPins(templates, pins)).toEqual([]);
+  });
+  it('control: the Adlytics model pin is unused when its stack is not synthesized', () => {
+    expect(unusedPins(templates, LOG_WRITE_PINS)).toEqual(['unused pin ForecastProcessingRole']);
   });
 });

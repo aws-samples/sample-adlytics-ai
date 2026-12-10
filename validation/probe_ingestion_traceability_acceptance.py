@@ -106,6 +106,7 @@ _STATIC_FUNCTIONS: Final = {
     "provider_attempt_reconciler": ("Ingestion", "Stage1ProviderAttemptReconciler"),
     "insight_precompute": ("InsightPrecompute", ""),
     "demand_forecast_input": ("DemandForecast", "ForecastInputFunction"),
+    "amazon_forecast_publisher": ("AmazonDemandForecast", "AmazonForecastPublisherFunction"),
 }
 """Static row -> (stack, function logical-ID prefix): reserved concurrency x start cap."""
 _OPERATOR_ROWS: Final = ("ingest_operator", "reprocess_operator")
@@ -973,7 +974,7 @@ def general_values(templates: Mapping[str, Mapping[str, Any]]) -> dict[str, obje
 def static_rows(
     templates: Mapping[str, Mapping[str, Any]], operator_processes: int
 ) -> dict[str, object]:
-    """The eight caller rows: reserved concurrency x start cap, from the same templates."""
+    """The nine caller rows: reserved concurrency x start cap, from the same templates."""
     rows: dict[str, object] = dict.fromkeys(_OPERATOR_ROWS, operator_processes)
     by_kind = {_stack_kind(stack): template for stack, template in templates.items()}
     for row, (kind, prefix) in _STATIC_FUNCTIONS.items():

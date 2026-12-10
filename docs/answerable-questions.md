@@ -179,7 +179,7 @@ Campaign semantic resolution is implemented under accepted [ADR-053](decisions/a
 | Question | Blocked on |
 |---|---|
 | "Am I overspending on this campaign?" | merged 2026-12-07 (PR #50), live on dev with synthetic data since 2026-12-04 ([Saturation](capabilities/saturation/README.md)): a gated per-campaign spend-response curve answers it as an attributed, non-incremental projection within the fitted spend range, or says why it is withheld ([ADR-164](decisions/adr-164-ship-a-gated-power-curve-spend-response-before-the-hierarchical-model.md)) |
-| "What will next month look like?" | Chronos forecast paths — deferred ML capability |
+| "What will my ad-attributed sales look like next month?" | the ad-attributed baseline forecast — deferred ML capability. Product demand is answerable: Amazon's weekly forecast is served by the `forecast_amazon_*` tools ([ADR-165](decisions/adr-165-default-the-demand-forecast-to-amazons-data-kiosk-forecast.md)) |
 | "What was the incremental effect?" | `fct_incremental_effect` — deferred ML capability |
 
 > **Two of these are one probe away from A**, and it is the same probe: settling the `conversions_all` money scale would clear the modelling half of organic-versus-ad, leaving only the funding decision. Worth pairing with the recorded reach-suppression probe on the next live-instance session.
@@ -197,6 +197,8 @@ The number is correct. Presenting it without the caveat is the failure mode.
 | "What's my retail conversion rate?" | only computed under `MANUFACTURING` | The traffic report has no `distributorView`, so a `SOURCING` pull cannot be rate-ed against it |
 | Any breakdown where suppression is material | "12% of rows were withheld by Amazon's privacy thresholds; totals will not reconcile" | Measured per customer, per partition ([ADR-019](decisions/adr-019-grain-viability-is-measured.md)) |
 | Any figure spanning marketplaces | which date's FX rate was used | No source supplies FX ([ADR-004](decisions/adr-004-timezone-and-fx.md)) |
+| "How much will product X sell?" *(Amazon's forecast)* | the stream (1P sell-through) and "accuracy not yet measured"; a P70, P80 or P90 total is a sum of weekly percentiles, not the percentile of the total | Amazon publishes no accuracy, and summing percentiles overstates the total's percentile ([ADR-165](decisions/adr-165-default-the-demand-forecast-to-amazons-data-kiosk-forecast.md)) |
+| "How much will Amazon order?" | "an estimate, not what Amazon will order", with its band, lead time, on-hand and open purchase orders | It is arithmetic on Amazon's forecast and stock figures, not a purchase order ([ADR-165](decisions/adr-165-default-the-demand-forecast-to-amazons-data-kiosk-forecast.md)) |
 
 ## 6. Bucket D — never answerable from AMC and Vendor Central
 
@@ -300,7 +302,7 @@ The five families in [Conversational Runtime](capabilities/conversational-runtim
 | `measurement` | all four facts | **yes, complete** | **built.** Executes declared metrics against strongly selected V2 publications |
 | `diagnostics` | `fct_ad_exposure` + `fct_attributed_conversion` + `fct_retail_sales` | **yes, complete** | the domain decomposition maths |
 | `saturation` | stored curve records per Campaigns bake revision | **yes** ([policy](../contracts/saturation/campaign-spend-response.yaml)) | **merged 2026-12-07 (PR #50), live on dev with synthetic data since 2026-12-04** ([Saturation](capabilities/saturation/README.md)) as `measurement_campaign_spend_response` and `measurement_simulate_spend_change` ([ADR-164](decisions/adr-164-ship-a-gated-power-curve-spend-response-before-the-hierarchical-model.md)) |
-| `forecasting` | precomputed paths from DynamoDB | no | deferred ML capability |
+| `forecasting` | stored generations in DynamoDB: Amazon's forecast (default) and the Adlytics model when switched on | **yes** ([policy](../contracts/forecasting/amazon-demand-forecast.yaml)) | **built** as four `forecast_amazon_*`/`forecast_sell_in_estimate` tools and, switched on, four Chronos-2 `forecast_` tools; one source per answer ([ADR-165](decisions/adr-165-default-the-demand-forecast-to-amazons-data-kiosk-forecast.md)). The ad-attributed baseline is a deferred ML capability |
 
 > **Three of the five families are fully contracted, and two of those are built.** `diagnostics` decomposes variance across spend, CVR, AOV and traffic — every input is a contracted fact. What it waits on is its own maths, not more source work.
 

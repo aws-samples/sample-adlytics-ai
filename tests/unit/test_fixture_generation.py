@@ -44,6 +44,7 @@ from adapters.jobs.fixture_generation.catalog import (
     load_synthetic_entity_catalog,
 )
 from adapters.jobs.fixture_generation.checks import attributed_over_vendor, check_ties
+from adapters.jobs.fixture_generation.data_kiosk import DATA_KIOSK_FACTS
 from adapters.jobs.fixture_generation.deduplicated import credit, deduplicated_total, split
 from adapters.jobs.fixture_generation.shape import (
     SATURATING,
@@ -92,8 +93,16 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 
 @functools.cache
 def _committed_contracts() -> tuple[DataContract, ...]:
-    """Every contract the repository ships, so each rule covers the complete declaration set."""
-    return tuple(contract for _, contract in load_contracts(ROOT))
+    """Every contract the generic builder lays out, so each rule covers that declaration set.
+
+    The Data Kiosk forecast and sourcing facts are built by `build_data_kiosk` instead, exactly
+    as `build_fixtures` routes them; `test_data_kiosk_fixtures.py` covers their deliveries.
+    """
+    return tuple(
+        contract
+        for _, contract in load_contracts(ROOT)
+        if contract.contract_id not in DATA_KIOSK_FACTS
+    )
 
 
 @functools.cache

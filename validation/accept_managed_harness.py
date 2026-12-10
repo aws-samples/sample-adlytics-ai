@@ -176,6 +176,12 @@ _DIRECT_QUESTIONS = {
         "Summarize the shipped units forecast for B0FIXTUR02 beside its recent weeks."
     ),
     "forecast_compare_asins": "Compare the ordered units forecasts of B0FIXTUR01 and B0FIXTUR03.",
+    "forecast_amazon_list_asins": "List the products in Amazon's current demand forecast.",
+    "forecast_amazon_query_asins": "Show Amazon's weekly forecast for B0FIXTUR01.",
+    "forecast_amazon_compare_asins": (
+        "Compare Amazon's 13-week forecast totals for B0FIXTUR01 and B0FIXTUR42."
+    ),
+    "forecast_sell_in_estimate": "What is the 1P sell-in estimate for B0FIXTUR01?",
 }
 _REFUSAL_QUESTION = "Explain the fictional undeclared metric lunar basket affinity."
 _MULTI_TOOL_QUESTION = (
@@ -314,6 +320,8 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--expected-account", required=True)
     parser.add_argument("--evidence-dir", required=True)
     parser.add_argument("--reviewer-persona", default=DEFAULT_REVIEWER_PERSONA)
+    # ADR-165: Chronos-2's tools are deployed only where its switch is on.
+    parser.add_argument("--chronos-enabled", action="store_true")
     for argument in _EXPECTED_STACKS:
         parser.add_argument(f"--{argument.replace('_', '-')}", required=True)
     return parser
@@ -463,8 +471,21 @@ def _physical(resource: Mapping[str, object]) -> str:
     return cast("str", resource["PhysicalResourceId"])
 
 
-def _tool_contract() -> tuple[str, ...]:
+def _chronos_gated(document: Mapping[str, object]) -> frozenset[str]:
+    """Name the tools `sourceGates.chronos` removes where Chronos-2 is off (ADR-165)."""
+    gates = document.get("sourceGates")
+    chronos = (
+        cast("Mapping[str, object]", gates).get("chronos") if isinstance(gates, dict) else None
+    )
+    if not isinstance(chronos, list):
+        raise _StageError("direct_tool_coverage", "tool_contract_malformed")
+    return frozenset(str(name) for name in cast("list[object]", chronos))
+
+
+def _tool_contract(*, chronos_enabled: bool = False) -> tuple[str, ...]:
+    """Return the tools this deployment declares: `tools.json`, less Chronos-2's when it is off."""
     document = cast("dict[str, object]", json.loads(_TOOL_CONTRACT.read_text(encoding="utf-8")))
+    gated = frozenset() if chronos_enabled else _chronos_gated(document)
     tools = document.get("tools")
     if not isinstance(tools, list):
         raise _StageError("direct_tool_coverage", "tool_contract_malformed")
@@ -479,7 +500,8 @@ def _tool_contract() -> tuple[str, ...]:
     # ADR-083, ADR-163: the declared tools are the governed catalog, measurement and forecast
     # tools only; the retired finalizer is no longer declared, so its reappearance is an
     # inventory mismatch.
-    if len(names) != len(set(names)) or set(names) != set(_DIRECT_QUESTIONS):
+    names = [name for name in names if name not in gated]
+    if len(names) != len(set(names)) or set(names) != set(_DIRECT_QUESTIONS) - gated:
         raise _StageError("direct_tool_coverage", "scenario_inventory_mismatch")
     return tuple(names)
 
@@ -2002,7 +2024,7 @@ def main(argv: list[str] | None = None) -> int:
         evidence_dir = _evidence_dir(args.evidence_dir)
         session = boto3.Session(profile_name=args.profile, region_name=args.region)
         _account(session, args.expected_account)
-        tool_names = _tool_contract()
+        tool_names = _tool_contract(chronos_enabled=args.chronos_enabled)
         deployment = _deployment(
             session=session,
             args=args,

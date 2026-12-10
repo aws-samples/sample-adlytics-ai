@@ -5120,6 +5120,219 @@
       ]
     },
     {
+      "name": "sa_vendor_demand_forecast",
+      "kind": "fact",
+      "load": "partition_overwrite",
+      "measurementBases": [],
+      "writtenBy": [
+        "vendor-demand-forecast"
+      ],
+      "canonicalPublisher": "source-interpreter",
+      "contractId": "vendor-demand-forecast",
+      "dataset": "fct_vendor_demand_forecast",
+      "role": "fact",
+      "readiness": "ready",
+      "grain": [
+        "source_publication_id",
+        "record_kind",
+        "source_row_ordinal"
+      ],
+      "partitionKeys": [
+        "source_publication_id"
+      ],
+      "columns": [
+        {
+          "name": "source_publication_id",
+          "type": "string",
+          "nullable": false,
+          "comment": "immutable source publication reference",
+          "fieldId": 1
+        },
+        {
+          "name": "record_kind",
+          "type": "string",
+          "nullable": false,
+          "comment": "publication envelope or interpreted source row",
+          "fieldId": 2
+        },
+        {
+          "name": "source_row_ordinal",
+          "type": "bigint",
+          "nullable": false,
+          "comment": "-1 for the envelope; otherwise stable row position",
+          "fieldId": 3
+        },
+        {
+          "name": "contract_id",
+          "type": "string",
+          "nullable": false,
+          "comment": "source-pack contract identity",
+          "fieldId": 4
+        },
+        {
+          "name": "content_checksum",
+          "type": "string",
+          "nullable": false,
+          "comment": "deterministic interpreted-rowset checksum",
+          "fieldId": 5
+        },
+        {
+          "name": "delivery_scope_json",
+          "type": "string",
+          "nullable": false,
+          "comment": "complete qualified source delivery scope",
+          "fieldId": 6
+        },
+        {
+          "name": "extraction_start",
+          "type": "date",
+          "nullable": false,
+          "comment": "source extraction coverage start",
+          "fieldId": 7
+        },
+        {
+          "name": "extraction_end",
+          "type": "date",
+          "nullable": false,
+          "comment": "source extraction coverage end",
+          "fieldId": 8
+        },
+        {
+          "name": "interpreter_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "versioned source interpretation key",
+          "fieldId": 9
+        },
+        {
+          "name": "interpreter_version",
+          "type": "bigint",
+          "nullable": false,
+          "comment": "source interpretation version",
+          "fieldId": 10
+        },
+        {
+          "name": "source_options_json",
+          "type": "string",
+          "nullable": false,
+          "comment": "complete ordered source extraction options",
+          "fieldId": 11
+        },
+        {
+          "name": "source_payload_json",
+          "type": "string",
+          "nullable": true,
+          "comment": "typed fields, qualified identifiers, and measurement bucket in source vocabulary",
+          "nullMeaning": "not_applicable_to_publication_envelope",
+          "fieldId": 12
+        },
+        {
+          "name": "measurement_start",
+          "type": "date",
+          "nullable": true,
+          "comment": "exact row measurement start",
+          "nullMeaning": "not_applicable_to_publication_envelope",
+          "fieldId": 13
+        },
+        {
+          "name": "measurement_end",
+          "type": "date",
+          "nullable": true,
+          "comment": "exact row measurement end",
+          "nullMeaning": "not_applicable_to_publication_envelope",
+          "fieldId": 14
+        },
+        {
+          "name": "measurement_grain",
+          "type": "string",
+          "nullable": true,
+          "comment": "declared row time grain",
+          "nullMeaning": "not_applicable_to_publication_envelope",
+          "fieldId": 15
+        },
+        {
+          "name": "measurement_calendar",
+          "type": "string",
+          "nullable": true,
+          "comment": "declared row business calendar",
+          "nullMeaning": "not_applicable_to_publication_envelope",
+          "fieldId": 16
+        },
+        {
+          "name": "measurement_week_starts_on",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "declared row business week start",
+          "nullMeaning": "not_applicable_to_publication_envelope",
+          "fieldId": 17
+        },
+        {
+          "name": "source_timezone",
+          "type": "string",
+          "nullable": true,
+          "comment": "source-owned business-day timezone",
+          "nullMeaning": "not_applicable_to_publication_envelope",
+          "fieldId": 18
+        },
+        {
+          "name": "manifest_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "immutable landed manifest key",
+          "fieldId": 19
+        },
+        {
+          "name": "manifest_version",
+          "type": "string",
+          "nullable": false,
+          "comment": "S3 manifest VersionId",
+          "fieldId": 20
+        },
+        {
+          "name": "manifest_checksum",
+          "type": "string",
+          "nullable": false,
+          "comment": "landed manifest checksum",
+          "fieldId": 21
+        },
+        {
+          "name": "object_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "immutable landed object key",
+          "fieldId": 22
+        },
+        {
+          "name": "object_version",
+          "type": "string",
+          "nullable": false,
+          "comment": "S3 object VersionId",
+          "fieldId": 23
+        },
+        {
+          "name": "object_checksum",
+          "type": "string",
+          "nullable": false,
+          "comment": "landed object checksum",
+          "fieldId": 24
+        },
+        {
+          "name": "source_revision_json",
+          "type": "string",
+          "nullable": false,
+          "comment": "complete qualified source-owned revision",
+          "fieldId": 25
+        },
+        {
+          "name": "published_at",
+          "type": "timestamp",
+          "nullable": false,
+          "comment": "source interpretation instant",
+          "fieldId": 26
+        }
+      ]
+    },
+    {
       "name": "sa_vendor_product_hierarchy",
       "kind": "dimension",
       "load": "partition_overwrite",
@@ -5557,6 +5770,219 @@
       "contractId": "vendor-sales-reported-total",
       "dataset": "fct_retail_sales_reported_total",
       "role": "control_total",
+      "readiness": "ready",
+      "grain": [
+        "source_publication_id",
+        "record_kind",
+        "source_row_ordinal"
+      ],
+      "partitionKeys": [
+        "source_publication_id"
+      ],
+      "columns": [
+        {
+          "name": "source_publication_id",
+          "type": "string",
+          "nullable": false,
+          "comment": "immutable source publication reference",
+          "fieldId": 1
+        },
+        {
+          "name": "record_kind",
+          "type": "string",
+          "nullable": false,
+          "comment": "publication envelope or interpreted source row",
+          "fieldId": 2
+        },
+        {
+          "name": "source_row_ordinal",
+          "type": "bigint",
+          "nullable": false,
+          "comment": "-1 for the envelope; otherwise stable row position",
+          "fieldId": 3
+        },
+        {
+          "name": "contract_id",
+          "type": "string",
+          "nullable": false,
+          "comment": "source-pack contract identity",
+          "fieldId": 4
+        },
+        {
+          "name": "content_checksum",
+          "type": "string",
+          "nullable": false,
+          "comment": "deterministic interpreted-rowset checksum",
+          "fieldId": 5
+        },
+        {
+          "name": "delivery_scope_json",
+          "type": "string",
+          "nullable": false,
+          "comment": "complete qualified source delivery scope",
+          "fieldId": 6
+        },
+        {
+          "name": "extraction_start",
+          "type": "date",
+          "nullable": false,
+          "comment": "source extraction coverage start",
+          "fieldId": 7
+        },
+        {
+          "name": "extraction_end",
+          "type": "date",
+          "nullable": false,
+          "comment": "source extraction coverage end",
+          "fieldId": 8
+        },
+        {
+          "name": "interpreter_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "versioned source interpretation key",
+          "fieldId": 9
+        },
+        {
+          "name": "interpreter_version",
+          "type": "bigint",
+          "nullable": false,
+          "comment": "source interpretation version",
+          "fieldId": 10
+        },
+        {
+          "name": "source_options_json",
+          "type": "string",
+          "nullable": false,
+          "comment": "complete ordered source extraction options",
+          "fieldId": 11
+        },
+        {
+          "name": "source_payload_json",
+          "type": "string",
+          "nullable": true,
+          "comment": "typed fields, qualified identifiers, and measurement bucket in source vocabulary",
+          "nullMeaning": "not_applicable_to_publication_envelope",
+          "fieldId": 12
+        },
+        {
+          "name": "measurement_start",
+          "type": "date",
+          "nullable": true,
+          "comment": "exact row measurement start",
+          "nullMeaning": "not_applicable_to_publication_envelope",
+          "fieldId": 13
+        },
+        {
+          "name": "measurement_end",
+          "type": "date",
+          "nullable": true,
+          "comment": "exact row measurement end",
+          "nullMeaning": "not_applicable_to_publication_envelope",
+          "fieldId": 14
+        },
+        {
+          "name": "measurement_grain",
+          "type": "string",
+          "nullable": true,
+          "comment": "declared row time grain",
+          "nullMeaning": "not_applicable_to_publication_envelope",
+          "fieldId": 15
+        },
+        {
+          "name": "measurement_calendar",
+          "type": "string",
+          "nullable": true,
+          "comment": "declared row business calendar",
+          "nullMeaning": "not_applicable_to_publication_envelope",
+          "fieldId": 16
+        },
+        {
+          "name": "measurement_week_starts_on",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "declared row business week start",
+          "nullMeaning": "not_applicable_to_publication_envelope",
+          "fieldId": 17
+        },
+        {
+          "name": "source_timezone",
+          "type": "string",
+          "nullable": true,
+          "comment": "source-owned business-day timezone",
+          "nullMeaning": "not_applicable_to_publication_envelope",
+          "fieldId": 18
+        },
+        {
+          "name": "manifest_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "immutable landed manifest key",
+          "fieldId": 19
+        },
+        {
+          "name": "manifest_version",
+          "type": "string",
+          "nullable": false,
+          "comment": "S3 manifest VersionId",
+          "fieldId": 20
+        },
+        {
+          "name": "manifest_checksum",
+          "type": "string",
+          "nullable": false,
+          "comment": "landed manifest checksum",
+          "fieldId": 21
+        },
+        {
+          "name": "object_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "immutable landed object key",
+          "fieldId": 22
+        },
+        {
+          "name": "object_version",
+          "type": "string",
+          "nullable": false,
+          "comment": "S3 object VersionId",
+          "fieldId": 23
+        },
+        {
+          "name": "object_checksum",
+          "type": "string",
+          "nullable": false,
+          "comment": "landed object checksum",
+          "fieldId": 24
+        },
+        {
+          "name": "source_revision_json",
+          "type": "string",
+          "nullable": false,
+          "comment": "complete qualified source-owned revision",
+          "fieldId": 25
+        },
+        {
+          "name": "published_at",
+          "type": "timestamp",
+          "nullable": false,
+          "comment": "source interpretation instant",
+          "fieldId": 26
+        }
+      ]
+    },
+    {
+      "name": "sa_vendor_sourcing_inventory",
+      "kind": "fact",
+      "load": "partition_overwrite",
+      "measurementBases": [],
+      "writtenBy": [
+        "vendor-sourcing-inventory"
+      ],
+      "canonicalPublisher": "source-interpreter",
+      "contractId": "vendor-sourcing-inventory",
+      "dataset": "fct_vendor_sourcing_inventory",
+      "role": "fact",
       "readiness": "ready",
       "grain": [
         "source_publication_id",
@@ -6753,14 +7179,14 @@
           "name": "amazon_asin",
           "type": "string",
           "nullable": false,
-          "comment": "vendor-product-hierarchy: asin",
+          "comment": "vendor-product-hierarchy: metrics[].groupByKey.asin",
           "fieldId": 12
         },
         {
           "name": "amazon_parent_asin",
           "type": "string",
           "nullable": true,
-          "comment": "vendor-product-hierarchy: parentAsin",
+          "comment": "vendor-product-hierarchy: metrics[].groupByKey.parentAsin",
           "nullMeaning": "unsupported_by_channel",
           "fieldId": 13
         },
@@ -6768,7 +7194,7 @@
           "name": "brand",
           "type": "string",
           "nullable": true,
-          "comment": "vendor-product-hierarchy: brand",
+          "comment": "vendor-product-hierarchy: metrics[].groupByKey.brand",
           "nullMeaning": "not_yet_available",
           "fieldId": 14
         },
@@ -6776,7 +7202,7 @@
           "name": "brand_code",
           "type": "string",
           "nullable": true,
-          "comment": "vendor-product-hierarchy: brandCode",
+          "comment": "vendor-product-hierarchy: metrics[].groupByKey.brandCode",
           "nullMeaning": "not_yet_available",
           "fieldId": 15
         },
@@ -6791,7 +7217,7 @@
           "name": "product_title",
           "type": "string",
           "nullable": true,
-          "comment": "vendor-product-hierarchy: productTitle",
+          "comment": "vendor-product-hierarchy: metrics[].groupByKey.productTitle",
           "nullMeaning": "not_yet_available",
           "fieldId": 17
         },
@@ -12542,6 +12968,450 @@
           "comment": "amc-acquisition-cohorts: derived from conversions.total_product_sales \u00b7 amc-acquisition-cohorts-arp: derived from unit_price, purchase_units_sold",
           "nullMeaning": "not_returned",
           "fieldId": 40
+        }
+      ]
+    },
+    {
+      "name": "fct_vendor_demand_forecast",
+      "kind": "fact",
+      "load": "partition_overwrite",
+      "measurementBases": [
+        "amazon_forecast"
+      ],
+      "writtenBy": [
+        "vendor-demand-forecast"
+      ],
+      "grain": [
+        "publication_id",
+        "amazon_asin",
+        "forecast_week_number",
+        "marketplace_key",
+        "valid_from"
+      ],
+      "partitionKeys": [
+        "publication_id"
+      ],
+      "canonicalPublisher": "canonical-curation",
+      "columns": [
+        {
+          "name": "publication_id",
+          "type": "string",
+          "nullable": false,
+          "comment": "immutable canonical publication identity",
+          "fieldId": 1
+        },
+        {
+          "name": "attempt_id",
+          "type": "string",
+          "nullable": false,
+          "comment": "semantic attempt identity",
+          "fieldId": 2
+        },
+        {
+          "name": "partition_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "exact semantic partition identity",
+          "fieldId": 3
+        },
+        {
+          "name": "publisher",
+          "type": "string",
+          "nullable": false,
+          "comment": "sole graph-authorized canonical publisher",
+          "fieldId": 4
+        },
+        {
+          "name": "fencing_token",
+          "type": "bigint",
+          "nullable": false,
+          "comment": "lease fence authorizing this physical version",
+          "fieldId": 5
+        },
+        {
+          "name": "source_publications_json",
+          "type": "string",
+          "nullable": false,
+          "comment": "ordered immutable source publication references",
+          "fieldId": 6
+        },
+        {
+          "name": "source_revision",
+          "type": "string",
+          "nullable": false,
+          "comment": "qualified source-owned revision",
+          "fieldId": 7
+        },
+        {
+          "name": "content_checksum",
+          "type": "string",
+          "nullable": false,
+          "comment": "canonical row-content checksum",
+          "fieldId": 8
+        },
+        {
+          "name": "rule_set_version",
+          "type": "string",
+          "nullable": false,
+          "comment": "prepublication rule-set version",
+          "fieldId": 9
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "nullable": false,
+          "comment": "immutable physical version creation instant",
+          "fieldId": 10
+        },
+        {
+          "name": "basis_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: literal 'amazon_forecast'",
+          "fieldId": 11
+        },
+        {
+          "name": "ecosystem_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: governed ecosystem 'amazon'",
+          "fieldId": 12
+        },
+        {
+          "name": "marketplace_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: marketplaceId",
+          "fieldId": 13
+        },
+        {
+          "name": "platform_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: governed platform 'amazon_retail'",
+          "fieldId": 14
+        },
+        {
+          "name": "amazon_asin",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: metrics[].groupByKey.asin",
+          "fieldId": 15
+        },
+        {
+          "name": "forecast_units_mean",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "vendor-demand-forecast: metrics[].metrics.forecasting[].demand.mean",
+          "nullMeaning": "not_yet_available",
+          "fieldId": 16
+        },
+        {
+          "name": "forecast_units_p70",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "vendor-demand-forecast: metrics[].metrics.forecasting[].demand.p70",
+          "nullMeaning": "not_yet_available",
+          "fieldId": 17
+        },
+        {
+          "name": "forecast_units_p80",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "vendor-demand-forecast: metrics[].metrics.forecasting[].demand.p80",
+          "nullMeaning": "not_yet_available",
+          "fieldId": 18
+        },
+        {
+          "name": "forecast_units_p90",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "vendor-demand-forecast: metrics[].metrics.forecasting[].demand.p90",
+          "nullMeaning": "not_yet_available",
+          "fieldId": 19
+        },
+        {
+          "name": "forecast_week_end_date",
+          "type": "date",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: metrics[].metrics.forecasting[].endDate",
+          "fieldId": 20
+        },
+        {
+          "name": "forecast_week_number",
+          "type": "int",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: metrics[].metrics.forecasting[].weekNumber",
+          "fieldId": 21
+        },
+        {
+          "name": "forecast_week_start_date",
+          "type": "date",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: metrics[].metrics.forecasting[].startDate",
+          "fieldId": 22
+        },
+        {
+          "name": "query_period_end_date",
+          "type": "date",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: endDate",
+          "fieldId": 23
+        },
+        {
+          "name": "query_period_start_date",
+          "type": "date",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: startDate",
+          "fieldId": 24
+        },
+        {
+          "name": "release_date",
+          "type": "date",
+          "nullable": true,
+          "comment": "vendor-demand-forecast: metrics[].groupByKey.releaseDate",
+          "nullMeaning": "not_yet_available",
+          "fieldId": 25
+        },
+        {
+          "name": "source_timezone",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: literal 'PST'",
+          "fieldId": 26
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamp",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: assigned by the load",
+          "fieldId": 27
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamp",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: assigned by the load",
+          "fieldId": 28
+        }
+      ]
+    },
+    {
+      "name": "fct_vendor_sourcing_inventory",
+      "kind": "fact",
+      "load": "partition_overwrite",
+      "measurementBases": [
+        "retail_actual"
+      ],
+      "writtenBy": [
+        "vendor-sourcing-inventory"
+      ],
+      "grain": [
+        "publication_id",
+        "amazon_asin",
+        "marketplace_key",
+        "valid_from"
+      ],
+      "partitionKeys": [
+        "publication_id"
+      ],
+      "canonicalPublisher": "canonical-curation",
+      "columns": [
+        {
+          "name": "publication_id",
+          "type": "string",
+          "nullable": false,
+          "comment": "immutable canonical publication identity",
+          "fieldId": 1
+        },
+        {
+          "name": "attempt_id",
+          "type": "string",
+          "nullable": false,
+          "comment": "semantic attempt identity",
+          "fieldId": 2
+        },
+        {
+          "name": "partition_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "exact semantic partition identity",
+          "fieldId": 3
+        },
+        {
+          "name": "publisher",
+          "type": "string",
+          "nullable": false,
+          "comment": "sole graph-authorized canonical publisher",
+          "fieldId": 4
+        },
+        {
+          "name": "fencing_token",
+          "type": "bigint",
+          "nullable": false,
+          "comment": "lease fence authorizing this physical version",
+          "fieldId": 5
+        },
+        {
+          "name": "source_publications_json",
+          "type": "string",
+          "nullable": false,
+          "comment": "ordered immutable source publication references",
+          "fieldId": 6
+        },
+        {
+          "name": "source_revision",
+          "type": "string",
+          "nullable": false,
+          "comment": "qualified source-owned revision",
+          "fieldId": 7
+        },
+        {
+          "name": "content_checksum",
+          "type": "string",
+          "nullable": false,
+          "comment": "canonical row-content checksum",
+          "fieldId": 8
+        },
+        {
+          "name": "rule_set_version",
+          "type": "string",
+          "nullable": false,
+          "comment": "prepublication rule-set version",
+          "fieldId": 9
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "nullable": false,
+          "comment": "immutable physical version creation instant",
+          "fieldId": 10
+        },
+        {
+          "name": "basis_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-sourcing-inventory: literal 'retail_actual'",
+          "fieldId": 11
+        },
+        {
+          "name": "ecosystem_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-sourcing-inventory: governed ecosystem 'amazon'",
+          "fieldId": 12
+        },
+        {
+          "name": "marketplace_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-sourcing-inventory: marketplaceId",
+          "fieldId": 13
+        },
+        {
+          "name": "platform_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-sourcing-inventory: governed platform 'amazon_retail'",
+          "fieldId": 14
+        },
+        {
+          "name": "amazon_asin",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-sourcing-inventory: metrics[].groupByKey.asin",
+          "fieldId": 15
+        },
+        {
+          "name": "confirmed_units",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "vendor-sourcing-inventory: metrics[].metrics.sourcing.confirmedUnits",
+          "nullMeaning": "not_yet_available",
+          "fieldId": 16
+        },
+        {
+          "name": "most_recent_submitted_units",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "vendor-sourcing-inventory: metrics[].metrics.sourcing.mostRecentSubmitted",
+          "nullMeaning": "not_yet_available",
+          "fieldId": 17
+        },
+        {
+          "name": "net_received_units",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "vendor-sourcing-inventory: metrics[].metrics.sourcing.netReceived.units",
+          "nullMeaning": "not_yet_available",
+          "fieldId": 18
+        },
+        {
+          "name": "open_purchase_order_units",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "vendor-sourcing-inventory: metrics[].metrics.sourcing.openPurchaseOrderQuantity",
+          "nullMeaning": "not_yet_available",
+          "fieldId": 19
+        },
+        {
+          "name": "query_period_end_date",
+          "type": "date",
+          "nullable": false,
+          "comment": "vendor-sourcing-inventory: endDate",
+          "fieldId": 20
+        },
+        {
+          "name": "query_period_start_date",
+          "type": "date",
+          "nullable": false,
+          "comment": "vendor-sourcing-inventory: startDate",
+          "fieldId": 21
+        },
+        {
+          "name": "sellable_in_transit_units",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "vendor-sourcing-inventory: metrics[].metrics.productAvailability.sellableInTransitInventory",
+          "nullMeaning": "not_yet_available",
+          "fieldId": 22
+        },
+        {
+          "name": "sellable_on_hand_units",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "vendor-sourcing-inventory: metrics[].metrics.productAvailability.sellableOnHandInventory.units",
+          "nullMeaning": "not_yet_available",
+          "fieldId": 23
+        },
+        {
+          "name": "source_timezone",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-sourcing-inventory: literal 'PST'",
+          "fieldId": 24
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamp",
+          "nullable": false,
+          "comment": "vendor-sourcing-inventory: assigned by the load",
+          "fieldId": 25
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamp",
+          "nullable": false,
+          "comment": "vendor-sourcing-inventory: assigned by the load",
+          "fieldId": 26
+        },
+        {
+          "name": "vendor_lead_time_days",
+          "type": "decimal(38,4)",
+          "nullable": true,
+          "comment": "vendor-sourcing-inventory: metrics[].metrics.sourcing.overallVendorLeadTime",
+          "nullMeaning": "not_yet_available",
+          "fieldId": 27
         }
       ]
     }
@@ -13114,14 +13984,14 @@
           "name": "amazon_asin",
           "type": "string",
           "nullable": false,
-          "comment": "vendor-product-hierarchy: asin",
+          "comment": "vendor-product-hierarchy: metrics[].groupByKey.asin",
           "fieldId": 12
         },
         {
           "name": "amazon_parent_asin",
           "type": "string",
           "nullable": true,
-          "comment": "vendor-product-hierarchy: parentAsin",
+          "comment": "vendor-product-hierarchy: metrics[].groupByKey.parentAsin",
           "nullMeaning": "unsupported_by_channel",
           "fieldId": 13
         },
@@ -13129,7 +13999,7 @@
           "name": "brand",
           "type": "string",
           "nullable": true,
-          "comment": "vendor-product-hierarchy: brand",
+          "comment": "vendor-product-hierarchy: metrics[].groupByKey.brand",
           "nullMeaning": "not_yet_available",
           "fieldId": 14
         },
@@ -13137,7 +14007,7 @@
           "name": "brand_code",
           "type": "string",
           "nullable": true,
-          "comment": "vendor-product-hierarchy: brandCode",
+          "comment": "vendor-product-hierarchy: metrics[].groupByKey.brandCode",
           "nullMeaning": "not_yet_available",
           "fieldId": 15
         },
@@ -13152,7 +14022,7 @@
           "name": "product_title",
           "type": "string",
           "nullable": true,
-          "comment": "vendor-product-hierarchy: productTitle",
+          "comment": "vendor-product-hierarchy: metrics[].groupByKey.productTitle",
           "nullMeaning": "not_yet_available",
           "fieldId": 17
         },
@@ -18903,6 +19773,450 @@
           "comment": "amc-acquisition-cohorts: derived from conversions.total_product_sales \u00b7 amc-acquisition-cohorts-arp: derived from unit_price, purchase_units_sold",
           "nullMeaning": "not_returned",
           "fieldId": 40
+        }
+      ]
+    },
+    {
+      "name": "fct_vendor_demand_forecast",
+      "kind": "fact",
+      "load": "partition_overwrite",
+      "measurementBases": [
+        "amazon_forecast"
+      ],
+      "writtenBy": [
+        "vendor-demand-forecast"
+      ],
+      "grain": [
+        "publication_id",
+        "amazon_asin",
+        "forecast_week_number",
+        "marketplace_key",
+        "valid_from"
+      ],
+      "partitionKeys": [
+        "publication_id"
+      ],
+      "canonicalPublisher": "canonical-curation",
+      "columns": [
+        {
+          "name": "publication_id",
+          "type": "string",
+          "nullable": false,
+          "comment": "immutable canonical publication identity",
+          "fieldId": 1
+        },
+        {
+          "name": "attempt_id",
+          "type": "string",
+          "nullable": false,
+          "comment": "semantic attempt identity",
+          "fieldId": 2
+        },
+        {
+          "name": "partition_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "exact semantic partition identity",
+          "fieldId": 3
+        },
+        {
+          "name": "publisher",
+          "type": "string",
+          "nullable": false,
+          "comment": "sole graph-authorized canonical publisher",
+          "fieldId": 4
+        },
+        {
+          "name": "fencing_token",
+          "type": "bigint",
+          "nullable": false,
+          "comment": "lease fence authorizing this physical version",
+          "fieldId": 5
+        },
+        {
+          "name": "source_publications_json",
+          "type": "string",
+          "nullable": false,
+          "comment": "ordered immutable source publication references",
+          "fieldId": 6
+        },
+        {
+          "name": "source_revision",
+          "type": "string",
+          "nullable": false,
+          "comment": "qualified source-owned revision",
+          "fieldId": 7
+        },
+        {
+          "name": "content_checksum",
+          "type": "string",
+          "nullable": false,
+          "comment": "canonical row-content checksum",
+          "fieldId": 8
+        },
+        {
+          "name": "rule_set_version",
+          "type": "string",
+          "nullable": false,
+          "comment": "prepublication rule-set version",
+          "fieldId": 9
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "nullable": false,
+          "comment": "immutable physical version creation instant",
+          "fieldId": 10
+        },
+        {
+          "name": "basis_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: literal 'amazon_forecast'",
+          "fieldId": 11
+        },
+        {
+          "name": "ecosystem_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: governed ecosystem 'amazon'",
+          "fieldId": 12
+        },
+        {
+          "name": "marketplace_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: marketplaceId",
+          "fieldId": 13
+        },
+        {
+          "name": "platform_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: governed platform 'amazon_retail'",
+          "fieldId": 14
+        },
+        {
+          "name": "amazon_asin",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: metrics[].groupByKey.asin",
+          "fieldId": 15
+        },
+        {
+          "name": "forecast_units_mean",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "vendor-demand-forecast: metrics[].metrics.forecasting[].demand.mean",
+          "nullMeaning": "not_yet_available",
+          "fieldId": 16
+        },
+        {
+          "name": "forecast_units_p70",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "vendor-demand-forecast: metrics[].metrics.forecasting[].demand.p70",
+          "nullMeaning": "not_yet_available",
+          "fieldId": 17
+        },
+        {
+          "name": "forecast_units_p80",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "vendor-demand-forecast: metrics[].metrics.forecasting[].demand.p80",
+          "nullMeaning": "not_yet_available",
+          "fieldId": 18
+        },
+        {
+          "name": "forecast_units_p90",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "vendor-demand-forecast: metrics[].metrics.forecasting[].demand.p90",
+          "nullMeaning": "not_yet_available",
+          "fieldId": 19
+        },
+        {
+          "name": "forecast_week_end_date",
+          "type": "date",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: metrics[].metrics.forecasting[].endDate",
+          "fieldId": 20
+        },
+        {
+          "name": "forecast_week_number",
+          "type": "int",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: metrics[].metrics.forecasting[].weekNumber",
+          "fieldId": 21
+        },
+        {
+          "name": "forecast_week_start_date",
+          "type": "date",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: metrics[].metrics.forecasting[].startDate",
+          "fieldId": 22
+        },
+        {
+          "name": "query_period_end_date",
+          "type": "date",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: endDate",
+          "fieldId": 23
+        },
+        {
+          "name": "query_period_start_date",
+          "type": "date",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: startDate",
+          "fieldId": 24
+        },
+        {
+          "name": "release_date",
+          "type": "date",
+          "nullable": true,
+          "comment": "vendor-demand-forecast: metrics[].groupByKey.releaseDate",
+          "nullMeaning": "not_yet_available",
+          "fieldId": 25
+        },
+        {
+          "name": "source_timezone",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: literal 'PST'",
+          "fieldId": 26
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamp",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: assigned by the load",
+          "fieldId": 27
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamp",
+          "nullable": false,
+          "comment": "vendor-demand-forecast: assigned by the load",
+          "fieldId": 28
+        }
+      ]
+    },
+    {
+      "name": "fct_vendor_sourcing_inventory",
+      "kind": "fact",
+      "load": "partition_overwrite",
+      "measurementBases": [
+        "retail_actual"
+      ],
+      "writtenBy": [
+        "vendor-sourcing-inventory"
+      ],
+      "grain": [
+        "publication_id",
+        "amazon_asin",
+        "marketplace_key",
+        "valid_from"
+      ],
+      "partitionKeys": [
+        "publication_id"
+      ],
+      "canonicalPublisher": "canonical-curation",
+      "columns": [
+        {
+          "name": "publication_id",
+          "type": "string",
+          "nullable": false,
+          "comment": "immutable canonical publication identity",
+          "fieldId": 1
+        },
+        {
+          "name": "attempt_id",
+          "type": "string",
+          "nullable": false,
+          "comment": "semantic attempt identity",
+          "fieldId": 2
+        },
+        {
+          "name": "partition_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "exact semantic partition identity",
+          "fieldId": 3
+        },
+        {
+          "name": "publisher",
+          "type": "string",
+          "nullable": false,
+          "comment": "sole graph-authorized canonical publisher",
+          "fieldId": 4
+        },
+        {
+          "name": "fencing_token",
+          "type": "bigint",
+          "nullable": false,
+          "comment": "lease fence authorizing this physical version",
+          "fieldId": 5
+        },
+        {
+          "name": "source_publications_json",
+          "type": "string",
+          "nullable": false,
+          "comment": "ordered immutable source publication references",
+          "fieldId": 6
+        },
+        {
+          "name": "source_revision",
+          "type": "string",
+          "nullable": false,
+          "comment": "qualified source-owned revision",
+          "fieldId": 7
+        },
+        {
+          "name": "content_checksum",
+          "type": "string",
+          "nullable": false,
+          "comment": "canonical row-content checksum",
+          "fieldId": 8
+        },
+        {
+          "name": "rule_set_version",
+          "type": "string",
+          "nullable": false,
+          "comment": "prepublication rule-set version",
+          "fieldId": 9
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp",
+          "nullable": false,
+          "comment": "immutable physical version creation instant",
+          "fieldId": 10
+        },
+        {
+          "name": "basis_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-sourcing-inventory: literal 'retail_actual'",
+          "fieldId": 11
+        },
+        {
+          "name": "ecosystem_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-sourcing-inventory: governed ecosystem 'amazon'",
+          "fieldId": 12
+        },
+        {
+          "name": "marketplace_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-sourcing-inventory: marketplaceId",
+          "fieldId": 13
+        },
+        {
+          "name": "platform_key",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-sourcing-inventory: governed platform 'amazon_retail'",
+          "fieldId": 14
+        },
+        {
+          "name": "amazon_asin",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-sourcing-inventory: metrics[].groupByKey.asin",
+          "fieldId": 15
+        },
+        {
+          "name": "confirmed_units",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "vendor-sourcing-inventory: metrics[].metrics.sourcing.confirmedUnits",
+          "nullMeaning": "not_yet_available",
+          "fieldId": 16
+        },
+        {
+          "name": "most_recent_submitted_units",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "vendor-sourcing-inventory: metrics[].metrics.sourcing.mostRecentSubmitted",
+          "nullMeaning": "not_yet_available",
+          "fieldId": 17
+        },
+        {
+          "name": "net_received_units",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "vendor-sourcing-inventory: metrics[].metrics.sourcing.netReceived.units",
+          "nullMeaning": "not_yet_available",
+          "fieldId": 18
+        },
+        {
+          "name": "open_purchase_order_units",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "vendor-sourcing-inventory: metrics[].metrics.sourcing.openPurchaseOrderQuantity",
+          "nullMeaning": "not_yet_available",
+          "fieldId": 19
+        },
+        {
+          "name": "query_period_end_date",
+          "type": "date",
+          "nullable": false,
+          "comment": "vendor-sourcing-inventory: endDate",
+          "fieldId": 20
+        },
+        {
+          "name": "query_period_start_date",
+          "type": "date",
+          "nullable": false,
+          "comment": "vendor-sourcing-inventory: startDate",
+          "fieldId": 21
+        },
+        {
+          "name": "sellable_in_transit_units",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "vendor-sourcing-inventory: metrics[].metrics.productAvailability.sellableInTransitInventory",
+          "nullMeaning": "not_yet_available",
+          "fieldId": 22
+        },
+        {
+          "name": "sellable_on_hand_units",
+          "type": "bigint",
+          "nullable": true,
+          "comment": "vendor-sourcing-inventory: metrics[].metrics.productAvailability.sellableOnHandInventory.units",
+          "nullMeaning": "not_yet_available",
+          "fieldId": 23
+        },
+        {
+          "name": "source_timezone",
+          "type": "string",
+          "nullable": false,
+          "comment": "vendor-sourcing-inventory: literal 'PST'",
+          "fieldId": 24
+        },
+        {
+          "name": "valid_from",
+          "type": "timestamp",
+          "nullable": false,
+          "comment": "vendor-sourcing-inventory: assigned by the load",
+          "fieldId": 25
+        },
+        {
+          "name": "valid_to",
+          "type": "timestamp",
+          "nullable": false,
+          "comment": "vendor-sourcing-inventory: assigned by the load",
+          "fieldId": 26
+        },
+        {
+          "name": "vendor_lead_time_days",
+          "type": "decimal(38,4)",
+          "nullable": true,
+          "comment": "vendor-sourcing-inventory: metrics[].metrics.sourcing.overallVendorLeadTime",
+          "nullMeaning": "not_yet_available",
+          "fieldId": 27
         }
       ]
     }

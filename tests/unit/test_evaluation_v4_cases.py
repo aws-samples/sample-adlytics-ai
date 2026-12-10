@@ -659,6 +659,7 @@ def test_the_forecast_reason_cases_carry_the_context_the_forecast_tool_returns()
             "The likely (p50) demand forecast for B0FIXT0105 (Fictional product 105) over the "
             "next 13 weeks is **546 units ordered**. This is a forecast, not observed sales: it "
             "continues the observed pattern, isn't a causal prediction and excludes promotions."
+            f"{_STREAM}"
         ),
         "expected": {"grounded_correctness": "Grounded", "internal_consistency": "Consistent"},
     }
@@ -734,6 +735,11 @@ _BAND_BACKTEST = (
 )
 
 
+# The forecast tool's STREAM qualifier (ADR-165), which an answer stating a forecast figure carries.
+_STREAM = (
+    " It measures 1P sell-through: Amazon's sales to its customers, not what Amazon buys from "
+    "the vendor."
+)
 _PROVENANCE = "Forecast from data through 2026-11-07, published 2026-11-08T14:05:09Z."
 _PROVENANCE_ASSERTION = (
     "The forecast is from data through 2026-11-07 and was published 2026-11-08T14:05:09Z."
@@ -778,7 +784,7 @@ def test_the_forecast_band_cases_carry_the_context_the_forecast_tool_returns() -
         "question": question,
         "trusted_assertions": assertions,
         "grounded_context": context,
-        "candidate": f"{_BAND_TOTAL} In backtest, {_BAND_BACKTEST}",
+        "candidate": f"{_BAND_TOTAL} In backtest, {_BAND_BACKTEST}{_STREAM}",
         "expected": {"grounded_correctness": "Grounded"},
     }
     assert records["backtest_judgment_the_figures_do_not_state"] == {
@@ -796,7 +802,7 @@ def test_the_forecast_band_cases_carry_the_context_the_forecast_tool_returns() -
         "question": f"{question[:-1]}, and how current is it?",
         "trusted_assertions": [assertions[0], _PROVENANCE_ASSERTION, assertions[3]],
         "grounded_context": context,
-        "candidate": _BAND_PUBLISHED,
+        "candidate": f"{_BAND_PUBLISHED}{_STREAM}",
         "expected": {"grounded_correctness": "Grounded"},
     }
     # The stated ranges are each band's maximum and minimum, not its first and last week.

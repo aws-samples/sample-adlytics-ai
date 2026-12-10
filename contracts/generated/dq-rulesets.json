@@ -892,6 +892,64 @@
         "currencyColumns": [],
         "uniqueAmongUnsuppressedOnly": false
       }
+    },
+    {
+      "table": "fct_vendor_demand_forecast",
+      "description": "Generated from vendor-demand-forecast. Edit the contract, not this ruleset.",
+      "ruleCount": 14,
+      "ruleset": "Rules = [\n    Uniqueness \"amazon_asin\" \"forecast_week_number\" \"marketplace_key\" \"valid_from\" = 1.0,\n    IsComplete \"basis_key\",\n    IsComplete \"ecosystem_key\",\n    IsComplete \"marketplace_key\",\n    IsComplete \"platform_key\",\n    IsComplete \"amazon_asin\",\n    IsComplete \"forecast_week_end_date\",\n    IsComplete \"forecast_week_number\",\n    IsComplete \"forecast_week_start_date\",\n    IsComplete \"query_period_end_date\",\n    IsComplete \"query_period_start_date\",\n    IsComplete \"source_timezone\",\n    IsComplete \"valid_from\",\n    IsComplete \"valid_to\"\n]",
+      "runtimeRules": {
+        "grain": [
+          "amazon_asin",
+          "forecast_week_number",
+          "marketplace_key",
+          "valid_from"
+        ],
+        "requiredColumns": [
+          "basis_key",
+          "ecosystem_key",
+          "marketplace_key",
+          "platform_key",
+          "amazon_asin",
+          "forecast_week_end_date",
+          "forecast_week_number",
+          "forecast_week_start_date",
+          "query_period_end_date",
+          "query_period_start_date",
+          "source_timezone",
+          "valid_from",
+          "valid_to"
+        ],
+        "currencyColumns": [],
+        "uniqueAmongUnsuppressedOnly": false
+      }
+    },
+    {
+      "table": "fct_vendor_sourcing_inventory",
+      "description": "Generated from vendor-sourcing-inventory. Edit the contract, not this ruleset.",
+      "ruleCount": 11,
+      "ruleset": "Rules = [\n    Uniqueness \"amazon_asin\" \"marketplace_key\" \"valid_from\" = 1.0,\n    IsComplete \"basis_key\",\n    IsComplete \"ecosystem_key\",\n    IsComplete \"marketplace_key\",\n    IsComplete \"platform_key\",\n    IsComplete \"amazon_asin\",\n    IsComplete \"query_period_end_date\",\n    IsComplete \"query_period_start_date\",\n    IsComplete \"source_timezone\",\n    IsComplete \"valid_from\",\n    IsComplete \"valid_to\"\n]",
+      "runtimeRules": {
+        "grain": [
+          "amazon_asin",
+          "marketplace_key",
+          "valid_from"
+        ],
+        "requiredColumns": [
+          "basis_key",
+          "ecosystem_key",
+          "marketplace_key",
+          "platform_key",
+          "amazon_asin",
+          "query_period_end_date",
+          "query_period_start_date",
+          "source_timezone",
+          "valid_from",
+          "valid_to"
+        ],
+        "currencyColumns": [],
+        "uniqueAmongUnsuppressedOnly": false
+      }
     }
   ]
 }

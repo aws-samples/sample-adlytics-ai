@@ -666,10 +666,50 @@ class TestTheEnvelope:
         # conversions adds the halo-inclusive gateway count (FEAT-004, pack version 2).
         # ADR-164 adds the modelled projections collection; next-dollar ROAS moves into it from
         # the deferred one, so the item count is unchanged.
-        assert len(grounding.collections) == 9
+        # ADR-165 adds the served facts collection.
+        assert len(grounding.collections) == 10
         # 64 before pack 5, which adds 15 metrics to Shoppers and reach and window spend to the
         # deferred collection (design §6.3); packs 14 and 15 add 15 cohort metrics (design §6.6).
-        assert sum(len(collection.items) for collection in grounding.collections) == 124
+        # ADR-165 adds three served facts.
+        assert sum(len(collection.items) for collection in grounding.collections) == 127
+
+    def test_the_claim_counts_agree_with_the_collections(self) -> None:
+        """The claim's metric total and its served-facts count match the collections.
+
+        Dev, 2026-12-10: the served facts were counted as metrics in a collection yet left out
+        of the claim's total, so chat's count contradicted its own list.
+        """
+        response = list_metrics(
+            ListMetricsRequest(catalog=load_catalog(REPO_ROOT), context=_context())
+        )
+        grounding = response.metadata.grounding
+        assert grounding is not None
+        by_label: dict[str, int] = {}
+        for collection in grounding.collections:
+            by_label[collection.count_label] = by_label.get(collection.count_label, 0) + len(
+                collection.items
+            )
+        by_id = {
+            collection.collection_id: len(collection.items) for collection in grounding.collections
+        }
+        computable = sum(
+            size
+            for collection_id, size in by_id.items()
+            if collection_id
+            not in {"catalog:modelled", "catalog:served_facts", "catalog:not_yet_computable"}
+        )
+        claim = response.narrative[0]
+        assert claim.startswith(
+            f"The platform declares {by_label['metrics']} metrics: {computable} are currently "
+            f"computable, {by_id['catalog:modelled']} are modelled projections served by their "
+            f"own tools, and {by_id['catalog:not_yet_computable']} are declared but not yet "
+            "computable."
+        )
+        assert set(by_label) == {"metrics", "stored figures"}
+        assert claim.endswith(
+            f" It also serves {by_label['stored figures']} stored figures through their own "
+            "tools, outside that count."
+        )
 
     def test_units_describe_the_response_not_the_metrics_listed(self) -> None:
         """A listing spanning currency, count and ratio has no single denomination.

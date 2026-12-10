@@ -21,7 +21,7 @@ import {
   tokenCredentialProviderName,
 } from '../config';
 import { modelInvokeStatements } from '../bedrock-model-access';
-import { loadGeneratedTools } from '../constructs/agent/generated-tools';
+import { loadGeneratedTools, servedForecastTools } from '../constructs/agent/generated-tools';
 import { cloudFormationExecutionRoleArn } from '../constructs/agent-quality/record-integrity';
 import { staffedAlarmAction } from '../constructs/observability/async-failure';
 import { applyFunctionErrorAlarms } from '../mixins/function-error-alarms';
@@ -131,7 +131,10 @@ export class HarnessStack extends cdk.Stack {
     const allowedTools = [
       ...generated.catalog.map((tool) => `@adlytics/catalog___${tool.name}`),
       ...generated.measurement.map((tool) => `@adlytics/measurement___${tool.name}`),
-      ...generated.forecast.map((tool) => `@adlytics/forecast___${tool.name}`),
+      // ADR-165: the same forecast tools the Gateway target serves.
+      ...servedForecastTools(generated, config.demandForecast.chronosEnabled).map(
+        (tool) => `@adlytics/forecast___${tool.name}`,
+      ),
     ];
 
     const role = new iam.Role(this, 'ExecutionRole', {
