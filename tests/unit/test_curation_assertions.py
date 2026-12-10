@@ -15,6 +15,7 @@ assertion here catches a delivery that is internally inconsistent; this one catc
 deliveries that are each perfectly correct and cannot both be live.
 """
 
+import dataclasses
 import pathlib
 from datetime import date
 from decimal import Decimal
@@ -182,6 +183,17 @@ class TestNonAdditiveSuppression:
             NonAdditiveSuppressionRequest(contract, ({"amazon_asin": "B0FIXTUR01"},))
         )
         assert not outcome.quarantines
+
+    def test_an_amc_contract_without_declared_suppression_still_fails_closed(self) -> None:
+        # The Data Kiosk exemption is keyed on the source: AMC nulls rows below its threshold
+        # whether or not a contract declares the discriminator.
+        contract = dataclasses.replace(_CONTRACTS["amc-reach-frequency"], suppression=None)
+        assert contract.is_amc
+        outcome = check_non_additive_suppression(
+            NonAdditiveSuppressionRequest(contract, ({"reach_users": 1},))
+        )
+        assert outcome.quarantines
+        assert "invalid rows_suppressed" in outcome.violations[0].detail
 
 
 class TestCurrencyAgreement:

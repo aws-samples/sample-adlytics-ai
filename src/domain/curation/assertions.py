@@ -340,13 +340,13 @@ def check_non_additive_suppression(
     sum distinct counts; keeping them violates the declared key. A clean delivery is usable, but
     one suppressed row makes the whole non-additive result unsafe.
 
-    A contract that declares no suppression columns has a source that never withholds rows
-    (Amazon's Data Kiosk views, ADR-165), so there is no suppression to refuse.
+    A non-AMC contract that declares no suppression columns has a source that never withholds
+    rows (Amazon's Data Kiosk views, ADR-165), so there is no suppression to refuse. An AMC
+    contract without the declaration still fails closed: AMC nulls rows below its threshold.
     """
-    measures = sorted(
-        field.target_column for field in request.contract.fields if field.non_additive
-    )
-    if not measures or request.contract.suppression is None:
+    contract = request.contract
+    measures = sorted(field.target_column for field in contract.fields if field.non_additive)
+    if not measures or (contract.suppression is None and not contract.is_amc):
         return LoadOutcome()
     states: list[bool] = []
     invalid = 0
